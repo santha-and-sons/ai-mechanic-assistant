@@ -6,7 +6,11 @@ Nothing passes through the Mac. Data into AWS is free; upload to other peers is
 billed as internet egress, so seeding is disabled and upload is capped.
 
 Deploy only for a transfer run, then `cdk destroy MechanicTransfer`. The instance
-stops itself when a run finishes, but the disk keeps billing until the stack is destroyed.
+terminates itself (and deletes its disk) when a run finishes; the VPC, role and
+security group left behind cost nothing.
+
+Start a run (via SSM):
+  systemd-run --unit=transfer /opt/transfer/run.sh https://lemon-manuals.la/lemon-manuals.torrent charm,lemon
 
 Context (cdk.json or -c):
   transferDiskGiB   working disk size, default 1000 (needs to hold one batch)
@@ -34,7 +38,8 @@ class TransferStack(cdk.Stack):
         vpc = ec2.Vpc(
             self,
             "Vpc",
-            max_azs=1,
+            # Explicit AZ: synth runs without AWS credentials, so CDK cannot look zones up.
+            availability_zones=[f"{self.region}a"],
             nat_gateways=0,
             subnet_configuration=[ec2.SubnetConfiguration(name="public", subnet_type=ec2.SubnetType.PUBLIC)],
         )
@@ -68,8 +73,8 @@ class TransferStack(cdk.Stack):
             "apt-get update -y",
             "DEBIAN_FRONTEND=noninteractive apt-get install -y aria2 unzip jq",
             "snap install aws-cli --classic",
-            # Mount the data disk at /data.
-            "DEV=$(lsblk -dpno NAME,MOUNTPOINT | awk '$2==\"\" {print $1}' | grep nvme | tail -1)",
+            # Mount the data disk (the largest disk) at /data.
+            "DEV=$(lsblk -dpnbo NAME,SIZE,TYPE | awk '$3==\"disk\"' | sort -k2 -n | tail -1 | awk '{print $1}')",
             "mkfs.ext4 -F -m 0 $DEV && mkdir -p /data && mount -o noatime $DEV /data",
             "mkdir -p /opt/transfer",
             "cat > /opt/transfer/run.sh <<'SCRIPT_EOF'\n" + run_script + "\nSCRIPT_EOF",
@@ -87,6 +92,9 @@ class TransferStack(cdk.Stack):
             role=role,
             user_data=user_data,
             require_imdsv2=True,
+            # Powering off at the end of a run terminates the box and deletes its disk,
+            # so nothing keeps billing if `cdk destroy` is forgotten.
+            instance_initiated_shutdown_behavior=ec2.InstanceInitiatedShutdownBehavior.TERMINATE,
             block_devices=[
                 ec2.BlockDevice(device_name="/dev/sda1", volume=ec2.BlockDeviceVolume.ebs(20, volume_type=ec2.EbsDeviceVolumeType.GP3, encrypted=True)),
                 ec2.BlockDevice(
