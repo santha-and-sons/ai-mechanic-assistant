@@ -2,7 +2,7 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
-const source = fs.readFileSync('docker/pdf_highlights.js', 'utf8');
+const source = fs.readFileSync(require('node:path').join(__dirname, '..', 'docker', 'pdf_highlights.js'), 'utf8');
 function setup() {
   const timers = [];
   let spans = [];

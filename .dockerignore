@@ -1,7 +1,8 @@
 .git
 .env
-data/indexes
-data/kotaemon
-data/manuals
+data/
 *.log
 manual-discovery/
+rag/
+infra/
+docs/

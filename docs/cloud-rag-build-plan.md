@@ -16,7 +16,7 @@ Handover from planning chat. Build the new cloud backend as a fresh package (`ra
 11. **Market mismatch (US/Canada data vs Australian vehicles):** proposed policy = component-level fallback by engine code, clearly labelled to the mechanic; body/chassis strict. (Confirm before building.)
 
 ## AWS (account `pradeepsanbuilds`, 715948498594, Paid plan, region ap-southeast-2 Sydney)
-Already created by hand (to be imported/owned by CDK):
+Created by hand, imported into CDK stack `MechanicData` on 2026-11-04:
 - S3 `pradeepsanbuilds-mechanic-dev-715948498594` — private, versioned, SSE-S3, noncurrent versions expire 30d, tags project=ai-mechanic-assistant env=dev.
 - Budget `monthly-total-25usd` — emails at $10 actual, $25 actual, $25 forecast (pre-credit spend).
 

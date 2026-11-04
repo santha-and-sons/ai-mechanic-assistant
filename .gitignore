@@ -31,5 +31,9 @@ dist/
 .idea/
 .vscode/
 
+# AWS CDK
+cdk.out/
+cdk.context.json
+
 # Logs
 *.log
