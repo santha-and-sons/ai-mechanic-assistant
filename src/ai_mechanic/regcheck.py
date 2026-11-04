@@ -13,17 +13,12 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree
+from .manual_catalog import ManualCatalog
 
 
 REGCHECK_ENDPOINT = "https://www.regcheck.org.uk/api/reg.asmx/CheckAustralia"
 OPENAI_CHAT_ENDPOINT = "https://api.openai.com/v1/chat/completions"
 AUSTRALIAN_STATES = ("VIC", "NSW", "QLD", "SA", "WA", "TAS", "ACT", "NT")
-DEMO_MANUAL_PROFILE = {
-    "make": "TOYOTA",
-    "model": "RAV4",
-    "year_from": 2006,
-    "year_to": 2012,
-}
 
 
 class VehicleLookupError(RuntimeError):
@@ -184,42 +179,48 @@ def _text_value(value: Any) -> str:
     return str(value or "")
 
 
-def vehicle_manual_scope(vehicle: dict[str, Any]) -> tuple[bool, str]:
-    """Return whether the lookup matches the local demo manual corpus."""
-    make = _text_value(vehicle.get("CarMake") or vehicle.get("MakeDescription")).upper()
-    model = _text_value(vehicle.get("CarModel") or vehicle.get("ModelDescription")).upper()
-    raw_year = vehicle.get("RegistrationYear") or vehicle.get("ManufactureYearFrom")
-    try:
-        year = int(str(raw_year)[:4]) if raw_year else None
-    except ValueError:
-        year = None
+def manual_vehicle_identity(vehicle: dict[str, Any]) -> dict:
+    """Adapt RegCheck data (or legacy saved context) to catalogue identity."""
+    return {
+        "make": _text_value(vehicle.get("CarMake") or vehicle.get("MakeDescription")),
+        "model": _text_value(vehicle.get("CarModel") or vehicle.get("ModelDescription")),
+        "year": vehicle.get("ManufactureYearFrom") or vehicle.get("RegistrationYear"),
+        "engine_code": _text_value(vehicle.get("EngineCode")),
+        "transmission": _text_value(vehicle.get("Transmission")),
+        "market": "Australia",
+    }
 
-    profile = DEMO_MANUAL_PROFILE
-    identity_matches = profile["make"] in make and profile["model"] in model
-    year_matches = year is None or profile["year_from"] <= year <= profile["year_to"]
-    label = (
-        f'{profile["make"].title()} {profile["model"]} '
-        f'{profile["year_from"]}-{profile["year_to"]}'
-    )
-    if identity_matches and year_matches:
-        return True, label
-    return False, label
+
+def saved_manual_vehicle(app_state: dict) -> dict | None:
+    if app_state.get("manual_vehicle"):
+        return app_state["manual_vehicle"]
+    context = app_state.get("selected_vehicle_context", "")
+    if not context:
+        return None
+    # Older chats saved only this server-generated context string. Do not trust
+    # their old selected IDs; resolve against today's catalogue on every question.
+    fields = dict(part.split(": ", 1) for part in context.split("; ") if ": " in part)
+    return {"make": fields.get("make"), "model": fields.get("model"),
+            "year": fields.get("year"), "engine_code": fields.get("engine code"),
+            "transmission": fields.get("transmission"), "market": "Australia"}
 
 
 def compatible_manual_ids(
-    vehicle: dict[str, Any], choices: list[list[Any] | tuple[Any, Any]] | None
+    vehicle: dict[str, Any], choices: list[list[Any] | tuple[Any, Any]] | None,
+    *, catalog: ManualCatalog | None = None,
 ) -> tuple[list[Any], str]:
-    """Select concrete source IDs only when the vehicle matches this corpus."""
-    matches, label = vehicle_manual_scope(vehicle)
-    if not matches:
-        return [], label
-    return [
+    """Select by durable source identity and applicability, never filename."""
+    identity = manual_vehicle_identity(vehicle)
+    candidates = [
         item[1]
         for item in (choices or [])
         if isinstance(item, (list, tuple))
         and len(item) == 2
         and not str(item[1]).startswith("[")
-    ], label
+    ]
+    ids = (catalog or ManualCatalog()).select(identity, candidates)
+    label = " ".join(str(identity.get(k) or "") for k in ("make", "model", "year")).strip()
+    return ids, label
 
 
 def vehicle_context(vehicle: dict[str, Any]) -> str:

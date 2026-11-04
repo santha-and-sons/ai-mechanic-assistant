@@ -4,3 +4,4 @@ data/indexes
 data/kotaemon
 data/manuals
 *.log
+manual-discovery/

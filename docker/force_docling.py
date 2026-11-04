@@ -268,6 +268,18 @@ simple_reasoning_path.write_text(
     reasoning_source.replace(old_score_call, new_score_call, 1)
 )
 
+# Keep mind maps available underneath the default PDF view. Session controls
+# still defer to Settings, so users can disable generation there if desired.
+reasoning_source = simple_reasoning_path.read_text()
+old_mindmap_default = '''"create_mindmap": {
+                "name": "Create Mindmap",
+                "value": False,'''
+if reasoning_source.count(old_mindmap_default) != 1:
+    raise RuntimeError("Unexpected mind-map setting")
+simple_reasoning_path.write_text(reasoning_source.replace(
+    old_mindmap_default, old_mindmap_default.replace('"value": False', '"value": True')
+))
+
 # Keep the evidence panel focused on cited material only. The retrieval pipeline
 # can use 40 chunks internally, but the user should never see that working set.
 reasoning_source = simple_reasoning_path.read_text()
@@ -314,7 +326,49 @@ if chat_source.count(old_quick_upload) != 1:
     raise RuntimeError("Unexpected Kotaemon quick-upload accordion")
 chat_source = chat_source.replace(old_quick_upload, new_quick_upload)
 chat_source = chat_source.replace('label="Chat settings",', 'label="Answer options",')
+# Settings is the authoritative home for these options; hidden session controls
+# must not silently override the saved settings.
+for setting in ("reasoning", "model", "language", "citation"):
+    anchor = f"value={setting}_setting.value,"
+    if chat_source.count(anchor) != 1:
+        raise RuntimeError(f"Unexpected {setting} chat setting")
+    chat_source = chat_source.replace(anchor, "value=None,")
+chat_source = chat_source.replace("self.use_mindmap = gr.State(value=True)",
+                                  "self.use_mindmap = gr.State(value=None)")
+chat_source = chat_source.replace("self.use_mindmap = gr.State(value=False)",
+                                  "self.use_mindmap = gr.State(value=None)")
 chat_page_path.write_text(chat_source)
+
+# Fresh sessions and new conversations use Search All. Saved conversations still
+# restore their own selectors, and successful registration lookup selects files.
+ui_source = ui_path.read_text()
+old_default = '''    def default(self):
+        if self._app.f_user_management:
+            return "disabled", [], -1
+        return "disabled", [], 1'''
+if ui_source.count(old_default) != 1:
+    raise RuntimeError("Unexpected file selector defaults")
+ui_path.write_text(ui_source.replace(old_default, old_default.replace('"disabled"', '"all"')))
+
+main_js_path = Path("/app/libs/ktem/ktem/assets/js/main.js")
+main_js = main_js_path.read_text()
+start = main_js.index("  // move use mind-map checkbox")
+end = main_js.index("  // move share conv checkbox", start)
+main_js = main_js[:start] + main_js[end:]
+main_js = main_js.replace('conv_column.style.minWidth = default_conv_column_min_width;',
+                        'conv_column.style.minWidth = default_conv_column_min_width;\n'
+                        '  conv_column.style.display = "none";', 1)
+start = main_js.index("  globalThis.toggleChatColumn = () => {")
+end = main_js.index("\n  };", start) + len("\n  };")
+main_js = main_js[:start] + '''  globalThis.toggleChatColumn = () => {
+    conv_column.style.display = conv_column.style.display === "none" ? "flex" : "none";
+  };''' + main_js[end:]
+main_js_path.write_text(main_js)
+css_path = Path("/app/libs/ktem/ktem/assets/css/main.css")
+css_path.write_text(css_path.read_text() + '''
+/* Advanced answer controls live in Settings, including after UI updates. */
+#chat-settings-expand { display: none !important; }
+''')
 
 # Add a server-side Australian registration lookup to the chat sidebar and keep
 # the resulting vehicle/VIN as hidden context for later questions.
@@ -334,13 +388,15 @@ old_document_import = '''from kotaemon.base import Document
 from kotaemon.indices.ingests.files import KH_DEFAULT_FILE_EXTRACTORS'''
 new_document_import = '''from kotaemon.base import Document
 from kotaemon.indices.ingests.files import KH_DEFAULT_FILE_EXTRACTORS
+from ai_mechanic.manual_catalog import ManualCatalog
 from ai_mechanic.regcheck import (
     AUSTRALIAN_STATES,
     VehicleLookupError,
     compatible_manual_ids,
     lookup_australia,
     vehicle_context,
-    vehicle_manual_scope,
+    manual_vehicle_identity,
+    saved_manual_vehicle,
     vehicle_summary,
 )'''
 if chat_source.count(old_document_import) != 1:
@@ -551,11 +607,10 @@ new_recommendations = '''    def lookup_vehicle(
                 os.environ.get("REGCHECK_USERNAME", ""),
             )
             context = vehicle_context(vehicle)
-            matches, manual_label = vehicle_manual_scope(vehicle)
-            available_files, _ = compatible_manual_ids(
+            available_files, manual_label = compatible_manual_ids(
                 vehicle, first_selector_choices
             )
-            if matches:
+            if available_files:
                 scope_message = (
                     f"\\n\\n**Manual scope:** {manual_label} "
                     f"({len(available_files)} indexed files)."
@@ -565,12 +620,13 @@ new_recommendations = '''    def lookup_vehicle(
                 )
             else:
                 scope_message = (
-                    f"\\n\\n**No compatible local manual:** this demo currently has "
-                    f"only {manual_label}. Retrieval is disabled for this vehicle."
+                    f"\\n\\n**No verified compatible local manual for {manual_label}.** "
+                    "Check vehicle details and manual metadata. Retrieval is disabled."
                 )
                 selected_files = gr.update(value=[], choices=first_selector_choices)
             updated_state = deepcopy(chat_state)
             updated_state.setdefault("app", {})["selected_vehicle_context"] = context
+            updated_state["app"]["manual_vehicle"] = manual_vehicle_identity(vehicle)
             return (
                 context,
                 vehicle_summary(vehicle) + scope_message,
@@ -597,6 +653,22 @@ new_recommendations = '''    def lookup_vehicle(
 if chat_source.count(old_recommendations) != 1:
     raise RuntimeError("Unexpected Kotaemon recommendations method")
 chat_source = chat_source.replace(old_recommendations, new_recommendations)
+old_retriever_creation = '''                iretrievers = index.get_retriever_pipelines(
+                    settings, user_id, index_selected
+                )'''
+new_retriever_creation = '''                vehicle_identity = saved_manual_vehicle(state.get("app", {}))
+                if vehicle_identity is not None and isinstance(index_selected, list) and len(index_selected) == 3:
+                    # Recheck scope server-side on every question. This also
+                    # repairs unsafe saved scopes from older app versions.
+                    candidates = index._selector_ui.get_selected_ids(index_selected)
+                    allowed = ManualCatalog().select(vehicle_identity, candidates)
+                    index_selected = ["select", allowed, user_id]
+                iretrievers = index.get_retriever_pipelines(
+                    settings, user_id, index_selected
+                )'''
+if chat_source.count(old_retriever_creation) != 1:
+    raise RuntimeError("Unexpected retriever construction")
+chat_source = chat_source.replace(old_retriever_creation, new_retriever_creation)
 chat_page_path.write_text(chat_source)
 
 # Remove Kotaemon/GraphRAG wording from the empty-state copy and chat input.

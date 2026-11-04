@@ -18,9 +18,18 @@ data/
   indexes/   Generated search/vector indexes (not committed)
 src/         Application code
 tests/       Automated tests
+manual-discovery/  Separate pre-RAG web research module (its own Python environment)
 ```
 
-The technology stack and application architecture will be chosen in the next phase.
+The RAG demo and the pre-RAG discovery module run independently.
+
+## Find new manual sources
+
+The separate [Manual Discovery module](manual-discovery/README.md) uses smolagents,
+Atria and Serper to find service-manual locations by searching and following public
+page links. It returns candidates and their source trails without downloading manuals
+or touching the existing RAG index. Start with its offline demo, then configure its
+own Git-ignored `.env` for live searches.
 
 ## Run the local demo
 
