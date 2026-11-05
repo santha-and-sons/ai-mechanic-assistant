@@ -43,8 +43,12 @@ class TransferStack(cdk.Stack):
             nat_gateways=0,
             subnet_configuration=[ec2.SubnetConfiguration(name="public", subnet_type=ec2.SubnetType.PUBLIC)],
         )
-        # No inbound rules: access is through SSM Session Manager only.
+        # Admin access is through SSM Session Manager only (no SSH). The only inbound
+        # port is BitTorrent 6881, so peers can connect in; without it the box is
+        # "unconnectable" and download speed drops to about 1 MB/s.
         sg = ec2.SecurityGroup(self, "Sg", vpc=vpc, allow_all_outbound=True, description="torrent transfer, egress only")
+        sg.add_ingress_rule(ec2.Peer.any_ipv4(), ec2.Port.tcp(6881), "BitTorrent incoming peers")
+        sg.add_ingress_rule(ec2.Peer.any_ipv4(), ec2.Port.udp(6881), "BitTorrent incoming peers")
 
         role = iam.Role(
             self,
