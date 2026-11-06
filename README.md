@@ -11,7 +11,7 @@ AWS (Sydney). The decisions and build order are in
 
 ```text
 rag/               New pipeline: source units, ingestion, hybrid search, cited answers
-  eval/            Evaluation sets (rav4_v1.jsonl)
+  eval/            Evaluation sets (mixed_v1.jsonl, spread across makes and sources)
 infra/             AWS CDK app (Python): data bucket, transfer box, later API/indexer/auth
 src/ai_mechanic/   Shared code reused by the new pipeline: RegCheck lookup, search planning,
                    manual catalogue

@@ -33,8 +33,8 @@ Target architecture (all pay-per-use, **no NAT gateway, no always-on DB**):
 Infra as code: **AWS CDK in Python** under `infra/`.
 
 ## Build order (local first, no AWS spend until step 5)
-1. **Eval set** `rag/eval/rav4_v1.jsonl`: ~20 real RAV4 questions with correct manual + page, ~half diagram-dependent (expect "points to right diagram"). Metric: correct page in top 3; answer honesty.
-2. **Ingestion:** PDF path (pypdfium2: per-page text + word boxes + page render to WebP) and HTML path (start with the 2012 Sequoia folder in ~/Downloads). Both emit the same unit schema.
+1. **Eval set** `rag/eval/mixed_v1.jsonl`: ~20–30 real mechanic questions spread across makes, eras and sources (LEMON, OEM PDFs), with the correct unit (page/article), ~half diagram-dependent (expect "points to right diagram"). The RAV4 PDFs were only an early test case; do not centre the eval on one vehicle. Metric: correct unit in top 3; answer honesty.
+2. **Ingestion:** three paths, one unit schema: PDF (pypdfium2: per-page text + word boxes + page render to WebP), HTML folders (e.g. the 2012 Sequoia folder in ~/Downloads), and the LEMON database (`index.json` vehicle catalogue + per-vehicle URI/link tables in `pages.mtbl`, in `s3://…/raw/lemon-manuals/`; reader format in LEMON's source code).
 3. **Index + search:** chunk along structure; LanceDB hybrid search; score on eval set vs current Kotaemon demo.
 4. **Answering:** reuse `src/ai_mechanic/search_planning.py` (query planning + Toyota term mapping) and `regcheck.py`; text-only guardrails; citation contract.
 5. **AWS:** CDK stack (S3 import, Lambda API, Fargate indexer + SQS, Cognito, DynamoDB, secrets), deploy to Sydney.
