@@ -18,7 +18,7 @@ Phone app ── login (Cognito) ──► API (Lambda)
 |---|---|---|---|---|
 | 1 | Dev access to AWS | Local scripts read S3 and call AWS | **Done 2026-11-09:** IAM user `pradeep-admin` + `aws login`, default region Sydney | MFA on `pradeep-admin` |
 | 2 | LEMON reader | Reads `index.json` + `pages.mtbl` (and later `images.mtbl`) | **Done 2026-11-09:** `rag/src/mechanic_rag/lemon/` (S3 range reads, CLI, tests); checked on 11 vehicles, 1960–2024 | `images.mtbl` once it lands; table-to-text polish during ingestion |
-| 3 | Data audit | How many vehicles/articles, how much is duplicated, how many tokens | Nothing | Run over all of `pages.mtbl`; decides 6 and the embedding bill |
+| 3 | Data audit | How many vehicles/articles, how much is duplicated, how many tokens | **Done 2026-11-09:** [lemon-audit.md](lemon-audit.md): 58.9k editions, 48M distinct articles reused ~45×, ~12B tokens, ≤US$245 to embed all | Text-level duplicate rate (during ingestion) |
 | 4 | Vehicle catalogue | One table of every vehicle we can answer for, with its sources | `index.json` (280k vehicles), `src/ai_mechanic/manual_catalog.py` | Normalise make/model/year/engine; store as SQLite in S3 to start |
 | 5 | Vehicle resolution | Rego/VIN → the right catalogue vehicle(s), incl. AU → US matching | `src/ai_mechanic/regcheck.py` | Matching rules; engine-code ↔ US VIN-letter table; market-mismatch policy (needs your decision) |
 | 6 | Ingestion → source units | LEMON articles, PDFs, HTML folders → `units/` in S3 | `rag/src/mechanic_rag/units.py` (schema only) | LEMON path first, PDF path second, HTML third |
@@ -68,5 +68,5 @@ Phone app ── login (Cognito) ──► API (Lambda)
 ## Decisions waiting on you
 - Market-mismatch policy (component fallback by engine code, labelled; body/chassis strict).
 - Phone framework.
-- Index-all vs on-demand (after the audit gives the numbers).
+- Index layout and scope: the audit points to one shared article index (embedded once per distinct article) with a vehicle→article map, indexing everything up front (≤US$245). This replaces "one LanceDB file per edition" (locked decision 10).
 - Answering model (pick by eval score and cost).

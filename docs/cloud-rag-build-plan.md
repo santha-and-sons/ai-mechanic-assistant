@@ -12,7 +12,7 @@ Handover from planning chat. Build the new cloud backend as a fresh package (`ra
 7. **Structure detection order:** PDF bookmarks → printed TOC → section-code/heading patterns (e.g. Toyota `EM-46`) → fixed-size fallback.
 8. **RAG engine:** custom pipeline (chosen for cost + learning). Hybrid search = keyword (full-text) + vector, fused (RRF); optional reranker variant (BGE v2-m3 / Jina v3) tested on the eval set.
 9. **Embeddings:** OpenAI `text-embedding-3-small` at 512 dimensions. Measured: RAV4 set = 517 PDFs, 5,677 pages, ~5.7M chars (~1.4M tokens) → ~$0.03 to embed.
-10. **Index storage:** LanceDB files in S3, one per edition; loaded and cached by the query service.
+10. **Index storage (revised 2026-11-09 after the [LEMON audit](lemon-audit.md)):** one shared LanceDB article index in S3, where each distinct article (content hash) is embedded once, plus a vehicle→article map. Every search is filtered to the vehicle's articles and fails closed. It may be split by make if files get too large. This replaces "one file per edition": LEMON reuses each article ~45× across vehicles, so per-edition files would copy vectors ~45×. Index everything up front (≤US$245 of embeddings).
 11. **Market mismatch (US/Canada data vs Australian vehicles):** proposed policy = component-level fallback by engine code, clearly labelled to the mechanic; body/chassis strict. (Confirm before building.)
 
 ## AWS (account `pradeepsanbuilds`, 715948498594, Paid plan, region ap-southeast-2 Sydney)
@@ -35,7 +35,7 @@ Infra as code: **AWS CDK in Python** under `infra/`.
 ## Build order (local first, no AWS spend until step 5)
 1. **Eval set** `rag/eval/mixed_v1.jsonl`: ~20–30 real mechanic questions spread across makes, eras and sources (LEMON, OEM PDFs), with the correct unit (page/article), ~half diagram-dependent (expect "points to right diagram"). The RAV4 PDFs were only an early test case; do not centre the eval on one vehicle. Metric: correct unit in top 3; answer honesty.
 2. **Ingestion:** three paths, one unit schema: PDF (pypdfium2: per-page text + word boxes + page render to WebP), HTML folders (e.g. the 2012 Sequoia folder in ~/Downloads), and the LEMON database (`index.json` vehicle catalogue + per-vehicle URI/link tables in `pages.mtbl`, in `s3://…/raw/lemon-manuals/`; reader format in LEMON's source code).
-3. **Index + search:** chunk along structure; LanceDB hybrid search; score on eval set vs current Kotaemon demo.
+3. **Index + search:** chunk along structure; embed each distinct article once (cache keyed by content hash); shared LanceDB hybrid index filtered by the vehicle→article map; start with a slice (e.g. a few makes, 2005+) before the full ~48M articles; score on eval set vs current Kotaemon demo.
 4. **Answering:** reuse `src/ai_mechanic/search_planning.py` (query planning + Toyota term mapping) and `regcheck.py`; text-only guardrails; citation contract.
 5. **AWS:** CDK stack (S3 import, Lambda API, Fargate indexer + SQS, Cognito, DynamoDB, secrets), deploy to Sydney.
 
