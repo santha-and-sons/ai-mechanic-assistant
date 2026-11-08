@@ -26,7 +26,22 @@ data/              Local manuals, indexes and caches (never committed)
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests
+(cd rag && uv run python -m unittest discover -s tests)
 node --test legacy/kotaemon/tests/pdf_highlights.test.cjs
+```
+
+## Browsing the LEMON database
+
+`rag/src/mechanic_rag/lemon/` reads LEMON's `index.json` and `pages.mtbl` straight
+from S3 by byte range (needs `aws login`). The first run downloads index.json
+(140 MB) and the page index (60 MB) into `~/.cache/mechanic-rag/`; after that a page
+is one small request.
+
+```bash
+cd rag
+uv run python -m mechanic_rag.lemon find Subaru 2008 Outback      # vehicle ids
+uv run python -m mechanic_rag.lemon tree <vehicle_id> --section Brakes
+uv run python -m mechanic_rag.lemon show <vehicle_id> <page number>
 ```
 
 ## AWS infrastructure
@@ -36,7 +51,7 @@ Account `715948498594`, region `ap-southeast-2`. Stacks in `infra/`:
 | Stack | Status | Purpose |
 |---|---|---|
 | `MechanicData` | Deployed | Dev data bucket (imported). Prefixes: `raw/`, `units/`, `pages/`, `indexes/` |
-| `MechanicTransfer` | Defined, not deployed | Temporary EC2 box that downloads a torrent and syncs it to `raw/<dataset>/` |
+| `MechanicTransfer` | Deployed (LEMON images transfer running) | Temporary EC2 box that downloads a torrent and syncs it to `raw/<dataset>/`; terminates itself when done |
 
 ```bash
 cd infra

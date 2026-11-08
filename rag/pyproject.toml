@@ -3,7 +3,10 @@ name = "mechanic-rag"
 version = "0.1.0"
 description = "Cloud RAG pipeline: ingestion, hybrid search and cited answers over service manuals"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "boto3[crt]>=1.43.126",
+    "zstandard>=0.25.0 ; python_full_version < '3.14'",
+]
 
 [build-system]
 requires = ["hatchling"]

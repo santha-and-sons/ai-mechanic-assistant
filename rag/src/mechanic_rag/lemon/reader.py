@@ -1,0 +1,254 @@
+"""LEMON manual database: vehicle catalogue, per-vehicle page trees, article HTML.
+
+Layout (from LEMON's `src/database_engines/lemon.rs`):
+
+- `index.json` lists every vehicle: make, years, model, engine (really a trim /
+  variant string), `uriPath`, and two root keys into `pages.mtbl`:
+  `rootUriTable` (page tree) and `rootLinkTable` (cross-link codes).
+- A URI table is JSON `{"final": {path: page_key}, "prefix": {path_prefix: next}}`.
+  `next` is a table key, or `{"key": table_key, "otherCars"/"otherVariants": ...}`
+  when every page below it belongs to a different car or trim.
+- Paths are URL-encoded segments ending in "/", relative to the vehicle, e.g.
+  `Repair%20and%20Diagnosis/Brakes/.../`. Each tree appears twice: under
+  "Repair and Diagnosis" (one article per page) and "... (Single Page)" (the same
+  content concatenated); we read the first only.
+- Page values are HTML fragments. Article keys look like `html_s_<doc>_<sha256>`, so
+  identical content shared by many vehicles has one key (natural de-duplication).
+- Cross-links are written `hyperlink25(<code>)` and resolved through link tables
+  (`{"final": {code: last_segment}, "prefix": {code_prefix: {"linkTable", "path"}}}`).
+- Images are `/images25/<id>` in the HTML and live in `images.mtbl` under `image_<id>`.
+"""
+
+from __future__ import annotations
+
+import html as html_lib
+import json
+import re
+from dataclasses import dataclass
+from html.parser import HTMLParser
+from pathlib import Path
+from typing import Iterator, Literal
+from urllib.parse import unquote
+
+from .mtbl import MtblReader
+
+SPLIT_TREE = "Repair%20and%20Diagnosis/"
+SINGLE_PAGE_TREE = "Repair%20and%20Diagnosis%20%28Single%20Page%29/"
+EXTERNAL_PAGES = "External%20Pages/"
+
+HYPERLINK_RE = re.compile(r"hyperlink25\(([^)]*)\)")
+IMAGE_RE = re.compile(r"""/images25/([^/"'#?\s)]+)""")
+
+PageKind = Literal["article", "bulletin", "labor", "listing", "root", "known_missing", "other"]
+
+
+@dataclass(frozen=True)
+class Vehicle:
+    make: str
+    years: tuple[str, ...]
+    model: str
+    engine: str | None          # LEMON calls it "engine"; it is a trim / body / engine string
+    uri_path: str               # e.g. "/Ford/2014/F-150%20FX2%2C%202D%20Pickup/"
+    root_uri_table: str
+    root_link_table: str
+
+    @property
+    def vehicle_id(self) -> str:
+        # Root table keys are "<kind>_root_<sha256>", unique per vehicle.
+        return self.root_uri_table.rsplit("_", 1)[-1][:16]
+
+    @property
+    def label(self) -> str:
+        return " ".join(x for x in (", ".join(self.years), self.make, self.model, self.engine) if x)
+
+
+@dataclass(frozen=True)
+class PageRef:
+    path: str                   # URL-encoded, relative to the vehicle, ends with "/" (root is "")
+    key: str                    # key of the HTML in pages.mtbl
+    other_cars: tuple[str, ...] = ()   # non-empty: page describes other vehicles
+    other_variant: str | None = None   # set: page describes another trim of this vehicle
+    other_variant_flag: bool = False   # True even when the variant name is unknown
+
+    @property
+    def segments(self) -> tuple[str, ...]:
+        return tuple(unquote(s) for s in self.path.strip("/").split("/") if s)
+
+    @property
+    def title(self) -> str:
+        return self.segments[-1] if self.segments else ""
+
+    @property
+    def kind(self) -> PageKind:
+        k = self.key
+        if k.startswith("html_s_"):
+            return "article"
+        if k.startswith("bulletin"):
+            return "bulletin"
+        if k.startswith("html_labor"):
+            return "labor"
+        if "_tree" in k:
+            return "listing"
+        if k.startswith("html_root"):
+            return "root"
+        if k == "known_missing":
+            return "known_missing"
+        return "other"
+
+    @property
+    def applies_to_vehicle(self) -> bool:
+        """False when LEMON marks the page as describing other cars ("External Pages").
+
+        Pages from another *variant* still apply: LEMON stores model-level content such as
+        labour times and bulletins once, under one trim, and links the other trims to it.
+        Check `from_other_variant` to label those to the mechanic.
+        """
+        return not self.other_cars
+
+    @property
+    def from_other_variant(self) -> bool:
+        return self.other_variant_flag
+
+
+def load_catalogue(index_json: str | Path) -> list[Vehicle]:
+    data = json.loads(Path(index_json).read_text())
+    return [
+        Vehicle(
+            make=v["make"],
+            years=tuple(v["years"]),
+            model=v["model"],
+            engine=v.get("engine"),
+            uri_path=v["uriPath"],
+            root_uri_table=v["rootUriTable"],
+            root_link_table=v["rootLinkTable"],
+        )
+        for v in data["vehicles"]
+    ]
+
+
+class LemonReader:
+    def __init__(self, pages: MtblReader, images: MtblReader | None = None):
+        self.pages = pages
+        self.images = images
+        self._tables: dict[str, dict | None] = {}
+
+    def _table(self, key: str) -> dict | None:
+        if key not in self._tables:
+            raw = self.pages.get(key)
+            self._tables[key] = json.loads(raw) if raw is not None else None
+        return self._tables[key]
+
+    # -- page tree -------------------------------------------------------------
+    def walk(self, vehicle: Vehicle, *, include_single_page: bool = False) -> Iterator[PageRef]:
+        """Every page reachable from the vehicle's root URI table."""
+        yield from self._walk(vehicle.root_uri_table, "", (), None, False, include_single_page, 0)
+
+    def _walk(self, table_key, path, other_cars, other_variant, variant_flag, include_single, depth):
+        if depth > 12:
+            raise RuntimeError(f"URI table recursion too deep at {path!r}")
+        table = self._table(table_key)
+        if table is None:
+            return
+        for suffix, page_key in sorted(table.get("final", {}).items()):
+            full = path + suffix
+            if not include_single and full.startswith(SINGLE_PAGE_TREE) and full != SINGLE_PAGE_TREE:
+                continue
+            yield PageRef(full, page_key, other_cars, other_variant, variant_flag)
+        for prefix, nxt in sorted(table.get("prefix", {}).items()):
+            full = path + prefix
+            if not include_single and full.startswith(SINGLE_PAGE_TREE):
+                continue
+            cars, variant, flag = other_cars, other_variant, variant_flag
+            if isinstance(nxt, dict):
+                next_key = nxt["key"]
+                if "otherCars" in nxt:
+                    cars = tuple(nxt["otherCars"])
+                if "otherVariants" in nxt:
+                    flag = True
+                    variant = (nxt["otherVariants"] or [None])[0]
+            else:
+                next_key = nxt
+            yield from self._walk(next_key, full, cars, variant, flag, include_single, depth + 1)
+
+    # -- content ---------------------------------------------------------------
+    def page_html(self, page: PageRef | str) -> str | None:
+        key = page.key if isinstance(page, PageRef) else page
+        raw = self.pages.get(key)
+        return raw.decode("utf-8", "replace") if raw is not None else None
+
+    def resolve_link(self, vehicle: Vehicle, code: str) -> str | None:
+        """Turn a hyperlink25 code into a vehicle-relative page path (URL-encoded)."""
+        table_key, remaining, result = vehicle.root_link_table, code, ""
+        for _ in range(12):
+            table = self._table(table_key)
+            if table is None:
+                return None
+            final = table.get("final", {})
+            if remaining in final:
+                return result + final[remaining]
+            for prefix, nxt in table.get("prefix", {}).items():
+                if remaining.startswith(prefix):
+                    table_key = nxt["linkTable"]
+                    result += nxt["path"]
+                    remaining = remaining[len(prefix):]
+                    break
+            else:
+                return None
+        raise RuntimeError(f"link table recursion too deep for {code!r}")
+
+    def resolve_links(self, vehicle: Vehicle, html: str) -> str:
+        def sub(m: re.Match) -> str:
+            target = self.resolve_link(vehicle, m.group(1))
+            return target if target is not None else "#missing-link"
+
+        return HYPERLINK_RE.sub(sub, html)
+
+    @staticmethod
+    def image_ids(html: str) -> list[str]:
+        return list(dict.fromkeys(IMAGE_RE.findall(html)))
+
+    def image(self, image_id: str) -> bytes | None:
+        if self.images is None:
+            raise RuntimeError("images.mtbl not opened")
+        return self.images.get("image_" + image_id)
+
+
+class _TextExtractor(HTMLParser):
+    BLOCK = {"p", "div", "li", "tr", "br", "h1", "h2", "h3", "h4", "h5", "h6", "table", "ol", "ul", "pre"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self._skip = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("script", "style"):
+            self._skip += 1
+        elif tag in self.BLOCK:
+            self.parts.append("\n")
+        elif tag in ("td", "th"):
+            self.parts.append(" | ")
+        elif tag == "img":
+            alt = dict(attrs).get("alt")
+            self.parts.append(f" [image{': ' + alt if alt else ''}] ")
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style") and self._skip:
+            self._skip -= 1
+        elif tag in self.BLOCK:
+            self.parts.append("\n")
+
+    def handle_data(self, data):
+        if not self._skip:
+            self.parts.append(data)
+
+
+def html_to_text(html: str) -> str:
+    """Plain text for search/embedding; tables become ' | '-separated rows."""
+    parser = _TextExtractor()
+    parser.feed(html)
+    parser.close()
+    text = html_lib.unescape("".join(parser.parts))
+    text = re.sub(r"[ \t\r\f\v]+", " ", text)
+    text = re.sub(r" *\n *", "\n", text)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
