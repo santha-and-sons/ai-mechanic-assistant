@@ -96,14 +96,19 @@ class PageRef:
         return "other"
 
     @property
-    def applies_to_vehicle(self) -> bool:
-        """False when LEMON marks the page as describing other cars ("External Pages").
+    def is_external(self) -> bool:
+        """Under "External Pages": only reachable through links from this vehicle's pages."""
+        return self.path.startswith(SPLIT_TREE + EXTERNAL_PAGES)
 
-        Pages from another *variant* still apply: LEMON stores model-level content such as
-        labour times and bulletins once, under one trim, and links the other trims to it.
-        Check `from_other_variant` to label those to the mechanic.
+    @property
+    def applies_to_vehicle(self) -> bool:
+        """False for "External Pages": other cars, or another trim/engine of this model.
+
+        Pages from another *variant* elsewhere in the tree still apply: LEMON stores
+        model-level content such as labour times and bulletins once, under one trim, and
+        links the other trims to it. Check `from_other_variant` to label those.
         """
-        return not self.other_cars
+        return not self.other_cars and not self.is_external
 
     @property
     def from_other_variant(self) -> bool:

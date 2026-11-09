@@ -102,12 +102,20 @@ class LemonReaderTest(unittest.TestCase):
                 "final": {"Brakes/Front%20Pad/": "html_s_A1_aaa"},
                 "prefix": {
                     "Labor%20Times/Other%20Variant/": {"key": "uri_table_labor", "otherVariants": ["Base"]},
-                    "External%20Pages/": {"key": "uri_table_ext", "otherCars": ["2010 Other Car"], "numOtherCars": 1},
+                    "External%20Pages/": "uri_table_ext_root",
+                },
+            },
+            "uri_table_ext_root": {
+                "final": {},
+                "prefix": {
+                    "Other/": {"key": "uri_table_ext", "otherCars": ["2010 Other Car"], "numOtherCars": 1},
+                    "Different%20variant/": {"key": "uri_table_ext_variant", "otherVariants": ["4.3L"]},
                 },
             },
             "uri_table_single_v1": {"final": {"Brakes/": "html_conglomerate"}, "prefix": {}},
             "uri_table_labor": {"final": {"Brakes/": "html_labor_detail_1"}, "prefix": {}},
             "uri_table_ext": {"final": {"Engine/": "html_s_A2_bbb"}, "prefix": {}},
+            "uri_table_ext_variant": {"final": {"Ignition/": "html_s_A3_ccc"}, "prefix": {}},
             "link_table_root_v1": {
                 "final": {"X1": "Brakes/Front%20Pad/"},
                 "prefix": {"Y": {"linkTable": "link_table_y", "path": "Repair%20and%20Diagnosis/"}},
@@ -135,9 +143,13 @@ class LemonReaderTest(unittest.TestCase):
         labor = pages["Repair%20and%20Diagnosis/Labor%20Times/Other%20Variant/Brakes/"]
         self.assertTrue(labor.applies_to_vehicle and labor.from_other_variant)
         self.assertEqual(labor.other_variant, "Base")
-        ext = pages["Repair%20and%20Diagnosis/External%20Pages/Engine/"]
+        ext = pages["Repair%20and%20Diagnosis/External%20Pages/Other/Engine/"]
         self.assertFalse(ext.applies_to_vehicle)
         self.assertEqual(ext.other_cars, ("2010 Other Car",))
+        # another engine/trim reached only through links: not this vehicle's page
+        ext_variant = pages["Repair%20and%20Diagnosis/External%20Pages/Different%20variant/Ignition/"]
+        self.assertTrue(ext_variant.from_other_variant)
+        self.assertFalse(ext_variant.applies_to_vehicle)
 
     def test_links_images_and_text(self):
         self.assertEqual(self.lemon.resolve_link(self.vehicle, "X1"), "Brakes/Front%20Pad/")
