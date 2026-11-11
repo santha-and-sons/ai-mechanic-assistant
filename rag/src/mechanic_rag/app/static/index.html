@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mechanic Assistant</title>
+<style>
+  :root {
+    --bg: #f6f6f4; --panel: #ffffff; --text: #1d1d1b; --muted: #6b6b66; --line: #e2e1dc;
+    --accent: #1f5fbf; --accent-soft: #e6eefb; --warn: #8a5a00; --warn-soft: #fff4dc; --err: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #151514; --panel: #1f1f1d; --text: #ecebe6; --muted: #a09f98; --line: #34332f;
+            --accent: #7aa7ff; --accent-soft: #1c2a44; --warn: #f0c060; --warn-soft: #3a2f16; --err: #ff8a80; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel);
+           display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  header .veh { color: var(--muted); font-size: 14px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 16px;
+         max-width: 1400px; margin: 0 auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+  input, textarea, button { font: inherit; color: inherit; }
+  input, textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  textarea { min-height: 70px; resize: vertical; }
+  button { padding: 9px 14px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent);
+           color: #fff; cursor: pointer; }
+  button.link { background: none; border: none; color: var(--accent); padding: 0; }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 8px; margin-top: 8px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .list { list-style: none; padding: 0; margin: 8px 0 0; max-height: 260px; overflow: auto; }
+  .list li { padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+  .list li:hover { background: var(--accent-soft); }
+  .answer { white-space: normal; margin-top: 14px; }
+  .answer p { margin: 0 0 10px; }
+  .cite { display: inline-block; min-width: 22px; padding: 0 5px; margin: 0 1px; border-radius: 5px; border: 0;
+          background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; cursor: pointer; }
+  .sources { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .sources div { font-size: 13px; margin: 4px 0; }
+  .tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--warn-soft); color: var(--warn); margin-left: 6px; }
+  .error { color: var(--err); margin-top: 10px; }
+  #article { overflow-wrap: anywhere; }
+  #article table { border-collapse: collapse; margin: 8px 0; max-width: 100%; display: block; overflow-x: auto; }
+  #article td, #article th { border: 1px solid var(--line); padding: 4px 6px; vertical-align: top; }
+  #article .fig { display: block; padding: 18px; margin: 8px 0; border: 1px dashed var(--line); border-radius: 8px;
+                  color: var(--muted); text-align: center; font-size: 13px; }
+  #article h2 { font-size: 15px; margin: 0 0 4px; }
+  .banner { background: var(--warn-soft); color: var(--warn); padding: 6px 10px; border-radius: 6px; font-size: 13px; margin: 8px 0; }
+  dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Mechanic Assistant</h1>
+  <span class="veh" id="vehLabel">No vehicle selected</span>
+  <button class="link" id="changeVeh" hidden>Change</button>
+</header>
+
+<main>
+  <section>
+    <div id="pickVeh">
+      <label class="muted" for="vq">Find the vehicle (make, year, model)</label>
+      <input id="vq" placeholder="e.g. subaru 2008 outback" autocomplete="off">
+      <ul class="list" id="vlist"></ul>
+    </div>
+    <div id="askBox" hidden>
+      <label class="muted" for="q">Question</label>
+      <textarea id="q" placeholder="e.g. What's the minimum front pad thickness?"></textarea>
+      <div class="row"><button id="askBtn">Ask</button><span class="muted" id="status"></span></div>
+      <div class="answer" id="answer"></div>
+      <div class="sources" id="sources" hidden></div>
+    </div>
+    <div class="error" id="err"></div>
+  </section>
+  <section>
+    <div class="muted" id="articleHint">Click a source to open the manual page here.</div>
+    <div id="article"></div>
+  </section>
+</main>
+
+<dialog id="pw">
+  <form method="dialog">
+    <p>Enter the app password</p>
+    <input type="password" id="pwIn" autocomplete="current-password">
+    <div class="row"><button>Continue</button></div>
+  </form>
+</dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+                set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+let password = store.get("pw") || "";
+let vehicle = JSON.parse(store.get("vehicle") || "null");
+let lastHits = [];
+
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+async function askPassword() {
+  return new Promise(resolve => { $("pw").showModal(); $("pw").onclose = () => {
+    password = $("pwIn").value; store.set("pw", password); resolve(); }; });
+}
+
+async function api(path, opts = {}) {
+  if (!password) await askPassword();
+  const res = await fetch(path, { ...opts, headers: { "content-type": "application/json", "x-app-password": password, ...(opts.headers || {}) } });
+  if (res.status === 401) { password = ""; store.set("pw", ""); return api(path, opts); }
+  const data = await res.json().catch(() => ({ error: res.statusText }));
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+
+function showVehicle() {
+  $("vehLabel").textContent = vehicle ? vehicle.label : "No vehicle selected";
+  $("pickVeh").hidden = !!vehicle; $("askBox").hidden = !vehicle; $("changeVeh").hidden = !vehicle;
+}
+
+let vTimer;
+$("vq").addEventListener("input", () => {
+  clearTimeout(vTimer);
+  vTimer = setTimeout(async () => {
+    const q = $("vq").value.trim(); $("err").textContent = "";
+    if (q.length < 2) { $("vlist").innerHTML = ""; return; }
+    try {
+      const { vehicles } = await api("/api/vehicles?q=" + encodeURIComponent(q));
+      $("vlist").innerHTML = vehicles.map(v => `<li data-id="${esc(v.vehicle_id)}">${esc(v.label)}</li>`).join("")
+        || '<li class="muted">No match in the indexed vehicles</li>';
+    } catch (e) { $("err").textContent = e.message; }
+  }, 250);
+});
+$("vlist").addEventListener("click", (e) => {
+  const li = e.target.closest("li[data-id]"); if (!li) return;
+  vehicle = { vehicle_id: li.dataset.id, label: li.textContent }; store.set("vehicle", JSON.stringify(vehicle));
+  showVehicle(); $("q").focus();
+});
+$("changeVeh").onclick = () => { vehicle = null; store.set("vehicle", "null"); showVehicle(); $("vq").focus(); };
+
+function renderAnswer(text) {
+  const blocks = esc(text).split(/\n{2,}/).map(b => b.replace(/\n/g, "<br>"));
+  return blocks.map(b => "<p>" + b.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+    .replace(/\[(\d+)\]/g, (m, n) => `<button class="cite" data-n="${n}">${n}</button>`) + "</p>").join("");
+}
+
+async function ask() {
+  const question = $("q").value.trim(); if (!question || !vehicle) return;
+  $("askBtn").disabled = true; $("status").textContent = "Searching the manual…"; $("err").textContent = "";
+  $("answer").innerHTML = ""; $("sources").hidden = true;
+  try {
+    const a = await api("/api/ask", { method: "POST", body: JSON.stringify({ vehicle_id: vehicle.vehicle_id, question }) });
+    lastHits = a.hits;
+    $("answer").innerHTML = renderAnswer(a.answer);
+    $("sources").innerHTML = "<div class='muted'>Sources searched</div>" + a.hits.map(h =>
+      `<div><button class="cite" data-n="${h.n}">${h.n}</button> ${esc(h.section)} / <b>${esc(h.title)}</b>` +
+      (h.from_other_variant ? '<span class="tag">other trim</span>' : "") +
+      (h.image_ids.length ? `<span class="tag">${h.image_ids.length} figure(s)</span>` : "") + "</div>").join("");
+    $("sources").hidden = !a.hits.length;
+    $("status").textContent = a.usage && a.usage.totalTokens ? `${a.usage.totalTokens} tokens` : "";
+  } catch (e) { $("err").textContent = e.message; $("status").textContent = ""; }
+  $("askBtn").disabled = false;
+}
+$("askBtn").onclick = ask;
+$("q").addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) ask(); });
+
+document.addEventListener("click", (e) => {
+  const c = e.target.closest(".cite"); if (!c) return;
+  const h = lastHits.find(x => x.n === Number(c.dataset.n)); if (h) openArticle({ key: h.page_key });
+});
+
+function sanitize(html) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  doc.querySelectorAll("script, style, iframe, object, embed, form, link, meta").forEach(n => n.remove());
+  doc.querySelectorAll("*").forEach(n => [...n.attributes].forEach(a => {
+    if (/^on/i.test(a.name) || (/^(href|src)$/i.test(a.name) && /^\s*javascript:/i.test(a.value))) n.removeAttribute(a.name);
+  }));
+  return doc.body.innerHTML;
+}
+
+async function openArticle(ref) {
+  $("articleHint").textContent = "Loading…"; $("article").innerHTML = "";
+  try {
+    const qs = new URLSearchParams({ vehicle_id: vehicle.vehicle_id, ...ref });
+    const a = await api("/api/article?" + qs);
+    const crumbs = decodeURIComponent(a.path).replace(/\/$/, "").split("/").slice(1);
+    $("articleHint").textContent = crumbs.slice(0, -1).join(" / ");
+    $("article").innerHTML = `<h2>${esc(crumbs[crumbs.length - 1] || "")}</h2>` +
+      (a.from_other_variant ? '<div class="banner">Shared page from another trim of this model.</div>' : "") +
+      sanitize(a.html);
+  } catch (e) { $("articleHint").textContent = ""; $("article").innerHTML = `<div class="error">${esc(e.message)}</div>`; }
+}
+$("article").addEventListener("click", (e) => {
+  const a = e.target.closest('a[href^="#lemon:"]'); if (!a) return;
+  // LEMON paths are stored URL-encoded; pass them through unchanged.
+  e.preventDefault(); openArticle({ path: a.getAttribute("href").slice(7) });
+});
+
+showVehicle();
+</script>
+</body>
+</html>

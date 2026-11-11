@@ -225,27 +225,44 @@ class _TextExtractor(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
         self._skip = 0
+        self._cell = 0       # inside <td>/<th>: block tags become spaces so a row stays on one line
+        self._row_cells = 0
+        self._pre = 0
 
     def handle_starttag(self, tag, attrs):
+        if tag == "pre":
+            self._pre += 1
         if tag in ("script", "style"):
             self._skip += 1
-        elif tag in self.BLOCK:
+        elif tag == "tr":
             self.parts.append("\n")
+            self._row_cells = 0
         elif tag in ("td", "th"):
-            self.parts.append(" | ")
+            self.parts.append(" | " if self._row_cells else "| ")
+            self._row_cells += 1
+            self._cell += 1
+        elif tag in self.BLOCK:
+            self.parts.append(" " if self._cell else "\n")
         elif tag == "img":
             alt = dict(attrs).get("alt")
             self.parts.append(f" [image{': ' + alt if alt else ''}] ")
 
     def handle_endtag(self, tag):
+        if tag == "pre" and self._pre:
+            self._pre -= 1
         if tag in ("script", "style") and self._skip:
             self._skip -= 1
-        elif tag in self.BLOCK:
+        elif tag in ("td", "th"):
+            self._cell = max(0, self._cell - 1)
+        elif tag == "tr":
             self.parts.append("\n")
+        elif tag in self.BLOCK:
+            self.parts.append(" " if self._cell else "\n")
 
     def handle_data(self, data):
         if not self._skip:
-            self.parts.append(data)
+            # Source indentation/newlines are not content: collapse like a browser does.
+            self.parts.append(data if self._pre else re.sub(r"\s+", " ", data))
 
 
 def html_to_text(html: str) -> str:
@@ -256,4 +273,6 @@ def html_to_text(html: str) -> str:
     text = html_lib.unescape("".join(parser.parts))
     text = re.sub(r"[ \t\r\f\v]+", " ", text)
     text = re.sub(r" *\n *", "\n", text)
+    text = re.sub(r"(?m)^(\|[^\n]*)\n\n+(?=\|)", r"\1\n", text)  # keep table rows together
+    text = re.sub(r"(?m)^(\|[^\n]*)\n\n+(?=\|)", r"\1\n", text)  # second pass: overlapping rows
     return re.sub(r"\n{3,}", "\n\n", text).strip()

@@ -27,6 +27,7 @@ import hashlib
 import os
 import pickle
 import struct
+import threading
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
@@ -177,8 +178,15 @@ def _decompressor(kind: int):
         except ImportError:
             import zstandard
 
-            d = zstandard.ZstdDecompressor()
-            return lambda b: d.decompressobj().decompress(b)
+            local = threading.local()  # ZstdDecompressor objects are not thread-safe
+
+            def decompress(b: bytes) -> bytes:
+                d = getattr(local, "d", None)
+                if d is None:
+                    d = local.d = zstandard.ZstdDecompressor()
+                return d.decompressobj().decompress(b)
+
+            return decompress
     if kind == COMPRESSION_SNAPPY:
         import snappy  # optional; not used by LEMON
 
@@ -206,6 +214,7 @@ class MtblReader:
         self._index_keys, self._index_offsets = self._load_index(use_disk_cache)
         self._blocks: OrderedDict[int, list[tuple[bytes, bytes]]] = OrderedDict()
         self._block_cache_size = block_cache_size
+        self._lock = threading.Lock()
 
     # -- index ---------------------------------------------------------------
     def _load_index(self, use_disk_cache: bool) -> tuple[list[bytes], list[int]]:
@@ -246,18 +255,21 @@ class MtblReader:
         return self.meta.index_block_offset
 
     def block(self, i: int) -> list[tuple[bytes, bytes]]:
+        """Decoded entries of data block i. Safe to call from several threads."""
         offset = self._index_offsets[i]
-        cached = self._blocks.get(offset)
-        if cached is not None:
-            self._blocks.move_to_end(offset)
-            return cached
+        with self._lock:
+            cached = self._blocks.get(offset)
+            if cached is not None:
+                self._blocks.move_to_end(offset)
+                return cached
         raw = self.source.read(offset, self._block_end(i) - offset)
         length, pos = read_varint(raw, 0)
         data = self._decompress(raw[pos + 4 : pos + 4 + length])
         entries = list(iter_block(data))
-        self._blocks[offset] = entries
-        if len(self._blocks) > self._block_cache_size:
-            self._blocks.popitem(last=False)
+        with self._lock:
+            self._blocks[offset] = entries
+            while len(self._blocks) > self._block_cache_size:
+                self._blocks.popitem(last=False)
         return entries
 
     # -- public API ----------------------------------------------------------
