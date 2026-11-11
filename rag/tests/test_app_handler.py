@@ -61,12 +61,28 @@ class HandlerTest(unittest.TestCase):
         r = h.handler(event("GET", "/api/article", {"vehicle_id": V, "key": "k_ok"}))
         body = json.loads(r["body"])
         self.assertEqual(body["images"], ["G1"])
-        self.assertIn("Figure G1", body["html"])
+        self.assertIn('<img src="/api/image?id=G1"', body["html"])
         self.assertIn('href="#lemon:Repair%20and%20Diagnosis/Brakes/Pad/"', body["html"])
 
     def test_article_by_link_path(self):
         r = h.handler(event("GET", "/api/article", {"vehicle_id": V, "path": "Repair%20and%20Diagnosis/Brakes/Pad/"}))
         self.assertEqual(r["statusCode"], 200)
+
+    def test_image_served_with_cookie_password(self):
+        class FakeImages:
+            def get(self, key):
+                return b"\x89PNG\r\n\x1a\nrest" if key == "image_G1" else None
+        with mock.patch.object(h, "images", return_value=FakeImages()):
+            ev = event("GET", "/api/image", {"id": "G1"}, password=None)
+            ev["cookies"] = ["app_pw=pw"]
+            r = h.handler(ev)
+            self.assertEqual((r["statusCode"], r["headers"]["content-type"]), (200, "image/png"))
+            self.assertTrue(r["isBase64Encoded"])
+            self.assertEqual(h.handler(event("GET", "/api/image", {"id": "G2"}))["statusCode"], 404)
+            self.assertEqual(h.handler(event("GET", "/api/image", {"id": "../x"}))["statusCode"], 400)
+            bad = event("GET", "/api/image", {"id": "G1"}, password=None)
+            bad["cookies"] = ["app_pw=wrong"]
+            self.assertEqual(h.handler(bad)["statusCode"], 401)
 
     def test_bedrock_refusal_is_reported(self):
         class Boom(FakeEngine):

@@ -47,8 +47,9 @@
   #article { overflow-wrap: anywhere; }
   #article table { border-collapse: collapse; margin: 8px 0; max-width: 100%; display: block; overflow-x: auto; }
   #article td, #article th { border: 1px solid var(--line); padding: 4px 6px; vertical-align: top; }
-  #article .fig { display: block; padding: 18px; margin: 8px 0; border: 1px dashed var(--line); border-radius: 8px;
-                  color: var(--muted); text-align: center; font-size: 13px; }
+  #article .fig { display: block; margin: 8px 0; padding: 6px; border: 1px solid var(--line); border-radius: 8px;
+                  background: #fff; text-align: center; }
+  #article .fig img { max-width: 100%; height: auto; }
   #article h2 { font-size: 15px; margin: 0 0 4px; }
   .banner { background: var(--warn-soft); color: var(--warn); padding: 6px 10px; border-radius: 6px; font-size: 13px; margin: 8px 0; }
   dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); }
@@ -96,6 +97,9 @@ const $ = (id) => document.getElementById(id);
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } },
                 set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 let password = store.get("pw") || "";
+// Same password as a cookie so <img src="/api/image?..."> requests are allowed too.
+function setPwCookie() { document.cookie = "app_pw=" + encodeURIComponent(password) + "; path=/; Secure; SameSite=Strict; max-age=2592000"; }
+if (password) setPwCookie();
 let vehicle = JSON.parse(store.get("vehicle") || "null");
 let lastHits = [];
 
@@ -103,7 +107,7 @@ function esc(s) { return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&
 
 async function askPassword() {
   return new Promise(resolve => { $("pw").showModal(); $("pw").onclose = () => {
-    password = $("pwIn").value; store.set("pw", password); resolve(); }; });
+    password = $("pwIn").value; store.set("pw", password); setPwCookie(); resolve(); }; });
 }
 
 async function api(path, opts = {}) {

@@ -44,6 +44,8 @@ class AppStack(cdk.Stack):
             environment={
                 "DB_URI": f"s3://{bucket_name}/indexes/{index_name}",
                 "LEMON_PAGES": f"s3://{bucket_name}/raw/lemon-manuals/lemon/pages.mtbl",
+                "LEMON_IMAGES": f"s3://{bucket_name}/raw/lemon-manuals/lemon/images.mtbl",
+                "MECHANIC_MTBL_INDEX_S3": f"s3://{bucket_name}/indexes/mtbl-index/",
                 "APP_PASSWORD_PARAM": PASSWORD_PARAM,
                 "CHAT_MODEL_ID": chat_model,
                 "EMBED_MODEL_ID": embed_model,

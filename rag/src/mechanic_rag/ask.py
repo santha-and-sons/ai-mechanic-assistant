@@ -82,10 +82,19 @@ class Engine:
         import lancedb
 
         self.db = lancedb.connect(db_uri)
-        self.chunks = self.db.open_table("chunks")
         self.vehicles = self.db.open_table("vehicles")
         self.pages = self.db.open_table("vehicle_pages")
+        self._chunks = None  # opened on first search: the catalogue works before vectors exist
         self._bedrock = None
+
+    @property
+    def chunks(self):
+        if self._chunks is None:
+            try:
+                self._chunks = self.db.open_table("chunks")
+            except Exception as e:
+                raise RuntimeError("search index not built yet (no embeddings)") from e
+        return self._chunks
 
     # -- vehicles --------------------------------------------------------------
     def vehicle(self, vehicle_id: str) -> dict | None:

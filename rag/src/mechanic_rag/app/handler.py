@@ -4,11 +4,14 @@
     GET  /api/vehicles?q=mazda 2012      vehicles in the index matching all words
     POST /api/ask      {vehicle_id, question}
     GET  /api/article?vehicle_id=..&key=..   one LEMON article as HTML, links resolved
+    GET  /api/image?id=G123              one diagram from images.mtbl
 
 Every /api call needs header `x-app-password` matching the SecureString parameter named
 by APP_PASSWORD_PARAM. Environment:
     DB_URI               s3://bucket/indexes/<slice>
     LEMON_PAGES          s3://bucket/raw/lemon-manuals/lemon/pages.mtbl
+    LEMON_IMAGES         s3://bucket/raw/lemon-manuals/lemon/images.mtbl
+    MECHANIC_MTBL_INDEX_S3   s3://bucket/indexes/mtbl-index/ (pre-parsed MTBL indexes, faster cold start)
     APP_PASSWORD_PARAM   /mechanic/app-password
     CHAT_MODEL_ID, EMBED_MODEL_ID   Bedrock model ids (see ask.py, embed.py)
 """
@@ -47,6 +50,42 @@ def lemon():
 
 
 @lru_cache(maxsize=1)
+def images():
+    from ..lemon.mtbl import MtblReader, S3Object
+
+    bucket, _, key = os.environ["LEMON_IMAGES"].removeprefix("s3://").partition("/")
+    return MtblReader(S3Object(bucket, key), block_cache_size=64)
+
+
+IMAGE_TYPES = {b"\x89PNG": "image/png", b"\xff\xd8\xff": "image/jpeg", b"GIF8": "image/gif", b"<svg": "image/svg+xml",
+               b"<?xm": "image/svg+xml", b"RIFF": "image/webp"}
+
+
+def image(image_id: str) -> dict:
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", image_id):
+        return respond(400, {"error": "bad image id"})
+    data = images().get("image_" + image_id)
+    if data is None:
+        return respond(404, {"error": "image not found"})
+    ctype = next((t for sig, t in IMAGE_TYPES.items() if data.startswith(sig)), "application/octet-stream")
+    if ctype == "image/svg+xml":  # never serve SVG inline: it can carry script
+        ctype = "application/octet-stream"
+    return {"statusCode": 200, "isBase64Encoded": True, "body": base64.b64encode(data).decode(),
+            "headers": {"content-type": ctype, "cache-control": "private, max-age=86400",
+                        "x-content-type-options": "nosniff"}}
+
+
+def _cookie(headers: dict, name: str) -> str:
+    for part in headers.get("cookie", "").split(";"):
+        k, _, v = part.strip().partition("=")
+        if k == name:
+            from urllib.parse import unquote
+
+            return unquote(v)
+    return ""
+
+
+@lru_cache(maxsize=1)
 def password() -> str:
     import boto3
 
@@ -70,7 +109,17 @@ def handler(event, context=None):
         return respond(200, (STATIC / "index.html").read_text(), "text/html; charset=utf-8")
     if not path.startswith("/api/"):
         return respond(404, {"error": "not found"})
-    if not hmac.compare_digest(headers.get("x-app-password", ""), password()):
+    # Lambda Function URLs put cookies in event["cookies"], not the headers.
+    if event.get("cookies") and "cookie" not in headers:
+        headers["cookie"] = "; ".join(event["cookies"])
+    given = headers.get("x-app-password") or _cookie(headers, "app_pw")  # cookie lets <img> tags load
+    try:
+        expected = password()
+    except Exception as e:  # parameter not created yet, or unreadable
+        traceback.print_exc()
+        return respond(503, {"error": f"App password not set up ({type(e).__name__}). "
+                                      f"Create the SecureString parameter {os.environ.get('APP_PASSWORD_PARAM')}."})
+    if not hmac.compare_digest(given.encode(), expected.encode()):
         return respond(401, {"error": "wrong password"})
 
     try:
@@ -85,6 +134,8 @@ def handler(event, context=None):
             if not question:
                 return respond(400, {"error": "empty question"})
             return respond(200, engine().answer(body.get("vehicle_id", ""), question).to_json())
+        if path == "/api/image" and method == "GET":
+            return image(params.get("id", ""))
         if path == "/api/article" and method == "GET":
             vid, key = params.get("vehicle_id", ""), params.get("key", "")
             if not key and params.get("path"):
@@ -126,8 +177,10 @@ def article(vehicle_id: str, key: str) -> dict:
         html = lemon().resolve_links(veh, html)
     # Links point at LEMON paths; hand them to the page so it can open them in the viewer.
     html = re.sub(r'href="(?!#|https?:)([^"]*)"', lambda m: f'href="#lemon:{quote(m.group(1), safe="/%")}"', html)
-    # Diagrams live in images.mtbl (still downloading): show a labelled placeholder.
+    # Diagrams come from images.mtbl through /api/image (same password, sent as a cookie).
     html = re.sub(r'<img[^>]*src="[^"]*?/images25/([^"/]+)"[^>]*>',
-                  lambda m: f'<span class="fig">Figure {m.group(1)} (diagram not loaded yet)</span>', html)
+                  lambda m: f'<a class="fig" href="/api/image?id={quote(m.group(1))}" target="_blank" rel="noopener">'
+                            f'<img src="/api/image?id={quote(m.group(1))}" alt="Figure {m.group(1)}" loading="lazy"></a>',
+                  html)
     return respond(200, {"key": key, "path": info["path"], "from_other_variant": bool(info["from_other_variant"]),
                          "images": images, "html": html})

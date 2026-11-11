@@ -38,6 +38,34 @@ def _read_jsonl_gz(path: Path):
             yield json.loads(line)
 
 
+def build_catalogue(slice_dir: Path, db_uri: str) -> dict:
+    """Only the `vehicles` and `vehicle_pages` tables (vehicle picker + article viewer).
+
+    Lets the app run before embeddings exist; `build` later adds `chunks` and replaces these.
+    """
+    import lancedb
+    import pyarrow as pa
+    from lancedb.index import BTree
+
+    vehicle_rows, page_rows = [], []
+    for v in _read_jsonl_gz(slice_dir / "vehicles.jsonl.gz"):
+        vehicle_rows.append({k: v.get(k) for k in ("vehicle_id", "label", "make", "model", "years", "engine",
+                                                    "root_uri_table", "root_link_table")})
+        page_rows += [{"vehicle_id": v["vehicle_id"], "page_key": k, "path": p, "from_other_variant": bool(o)}
+                      for k, p, o in v["pages"]]
+    db = lancedb.connect(db_uri)
+    existing = set(db.list_tables().tables)
+    for name in ("vehicles", "vehicle_pages"):
+        if name in existing:
+            db.drop_table(name)
+    db.create_table("vehicles", pa.Table.from_pylist(vehicle_rows))
+    pages = db.create_table("vehicle_pages", pa.Table.from_pylist(page_rows))
+    pages.create_index("vehicle_id", config=BTree(), replace=True)
+    stats = {"vehicles": len(vehicle_rows), "vehicle_pages": len(page_rows)}
+    log(f"catalogue written: {stats}")
+    return stats
+
+
 def build(slice_dir: Path, vectors_path: Path, db_uri: str, batch_rows: int = 50_000) -> dict:
     import lancedb
     import numpy as np
@@ -123,10 +151,16 @@ def build(slice_dir: Path, vectors_path: Path, db_uri: str, batch_rows: int = 50
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="python -m mechanic_rag.index")
     ap.add_argument("--slice", required=True, help="folder with chunks.jsonl.gz and vehicles.jsonl.gz")
-    ap.add_argument("--vectors", required=True, help=".npz from `embed collect`")
+    ap.add_argument("--vectors", help=".npz from `embed collect`")
     ap.add_argument("--db", required=True, help="local folder or s3://bucket/indexes/<name>")
+    ap.add_argument("--catalogue-only", action="store_true", help="only vehicles + vehicle_pages (no vectors yet)")
     args = ap.parse_args(argv)
-    build(Path(args.slice), Path(args.vectors), args.db)
+    if args.catalogue_only:
+        build_catalogue(Path(args.slice), args.db)
+    elif not args.vectors:
+        ap.error("--vectors is required unless --catalogue-only")
+    else:
+        build(Path(args.slice), Path(args.vectors), args.db)
 
 
 if __name__ == "__main__":

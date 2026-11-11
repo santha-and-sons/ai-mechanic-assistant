@@ -198,6 +198,26 @@ def _cache_dir() -> Path:
     return Path(os.environ.get("MECHANIC_RAG_CACHE", Path.home() / ".cache" / "mechanic-rag"))
 
 
+def _s3_download(url: str, dest: Path) -> bool:
+    """Best-effort download of a cache file; False if it is missing or unreadable."""
+    try:
+        import boto3
+
+        bucket, _, key = url.removeprefix("s3://").partition("/")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dest.with_suffix(".part")
+        boto3.client("s3").download_file(bucket, key, str(tmp))
+        tmp.replace(dest)
+        return True
+    except Exception:
+        return False
+
+
+def index_cache_name(source: "ByteSource") -> str:
+    """File name the parsed index of `source` is cached under (locally and in S3)."""
+    return hashlib.sha256(source.cache_id.encode()).hexdigest()[:24] + ".pickle"
+
+
 class MtblReader:
     """Point lookups and ordered iteration over an MTBL file.
 
@@ -218,11 +238,20 @@ class MtblReader:
 
     # -- index ---------------------------------------------------------------
     def _load_index(self, use_disk_cache: bool) -> tuple[list[bytes], list[int]]:
+        """Parsed index from: local cache -> shared S3 cache -> parse the file itself.
+
+        The shared cache (env MECHANIC_MTBL_INDEX_S3=s3://bucket/prefix/) lets a fresh
+        Lambda container skip parsing millions of index entries on cold start.
+        """
         cache_file = None
+        digest = hashlib.sha256(self.source.cache_id.encode()).hexdigest()[:24]
+        s3_cache = os.environ.get("MECHANIC_MTBL_INDEX_S3", "")
         if use_disk_cache:
-            digest = hashlib.sha256(self.source.cache_id.encode()).hexdigest()[:24]
             cache_file = _cache_dir() / "mtbl-index" / f"{digest}.pickle"
             if cache_file.exists():
+                with cache_file.open("rb") as fh:
+                    return pickle.load(fh)
+            if s3_cache and _s3_download(f"{s3_cache.rstrip('/')}/{digest}.pickle", cache_file):
                 with cache_file.open("rb") as fh:
                     return pickle.load(fh)
 
