@@ -111,9 +111,9 @@ async function askPassword() {
 }
 
 async function api(path, opts = {}) {
-  if (!password) await askPassword();
+  // Only ask for a password if the server says one is required (401).
   const res = await fetch(path, { ...opts, headers: { "content-type": "application/json", "x-app-password": password, ...(opts.headers || {}) } });
-  if (res.status === 401) { password = ""; store.set("pw", ""); return api(path, opts); }
+  if (res.status === 401) { await askPassword(); return api(path, opts); }
   const data = await res.json().catch(() => ({ error: res.statusText }));
   if (!res.ok) throw new Error(data.error || res.statusText);
   return data;

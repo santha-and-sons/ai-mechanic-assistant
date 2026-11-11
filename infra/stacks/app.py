@@ -2,12 +2,13 @@
 
 Nothing runs between requests: no API Gateway, NAT, database or server. The Lambda reads
 the LanceDB index and LEMON pages straight from S3 and calls Bedrock (Titan for query
-vectors, Claude for answers). The page and API sit behind a shared password stored as a
-SecureString in Parameter Store (create it before first use):
+vectors, Claude for answers). Optionally the API sits behind a shared password stored as
+a SecureString in Parameter Store (off by default for now; turn on with -c appPassword=on
+after creating it):
 
     aws ssm put-parameter --name /mechanic/app-password --type SecureString --value '<password>'
 
-Context: indexName (default slice_v1), chatModelId, embedModelId.
+Context: indexName (default slice_v1), chatModelId, embedModelId, appPassword (on/off).
 """
 
 from pathlib import Path
@@ -29,6 +30,9 @@ class AppStack(cdk.Stack):
         index_name = self.node.try_get_context("indexName") or "slice_v1"
         chat_model = self.node.try_get_context("chatModelId") or "au.anthropic.claude-haiku-5-5"
         embed_model = self.node.try_get_context("embedModelId") or "amazon.titan-embed-text-v2:0"
+        # Turn the password back on before Bedrock answers are live (a public URL can run up a bill):
+        #   cdk deploy MechanicApp -c appPassword=on
+        require_password = (self.node.try_get_context("appPassword") or "off") == "on"
         bucket_arn = f"arn:aws:s3:::{bucket_name}"
 
         fn = lambda_.DockerImageFunction(
@@ -46,7 +50,11 @@ class AppStack(cdk.Stack):
                 "LEMON_PAGES": f"s3://{bucket_name}/raw/lemon-manuals/lemon/pages.mtbl",
                 "LEMON_IMAGES": f"s3://{bucket_name}/raw/lemon-manuals/lemon/images.mtbl",
                 "MECHANIC_MTBL_INDEX_S3": f"s3://{bucket_name}/indexes/mtbl-index/",
-                "APP_PASSWORD_PARAM": PASSWORD_PARAM,
+                # Empty = no password (fine while the app only has test data and Bedrock is off).
+                "APP_PASSWORD_PARAM": PASSWORD_PARAM if require_password else "",
+                # LanceDB's Rust S3 client otherwise probes EC2 instance metadata (absent in
+                # Lambda) before using the function's credentials: ~45 s on cold start.
+                "AWS_EC2_METADATA_DISABLED": "true",
                 "CHAT_MODEL_ID": chat_model,
                 "EMBED_MODEL_ID": embed_model,
             },

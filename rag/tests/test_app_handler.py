@@ -39,7 +39,7 @@ class FakeLemon:
 
 class HandlerTest(unittest.TestCase):
     def setUp(self):
-        patches = [mock.patch.object(h, "password", return_value="pw"),
+        patches = [mock.patch.dict("os.environ", {"APP_PASSWORD_PARAM": "/test/pw"}),mock.patch.object(h, "password", return_value="pw"),
                    mock.patch.object(h, "engine", return_value=FakeEngine()),
                    mock.patch.object(h, "lemon", return_value=FakeLemon())]
         for p in patches:
@@ -83,6 +83,11 @@ class HandlerTest(unittest.TestCase):
             bad = event("GET", "/api/image", {"id": "G1"}, password=None)
             bad["cookies"] = ["app_pw=wrong"]
             self.assertEqual(h.handler(bad)["statusCode"], 401)
+
+    def test_password_can_be_switched_off(self):
+        with mock.patch.dict("os.environ", {"APP_PASSWORD_PARAM": ""}):
+            r = h.handler(event("GET", "/api/vehicles", {"q": "test"}, password=None))
+        self.assertEqual(r["statusCode"], 200)
 
     def test_bedrock_refusal_is_reported(self):
         class Boom(FakeEngine):

@@ -112,6 +112,8 @@ def handler(event, context=None):
     # Lambda Function URLs put cookies in event["cookies"], not the headers.
     if event.get("cookies") and "cookie" not in headers:
         headers["cookie"] = "; ".join(event["cookies"])
+    if not os.environ.get("APP_PASSWORD_PARAM"):  # password switched off (MechanicApp context appPassword=off)
+        return route(method, path, params, event)
     given = headers.get("x-app-password") or _cookie(headers, "app_pw")  # cookie lets <img> tags load
     try:
         expected = password()
@@ -121,7 +123,10 @@ def handler(event, context=None):
                                       f"Create the SecureString parameter {os.environ.get('APP_PASSWORD_PARAM')}."})
     if not hmac.compare_digest(given.encode(), expected.encode()):
         return respond(401, {"error": "wrong password"})
+    return route(method, path, params, event)
 
+
+def route(method: str, path: str, params: dict, event: dict) -> dict:
     try:
         if path == "/api/vehicles" and method == "GET":
             return respond(200, {"vehicles": [
