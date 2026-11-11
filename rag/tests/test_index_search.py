@@ -83,6 +83,15 @@ class IndexSearchTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.engine.vehicle("x' OR '1'='1")
 
+    def test_toc_browse_and_find(self):
+        top = self.engine.toc(V1)
+        self.assertEqual(top["folders"], [{"path": "p/", "title": "p", "count": 3}])
+        inside = self.engine.toc(V1, "p/")
+        self.assertEqual([p["title"] for p in inside["pages"]], ["shared", "v1", "v1b"])
+        self.assertTrue(next(p for p in inside["pages"] if p["title"] == "v1b")["other_trim"])
+        self.assertEqual([p["path"] for p in self.engine.toc(V1, query="V1")["pages"]], ["p/v1/", "p/v1b/"])
+        self.assertNotIn("p/v2/", [p["path"] for p in self.engine.toc(V1, "p/")["pages"]])
+
     def test_prompt_marks_figures_and_variants(self):
         hits = self.search(V1, "P0325 knock sensor", like_chunk="c4")
         hits[0].image_ids = ["G9"]

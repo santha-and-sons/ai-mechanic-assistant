@@ -34,7 +34,8 @@ class FakeEngine:
 
 class FakeLemon:
     def page_html(self, key):
-        return '<p>Pad</p><img src="/images25/G1"><a href="Repair%20and%20Diagnosis/Brakes/Pad/">x</a>'
+        return ('<p>Pad</p><img src="/images25/G1"><img alt="x" src="/images25/G2-B/">'
+                '<a href="Repair%20and%20Diagnosis/Brakes/Pad/">x</a>')
 
 
 class HandlerTest(unittest.TestCase):
@@ -60,8 +61,10 @@ class HandlerTest(unittest.TestCase):
         self.assertEqual(h.handler(event("GET", "/api/article", {"vehicle_id": V, "key": "k_other"}))["statusCode"], 404)
         r = h.handler(event("GET", "/api/article", {"vehicle_id": V, "key": "k_ok"}))
         body = json.loads(r["body"])
-        self.assertEqual(body["images"], ["G1"])
+        self.assertEqual(body["images"], ["G1", "G2-B"])
         self.assertIn('<img src="/api/image?id=G1"', body["html"])
+        self.assertIn('<img src="/api/image?id=G2-B"', body["html"])  # trailing-slash form
+        self.assertNotIn("/images25/", body["html"])
         self.assertIn('href="#lemon:Repair%20and%20Diagnosis/Brakes/Pad/"', body["html"])
 
     def test_article_by_link_path(self):

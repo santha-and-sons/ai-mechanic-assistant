@@ -114,6 +114,50 @@ class Engine:
         rows = self.pages.search().where(f"vehicle_id = '{vehicle_id}' AND page_key IN ({keys})").limit(1000).to_list()
         return {r["page_key"]: r for r in rows}
 
+    def vehicle_paths(self, vehicle_id: str) -> list[tuple[str, str, bool]]:
+        """All (path, page_key, from_other_variant) of a vehicle's manual, sorted; cached."""
+        _check_id(vehicle_id)
+        cache = self.__dict__.setdefault("_paths_cache", {})
+        if vehicle_id not in cache:
+            rows = self.pages.search().where(f"vehicle_id = '{vehicle_id}'").select(
+                ["path", "page_key", "from_other_variant"]).limit(200_000).to_list()
+            if len(cache) > 20:
+                cache.clear()
+            cache[vehicle_id] = sorted((r["path"], r["page_key"], bool(r["from_other_variant"])) for r in rows)
+        return cache[vehicle_id]
+
+    def toc(self, vehicle_id: str, prefix: str = "", query: str = "", limit: int = 200) -> dict:
+        """Browse a vehicle's manual like folders.
+
+        Without `query`: the folders and pages directly under `prefix` (URL-encoded path,
+        ending in "/" or empty for the top). With `query`: pages anywhere in the manual
+        whose path contains every word.
+        """
+        from urllib.parse import unquote
+
+        paths = self.vehicle_paths(vehicle_id)
+        if query:
+            words = [w.lower() for w in query.split()][:8]
+            hits = [(p, k, o) for p, k, o in paths if all(w in unquote(p).lower() for w in words)]
+            return {"prefix": prefix, "query": query, "total": len(hits),
+                    "pages": [{"path": p, "key": k, "title": _title(p), "trail": _trail(p), "other_trim": o}
+                              for p, k, o in hits[:limit]], "folders": []}
+        folders: dict[str, int] = {}
+        pages = []
+        for p, k, o in paths:
+            if not p.startswith(prefix) or p == prefix:
+                continue
+            rest = p[len(prefix):].strip("/").split("/")
+            if len(rest) == 1:
+                pages.append({"path": p, "key": k, "title": unquote(rest[0]), "other_trim": o})
+            else:
+                folders[rest[0]] = folders.get(rest[0], 0) + 1
+        # A path that is also a folder (e.g. the "Labor Times" index page) is shown as the folder.
+        pages = [p for p in pages if p["path"].rstrip("/").rsplit("/", 1)[-1] not in folders]
+        return {"prefix": prefix, "query": "", "total": len(pages),
+                "folders": [{"path": f"{prefix}{seg}/", "title": unquote(seg), "count": n} for seg, n in sorted(folders.items())],
+                "pages": pages[:limit]}
+
     def page_by_path(self, vehicle_id: str, path: str) -> dict | None:
         _check_id(vehicle_id)
         p = path.replace("'", "''")
@@ -177,6 +221,21 @@ class Engine:
         )
         text = "".join(b.get("text", "") for b in resp["output"]["message"]["content"])
         return text.strip(), resp.get("usage", {})
+
+
+def _title(path: str) -> str:
+    from urllib.parse import unquote
+
+    return unquote(path.strip("/").rsplit("/", 1)[-1])
+
+
+def _trail(path: str) -> str:
+    from urllib.parse import unquote
+
+    segs = [unquote(s) for s in path.strip("/").split("/")]
+    if segs and segs[0] == "Repair and Diagnosis":
+        segs = segs[1:]
+    return " / ".join(segs[:-1])
 
 
 def _check_id(vehicle_id: str) -> None:

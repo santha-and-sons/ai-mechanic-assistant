@@ -5,6 +5,7 @@
     POST /api/ask      {vehicle_id, question}
     GET  /api/article?vehicle_id=..&key=..   one LEMON article as HTML, links resolved
     GET  /api/image?id=G123              one diagram from images.mtbl
+    GET  /api/toc?vehicle_id=..&prefix=..&q=..   browse the manual's folders, or find pages by title
 
 Every /api call needs header `x-app-password` matching the SecureString parameter named
 by APP_PASSWORD_PARAM. Environment:
@@ -139,6 +140,9 @@ def route(method: str, path: str, params: dict, event: dict) -> dict:
             if not question:
                 return respond(400, {"error": "empty question"})
             return respond(200, engine().answer(body.get("vehicle_id", ""), question).to_json())
+        if path == "/api/toc" and method == "GET":
+            return respond(200, engine().toc(params.get("vehicle_id", ""), params.get("prefix", ""),
+                                             (params.get("q") or "").strip()[:200]))
         if path == "/api/image" and method == "GET":
             return image(params.get("id", ""))
         if path == "/api/article" and method == "GET":
@@ -183,7 +187,7 @@ def article(vehicle_id: str, key: str) -> dict:
     # Links point at LEMON paths; hand them to the page so it can open them in the viewer.
     html = re.sub(r'href="(?!#|https?:)([^"]*)"', lambda m: f'href="#lemon:{quote(m.group(1), safe="/%")}"', html)
     # Diagrams come from images.mtbl through /api/image (same password, sent as a cookie).
-    html = re.sub(r'<img[^>]*src="[^"]*?/images25/([^"/]+)"[^>]*>',
+    html = re.sub(r"""<img[^>]*src=["'][^"']*?/images25/([^"'/?#]+)/?["'][^>]*>""",  # LEMON adds a trailing "/"
                   lambda m: f'<a class="fig" href="/api/image?id={quote(m.group(1))}" target="_blank" rel="noopener">'
                             f'<img src="/api/image?id={quote(m.group(1))}" alt="Figure {m.group(1)}" loading="lazy"></a>',
                   html)

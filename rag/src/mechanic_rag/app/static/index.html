@@ -14,6 +14,7 @@
             --accent: #7aa7ff; --accent-soft: #1c2a44; --warn: #f0c060; --warn-soft: #3a2f16; --err: #ff8a80; }
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--text);
          font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   header { padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel);
@@ -45,6 +46,7 @@
   .tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--warn-soft); color: var(--warn); margin-left: 6px; }
   .error { color: var(--err); margin-top: 10px; }
   #article { overflow-wrap: anywhere; }
+  #article a { color: var(--accent); }
   #article table { border-collapse: collapse; margin: 8px 0; max-width: 100%; display: block; overflow-x: auto; }
   #article td, #article th { border: 1px solid var(--line); padding: 4px 6px; vertical-align: top; }
   #article .fig { display: block; margin: 8px 0; padding: 6px; border: 1px solid var(--line); border-radius: 8px;
@@ -52,6 +54,17 @@
   #article .fig img { max-width: 100%; height: auto; }
   #article h2 { font-size: 15px; margin: 0 0 4px; }
   .banner { background: var(--warn-soft); color: var(--warn); padding: 6px 10px; border-radius: 6px; font-size: 13px; margin: 8px 0; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .tab { background: none; color: var(--muted); border: 1px solid var(--line); }
+  .tab.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+  .crumbs { margin: 10px 0 6px; font-size: 13px; color: var(--muted); }
+  .crumbs button { font-size: 13px; }
+  .toc { list-style: none; padding: 0; margin: 0; max-height: 65vh; overflow: auto; }
+  .toc li { padding: 6px 8px; border-radius: 6px; cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
+  .toc li:hover { background: var(--accent-soft); }
+  .toc .ico { width: 1.2em; flex: none; color: var(--muted); }
+  .toc .n { margin-left: auto; color: var(--muted); font-size: 12px; }
+  .toc .trail { display: block; color: var(--muted); font-size: 12px; }
   dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); }
 </style>
 </head>
@@ -69,6 +82,15 @@
       <input id="vq" placeholder="e.g. subaru 2008 outback" autocomplete="off">
       <ul class="list" id="vlist"></ul>
     </div>
+    <div class="tabs" id="tabs" hidden>
+      <button class="tab on" data-tab="askBox">Ask</button>
+      <button class="tab" data-tab="browseBox">Browse manual</button>
+    </div>
+    <div id="browseBox" hidden>
+      <input id="tocq" placeholder="Find a page by title, e.g. timing belt" autocomplete="off">
+      <div class="crumbs" id="crumbs"></div>
+      <ul class="toc" id="toc"></ul>
+    </div>
     <div id="askBox" hidden>
       <label class="muted" for="q">Question</label>
       <textarea id="q" placeholder="e.g. What's the minimum front pad thickness?"></textarea>
@@ -79,7 +101,7 @@
     <div class="error" id="err"></div>
   </section>
   <section>
-    <div class="muted" id="articleHint">Click a source to open the manual page here.</div>
+    <div class="muted" id="articleHint">Open a page from Browse manual, or click a source in an answer.</div>
     <div id="article"></div>
   </section>
 </main>
@@ -119,10 +141,56 @@ async function api(path, opts = {}) {
   return data;
 }
 
+let tab = "askBox";
 function showVehicle() {
   $("vehLabel").textContent = vehicle ? vehicle.label : "No vehicle selected";
-  $("pickVeh").hidden = !!vehicle; $("askBox").hidden = !vehicle; $("changeVeh").hidden = !vehicle;
+  $("pickVeh").hidden = !!vehicle; $("tabs").hidden = !vehicle; $("changeVeh").hidden = !vehicle;
+  $("askBox").hidden = !vehicle || tab !== "askBox"; $("browseBox").hidden = !vehicle || tab !== "browseBox";
+  if (vehicle && tab === "browseBox" && !$("toc").childElementCount) loadToc("");
 }
+$("tabs").addEventListener("click", (e) => {
+  const b = e.target.closest(".tab"); if (!b) return;
+  tab = b.dataset.tab; document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t === b)); showVehicle();
+});
+
+// --- Browse manual -----------------------------------------------------------
+let tocPrefix = "";
+const dec = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
+function renderCrumbs(prefix) {
+  const segs = prefix.split("/").filter(Boolean); let acc = "";
+  const parts = ['<button class="link" data-prefix="">Manual</button>'];
+  segs.forEach(s => { acc += s + "/"; parts.push(`<button class="link" data-prefix="${esc(acc)}">${esc(dec(s))}</button>`); });
+  $("crumbs").innerHTML = parts.join(" / ");
+}
+async function loadToc(prefix, query = "") {
+  tocPrefix = prefix; $("err").textContent = "";
+  $("toc").innerHTML = '<li class="muted">Loading…</li>';
+  try {
+    const qs = new URLSearchParams({ vehicle_id: vehicle.vehicle_id, prefix, q: query });
+    const t = await api("/api/toc?" + qs);
+    if (query) $("crumbs").textContent = `${t.total} page(s) matching “${query}”` + (t.total > t.pages.length ? `, first ${t.pages.length} shown` : "");
+    else renderCrumbs(prefix);
+    $("toc").innerHTML =
+      t.folders.map(f => `<li data-prefix="${esc(f.path)}"><span class="ico">▸</span>${esc(f.title)}<span class="n">${f.count}</span></li>`).join("") +
+      t.pages.map(p => `<li data-key="${esc(p.key)}"><span class="ico">≡</span><span>${esc(p.title)}` +
+        (p.trail ? `<span class="trail">${esc(p.trail)}</span>` : "") + `</span>` +
+        (p.other_trim ? '<span class="tag">other trim</span>' : "") + "</li>").join("") ||
+      '<li class="muted">Nothing here</li>';
+  } catch (e) { $("toc").innerHTML = ""; $("err").textContent = e.message; }
+}
+$("toc").addEventListener("click", (e) => {
+  const li = e.target.closest("li"); if (!li) return;
+  if (li.dataset.prefix !== undefined) { $("tocq").value = ""; loadToc(li.dataset.prefix); }
+  else if (li.dataset.key) openArticle({ key: li.dataset.key });
+});
+$("crumbs").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-prefix]"); if (b) { $("tocq").value = ""; loadToc(b.dataset.prefix); }
+});
+let tocTimer;
+$("tocq").addEventListener("input", () => {
+  clearTimeout(tocTimer);
+  tocTimer = setTimeout(() => { const q = $("tocq").value.trim(); q.length >= 2 ? loadToc("", q) : loadToc(tocPrefix); }, 300);
+});
 
 let vTimer;
 $("vq").addEventListener("input", () => {
@@ -142,7 +210,11 @@ $("vlist").addEventListener("click", (e) => {
   vehicle = { vehicle_id: li.dataset.id, label: li.textContent }; store.set("vehicle", JSON.stringify(vehicle));
   showVehicle(); $("q").focus();
 });
-$("changeVeh").onclick = () => { vehicle = null; store.set("vehicle", "null"); showVehicle(); $("vq").focus(); };
+$("changeVeh").onclick = () => {
+  vehicle = null; store.set("vehicle", "null"); $("toc").innerHTML = ""; $("tocq").value = "";
+  $("article").innerHTML = ""; $("articleHint").textContent = "Open a page from Browse manual, or click a source in an answer.";
+  showVehicle(); $("vq").focus();
+};
 
 function renderAnswer(text) {
   const blocks = esc(text).split(/\n{2,}/).map(b => b.replace(/\n/g, "<br>"));
