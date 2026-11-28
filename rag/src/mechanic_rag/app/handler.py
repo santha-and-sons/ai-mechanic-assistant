@@ -10,6 +10,11 @@
     GET  /api/article?vehicle_id=..&key=..   one LEMON article as HTML, links resolved
     GET  /api/image?id=G123              one diagram from images.mtbl
     GET  /api/toc?vehicle_id=..&prefix=..&q=..   browse the manual's folders, or find pages by title
+    GET  /api/uploads                    uploaded manuals and their status
+    POST /api/uploads  {filename, size, vehicle_id | new_vehicle{year, make, model, engine}}
+                                         -> presigned S3 form for the browser to send the PDF to
+    POST /api/uploads/<id>/process       queue the uploaded PDF for indexing (see uploads.py)
+    DELETE /api/uploads/<id>             queue its removal from the index
 
 Every /api call needs header `x-app-password` matching the SecureString parameter named
 by APP_PASSWORD_PARAM. Environment:
@@ -20,6 +25,7 @@ by APP_PASSWORD_PARAM. Environment:
     APP_PASSWORD_PARAM   /mechanic/app-password
     CHAT_MODEL_ID, EMBED_MODEL_ID   Bedrock model ids (see ask.py, embed.py)
     REGO_LOOKUP          "on" to allow paid plate lookups (see rego.py)
+    UPLOAD_BUCKET, UPLOAD_QUEUE_URL   manual uploads (off when the queue is not set)
 """
 
 from __future__ import annotations
@@ -81,6 +87,61 @@ def image(image_id: str) -> dict:
     return {"statusCode": 200, "isBase64Encoded": True, "body": base64.b64encode(data).decode(),
             "headers": {"content-type": ctype, "cache-control": "private, max-age=86400",
                         "x-content-type-options": "nosniff"}}
+
+
+@lru_cache(maxsize=1)
+def upload_store():
+    import boto3
+    from botocore.config import Config
+
+    from .. import uploads
+
+    region = os.environ.get("AWS_REGION", "ap-southeast-2")
+    # Regional endpoint + SigV4, so the browser's form post goes straight to the bucket's region.
+    s3 = boto3.client("s3", region_name=region, endpoint_url=f"https://s3.{region}.amazonaws.com",
+                      config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"}))
+    return uploads.S3Store(os.environ["UPLOAD_BUCKET"], s3)
+
+
+@lru_cache(maxsize=1)
+def sqs():
+    import boto3
+
+    return boto3.client("sqs")
+
+
+def uploads_on() -> bool:
+    return bool(os.environ.get("UPLOAD_QUEUE_URL") and os.environ.get("UPLOAD_BUCKET"))
+
+
+@lru_cache(maxsize=16)
+def upload_pages(upload_id: str) -> tuple[dict, list[str]]:
+    import gzip
+
+    from .. import uploads
+
+    store = upload_store()
+    meta = store.get_json(uploads.meta_key(upload_id)) or {}
+    return meta, json.loads(gzip.decompress(store.get_bytes(uploads.pages_key(upload_id))))
+
+
+def upload_article(vehicle_id: str, key: str) -> dict:
+    from .. import uploads
+
+    m = uploads.KEY_RE.fullmatch(key)
+    if not m or not uploads_on():
+        return respond(400, {"error": "bad key"})
+    info = engine().page_info(vehicle_id, [key]).get(key)
+    if info is None:  # fail closed: only pages that belong to this vehicle
+        return respond(404, {"error": "page not in this vehicle's manuals"})
+    meta, texts = upload_pages(m.group(1))
+    html = uploads.page_html(upload_store(), m.group(1), int(m.group(2)), meta.get("filename", "manual.pdf"), texts)
+    return respond(200, {"key": key, "path": info["path"], "from_other_variant": False, "images": [], "html": html})
+
+
+def _body(event: dict) -> dict:
+    raw = event.get("body") or "{}"
+    return json.loads(base64.b64decode(raw) if event.get("isBase64Encoded") else raw)
 
 
 def _cookie(headers: dict, name: str) -> str:
@@ -181,7 +242,7 @@ def route(method: str, path: str, params: dict, event: dict) -> dict:
         if path == "/api/config" and method == "GET":
             from .. import rego
 
-            return respond(200, {"rego_lookup": rego.enabled()})
+            return respond(200, {"rego_lookup": rego.enabled(), "uploads": uploads_on()})
         if path == "/api/rego" and method == "POST":
             from .. import rego
 
@@ -213,6 +274,8 @@ def route(method: str, path: str, params: dict, event: dict) -> dict:
                 return respond(400, {"error": "empty question"})
             registered = str(body.get("registered") or "")[:300]
             return respond(200, engine().answer(body.get("vehicle_id", ""), question, registered=registered).to_json())
+        if path.startswith("/api/uploads"):
+            return upload_route(method, path, event)
         if path == "/api/toc" and method == "GET":
             return respond(200, engine().toc(params.get("vehicle_id", ""), params.get("prefix", ""),
                                              (params.get("q") or "").strip()[:200]))
@@ -225,6 +288,8 @@ def route(method: str, path: str, params: dict, event: dict) -> dict:
                 if row is None:
                     return respond(404, {"error": "linked page is not in this vehicle's indexed manual"})
                 key = row["page_key"]
+            if key.startswith("up_"):
+                return upload_article(vid, key)
             return article(vid, key)
         return respond(404, {"error": "not found"})
     except ValueError as e:
@@ -236,6 +301,24 @@ def route(method: str, path: str, params: dict, event: dict) -> dict:
         if "Throttling" in name or "Throttling" in msg or "AccessDenied" in msg:
             return respond(503, {"error": f"Bedrock refused the call ({msg[:200]}). Account limits may still be 0."})
         return respond(500, {"error": f"{name}: {msg[:300]}"})
+
+
+def upload_route(method: str, path: str, event: dict) -> dict:
+    from .. import uploads
+
+    if not uploads_on():
+        return respond(404, {"error": "Uploads are switched off."})
+    store = upload_store()
+    if path == "/api/uploads" and method == "GET":
+        return respond(200, {"uploads": uploads.list_uploads(store), "max_mb": uploads.MAX_BYTES // (1024 * 1024)})
+    if path == "/api/uploads" and method == "POST":
+        return respond(200, uploads.start(store, engine(), _body(event)))
+    m = re.fullmatch(r"/api/uploads/([0-9a-f]{12})(/process)?", path)
+    if m and method == "POST" and m.group(2):
+        return respond(200, uploads.queue_job(store, sqs(), os.environ["UPLOAD_QUEUE_URL"], m.group(1), "process"))
+    if m and method == "DELETE" and not m.group(2):
+        return respond(200, uploads.queue_job(store, sqs(), os.environ["UPLOAD_QUEUE_URL"], m.group(1), "delete"))
+    return respond(404, {"error": "not found"})
 
 
 def article(vehicle_id: str, key: str) -> dict:

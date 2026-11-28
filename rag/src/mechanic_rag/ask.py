@@ -16,6 +16,7 @@ them, and to say when something does not apply or is not in the sources.
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import os
 import re
@@ -28,6 +29,12 @@ from .units import Citation
 CHAT_MODEL_ID = os.environ.get("CHAT_MODEL_ID", "au.anthropic.claude-haiku-4-5-20251001-v1:0")
 CHAT_REGION = os.environ.get("CHAT_REGION", REGION)  # the au. profile lives in ap-southeast-2
 TOP_K = 8
+RELOAD_SECONDS = 15  # how stale the open index may get (uploads appear within this)
+# The IVF-PQ vector index is approximate: at its defaults it can miss close matches among one
+# vehicle's pages (a labour page the exact search ranks 6th was not in its top 30). Probing more
+# partitions and re-scoring the shortlist with the full vectors gives the exact order, ~5 ms.
+NPROBES = 50
+REFINE_FACTOR = 10
 RERANK = os.environ.get("RERANK", "off").lower() == "on"
 RERANK_MODEL_ID = os.environ.get("RERANK_MODEL_ID", "cohere.rerank-v3-5:0")
 RERANK_REGION = os.environ.get("RERANK_REGION", "ap-northeast-1")  # nearest region with a Bedrock reranker
@@ -115,7 +122,9 @@ class Engine:
         import lancedb
 
         t_import = time.perf_counter()
-        self.db = lancedb.connect(db_uri)
+        # Uploaded manuals are added to the live index by the worker: re-check the table version
+        # at most every RELOAD_SECONDS so new pages show up without a restart.
+        self.db = lancedb.connect(db_uri, read_consistency_interval=dt.timedelta(seconds=RELOAD_SECONDS))
         t_connect = time.perf_counter()
         self.vehicles = self.db.open_table("vehicles")
         self.pages = self.db.open_table("vehicle_pages")
@@ -180,13 +189,14 @@ class Engine:
         """All (path, page_key, from_other_variant) of a vehicle's manual, sorted; cached."""
         _check_id(vehicle_id)
         cache = self.__dict__.setdefault("_paths_cache", {})
-        if vehicle_id not in cache:
+        hit = cache.get(vehicle_id)
+        if hit is None or time.monotonic() - hit[0] > RELOAD_SECONDS:  # uploads add pages
             rows = self.pages.search().where(f"vehicle_id = '{vehicle_id}'").select(
                 ["path", "page_key", "from_other_variant"]).limit(200_000).to_list()
             if len(cache) > 20:
                 cache.clear()
-            cache[vehicle_id] = sorted((r["path"], r["page_key"], bool(r["from_other_variant"])) for r in rows)
-        return cache[vehicle_id]
+            cache[vehicle_id] = (time.monotonic(), sorted((r["path"], r["page_key"], bool(r["from_other_variant"])) for r in rows))
+        return cache[vehicle_id][1]
 
     def toc(self, vehicle_id: str, prefix: str = "", query: str = "", limit: int = 200) -> dict:
         """Browse a vehicle's manual like folders.
@@ -232,10 +242,11 @@ class Engine:
 
         if mode == "hybrid":
             return (self.chunks.search(query_type="hybrid").vector(vector).text(question)
+                    .distance_type("cosine").nprobes(NPROBES).refine_factor(REFINE_FACTOR)
                     .where(where, prefilter=True).rerank(RRFReranker()))
         if mode == "vector":
             return (self.chunks.search(vector, query_type="vector").distance_type("cosine")
-                    .where(where, prefilter=True))
+                    .nprobes(NPROBES).refine_factor(REFINE_FACTOR).where(where, prefilter=True))
         if mode == "text":
             return self.chunks.search(question, query_type="fts").where(where, prefilter=True)
         raise ValueError(f"unknown search mode {mode!r}")

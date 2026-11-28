@@ -148,6 +148,15 @@
   #cmd button:hover { background: #333; }
   #cmd button:disabled { color: #6b6b6b; cursor: default; background: none; }
 
+  /* upload */
+  .upform { max-width: 640px; display: grid; gap: 12px; }
+  .upform label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+  .upform select, .upform input[type=file] { color: var(--text); font-size: 14px; }
+  .upform .bar input[type=text] { flex: 1 1 140px; }
+  .progress { height: 6px; background: var(--line-soft); }
+  .progress i { display: block; height: 100%; width: 0; background: var(--blue); transition: width .2s; }
+  .upl-src { background: var(--warn-bg); padding: 6px 10px; font-size: 13px; }
+
   dialog { border: 1px solid var(--line); padding: 20px 24px; }
   dialog::backdrop { background: rgba(0,0,0,.45); }
 
@@ -180,6 +189,7 @@
   <a href="#ask" data-view="ask"><span class="g">?</span>Ask</a>
   <a href="#manual" data-view="manual"><span class="g">▤</span>Manual</a>
   <a href="#index" data-view="index"><span class="g">⌕</span>Index</a>
+  <a href="#upload" data-view="upload" id="navUpload" hidden><span class="g">⇪</span>Upload</a>
 </nav>
 
 <main>
@@ -234,6 +244,31 @@
       <ul class="toc" id="toc"></ul>
     </div>
     <div class="pane" id="manDoc"><div class="empty">Pick a page on the left.</div></div>
+  </section>
+
+  <!-- UPLOAD -->
+  <section class="view" id="v-upload" hidden>
+    <h1>upload</h1>
+    <p class="sub">Add your own PDF manuals. Every page becomes searchable in Ask and browsable in Manual
+      (under "Uploaded manuals") for the vehicle you choose. Scanned PDFs are read with text recognition.
+      Everyone using this app can see uploaded manuals.</p>
+    <form class="upform" id="upForm">
+      <label>Vehicle the manual is for<select id="upVeh"><option value="">Loading…</option></select></label>
+      <div class="bar" id="upNew" hidden>
+        <input type="text" id="upYear" placeholder="Year" maxlength="4" inputmode="numeric" style="flex:0 0 80px">
+        <input type="text" id="upMake" placeholder="Make, e.g. Toyota" maxlength="40">
+        <input type="text" id="upModel" placeholder="Model, e.g. Hilux" maxlength="40">
+        <input type="text" id="upEngine" placeholder="Engine (optional), e.g. 2.8 diesel" maxlength="40">
+      </div>
+      <label>PDF file<input type="file" id="upFile" accept=".pdf,application/pdf"></label>
+      <div class="bar"><button class="btn" id="upBtn">Upload</button><span class="small muted" id="upMsg"></span></div>
+      <div class="progress" id="upProg" hidden><i></i></div>
+    </form>
+    <h3>Uploaded manuals</h3>
+    <table class="grid">
+      <thead><tr><th>File</th><th class="hide-sm">Vehicle</th><th class="num hide-sm">Pages</th><th>Status</th><th></th></tr></thead>
+      <tbody id="uprows"></tbody>
+    </table>
   </section>
 
   <!-- INDEX -->
@@ -310,7 +345,8 @@ async function api(path, opts = {}) {
 let vehicle = JSON.parse(store.get("vehicle") || "null");
 let view = "vehicles";
 let regoOn = false;  // paid plate lookup: the server says whether it is switched on (/api/config)
-const VIEWS = ["vehicles", "ask", "manual", "index"];
+const VIEWS = ["vehicles", "ask", "manual", "index", "upload"];
+let uploadsOn = false;  // the server says whether uploads are switched on (/api/config)
 
 function setVehicle(v) {
   vehicle = v; store.set("vehicle", JSON.stringify(v));
@@ -334,6 +370,7 @@ function route() {
   if (view === "ask" && (vehicle || regoOn)) setTimeout(() => (vehicle ? $("q") : $("plate")).focus(), 0);
   if (view === "manual" && tocLoadedFor !== vehicle.vehicle_id) loadToc("");
   if (view === "index") loadIndex();
+  if (view === "upload") { loadUploadVehicles(); loadUploads(); }
 }
 window.addEventListener("hashchange", route);
 
@@ -345,6 +382,7 @@ function renderCommands() {
           ["▤", "Browse manual", () => go("manual"), !vehicle]],
     manual: [["⌂", "Manual home", () => { $("tocq").value = ""; loadToc(""); }], ["?", "Ask", () => go("ask")], ["▦", "Change vehicle", () => go("vehicles")]],
     index: [["↻", "Refresh", () => loadIndex(true)], ["▶", "Run query", runSearch]],
+    upload: [["↻", "Refresh", loadUploads], ["▦", "Vehicles", () => go("vehicles")]],
   }[view];
   $("cmd").innerHTML = "";
   cmds.forEach(([g, label, fn, disabled]) => {
@@ -651,6 +689,103 @@ $("srows").addEventListener("click", (e) => {
   openDoc($("sdoc"), { key: h.page_key }, h.text, `Result ${h.n}`).then(() => $("sdocWrap").scrollIntoView({ block: "start" }));
 });
 
+// --- upload page ---------------------------------------------------------------------
+const UP_STATUS = { waiting: "Not uploaded", queued: "Queued", processing: "Processing", ready: "Ready", failed: "Failed", deleting: "Removing" };
+const UP_BUSY = ["queued", "processing", "deleting"];
+let upTimer = null, upSeen = {};
+const upMsg = (text, bad) => { $("upMsg").textContent = text; $("upMsg").className = bad ? "small err" : "small muted"; };
+async function loadUploadVehicles() {
+  try {
+    const { vehicles } = await api("/api/vehicles?" + new URLSearchParams({ q: "", limit: 1000 }));
+    const keep = $("upVeh").value || (vehicle && vehicle.vehicle_id) || "";
+    $("upVeh").innerHTML = '<option value="">Choose a vehicle…</option>' +
+      vehicles.map(v => `<option value="${esc(v.vehicle_id)}">${esc(v.label)}</option>`).join("") +
+      '<option value="new">+ A vehicle not in this list…</option>';
+    if ([...$("upVeh").options].some(o => o.value === keep)) $("upVeh").value = keep;
+    $("upNew").hidden = $("upVeh").value !== "new";
+  } catch (e) { upMsg(e.message, true); }
+}
+$("upVeh").onchange = () => { $("upNew").hidden = $("upVeh").value !== "new"; if ($("upVeh").value === "new") $("upYear").focus(); };
+function upDetail(u) {
+  if (u.status === "failed") return u.error || "";
+  if (UP_BUSY.includes(u.status)) return u.stage || "";
+  if (u.status === "ready") return `${fmt(u.chunks)} passages` + (u.ocr_pages ? ` · ${fmt(u.ocr_pages)} scanned pages read` : "");
+  if (u.status === "waiting") return "The upload did not finish. Delete it and try again.";
+  return "";
+}
+async function loadUploads() {
+  clearTimeout(upTimer);
+  try {
+    const { uploads, max_mb } = await api("/api/uploads");
+    $("upFile").title = `PDF, up to ${max_mb} MB`;
+    let changed = false;
+    uploads.forEach(u => { if (upSeen[u.id] && upSeen[u.id] !== u.status) changed = true; upSeen[u.id] = u.status; });
+    if (changed) { vehiclesLoaded = false; indexInfo = null; tocLoadedFor = null; loadUploadVehicles(); }
+    $("uprows").innerHTML = uploads.map(u => {
+      const cls = u.status === "ready" ? "status-ok" : u.status === "failed" ? "err" : "status-part";
+      return `<tr><td>${esc(u.filename)}<div class="small muted">${esc(new Date(u.created).toLocaleString())} · ${(u.size / 1048576).toFixed(1)} MB</div></td>` +
+        `<td class="hide-sm">${esc(u.vehicle_label)}</td><td class="num hide-sm">${u.pages ? fmt(u.pages) : ""}</td>` +
+        `<td><span class="${cls}">${esc(UP_STATUS[u.status] || u.status)}</span><div class="small muted">${esc(upDetail(u))}</div></td><td class="nw">` +
+        (u.status === "ready" ? `<button class="btn ghost" data-open="${esc(u.id)}">Open</button>` : "") +
+        (["ready", "failed", "waiting"].includes(u.status) ? `<button class="btn ghost" data-del="${esc(u.id)}">Delete</button>` : "") +
+        `</td></tr>`;
+    }).join("") || '<tr><td colspan="5" class="muted">No uploaded manuals yet.</td></tr>';
+    $("uprows").querySelectorAll("[data-open]").forEach(b => b.onclick = () => {
+      const u = uploads.find(x => x.id === b.dataset.open);
+      setVehicle({ vehicle_id: u.vehicle_id, label: u.vehicle_label }); go("manual");
+    });
+    $("uprows").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+      const u = uploads.find(x => x.id === b.dataset.del);
+      if (!confirm(`Remove "${u.filename}" from the index? Its pages will no longer be searchable.`)) return;
+      b.disabled = true;
+      try { await api(`/api/uploads/${u.id}`, { method: "DELETE" }); } catch (e) { upMsg(e.message, true); }
+      loadUploads();
+    });
+    if (uploads.some(u => UP_BUSY.includes(u.status)) && view === "upload") upTimer = setTimeout(loadUploads, 4000);
+  } catch (e) { $("uprows").innerHTML = `<tr><td colspan="5" class="err">${esc(e.message)}</td></tr>`; }
+}
+function sendToStorage(post, file) {
+  // The PDF goes from the browser straight to S3 with a short-lived signed form (no size limit from the API).
+  return new Promise((resolve, reject) => {
+    const fd = new FormData();
+    Object.entries(post.fields).forEach(([k, v]) => fd.append(k, v));
+    fd.append("file", file);  // must come last
+    const x = new XMLHttpRequest();
+    x.open("POST", post.url);
+    x.upload.onprogress = (ev) => {
+      if (!ev.lengthComputable) return;
+      const pct = Math.round(100 * ev.loaded / ev.total);
+      $("upProg").hidden = false; $("upProg").firstElementChild.style.width = pct + "%"; upMsg(`Uploading… ${pct}%`);
+    };
+    x.onload = () => x.status >= 200 && x.status < 300 ? resolve() :
+      reject(new Error(`Upload to storage failed (${x.status}). ${(x.responseText.match(/<Message>(.*?)<\/Message>/) || [])[1] || ""}`));
+    x.onerror = () => reject(new Error("Upload to storage failed: network error, or the browser blocked it."));
+    x.send(fd);
+  });
+}
+$("upForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const file = $("upFile").files[0], sel = $("upVeh").value;
+  if (!sel) { upMsg("Choose the vehicle this manual is for.", true); return; }
+  if (!file) { upMsg("Choose a PDF file.", true); return; }
+  if (!/\.pdf$/i.test(file.name)) { upMsg("Only PDF files can be uploaded.", true); return; }
+  const body = { filename: file.name, size: file.size };
+  if (sel === "new") body.new_vehicle = { year: $("upYear").value.trim(), make: $("upMake").value.trim(),
+                                          model: $("upModel").value.trim(), engine: $("upEngine").value.trim() };
+  else body.vehicle_id = sel;
+  $("upBtn").disabled = true;
+  try {
+    const r = await api("/api/uploads", { method: "POST", body: JSON.stringify(body) });
+    await sendToStorage(r.post, file);
+    upMsg("Queuing for indexing…");
+    await api(`/api/uploads/${r.upload.id}/process`, { method: "POST" });
+    $("upFile").value = ""; ["upYear", "upMake", "upModel", "upEngine"].forEach(id => { $(id).value = ""; });
+    upMsg("Uploaded. Indexing runs in the background; the status below updates on its own.");
+    loadUploads();
+  } catch (err) { upMsg(err.message, true); }
+  finally { $("upBtn").disabled = false; $("upProg").hidden = true; }
+});
+
 // --- registration lookup (Ask tab, no vehicle yet) ---------------------------------------
 const FIT = { "same": "Same engine", "engine-unknown": "Check engine", "engine-differs": "Different engine" };
 $("state").value = store.get("state") || "NSW";
@@ -695,6 +830,7 @@ setVehicle(vehicle);
 route();
 api("/api/config").then(c => {
   regoOn = !!c.rego_lookup; $("plateForm").hidden = $("plateOr").hidden = !regoOn;
+  uploadsOn = !!c.uploads; $("navUpload").hidden = !uploadsOn;
   if (!vehicle) setVehicle(null);
 }).catch(() => {});
 // A vehicle saved in this browser may not be in the current index (e.g. after a rebuild): drop it.

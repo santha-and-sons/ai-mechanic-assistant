@@ -160,13 +160,13 @@ class LemonReaderTest(unittest.TestCase):
         self.assertEqual(self.lemon.image_ids(html), ["G1"])
         text = html_to_text(html)
         self.assertIn("Check pad thickness.", text)
-        self.assertIn("| Limit | 1.5 mm", text.splitlines())
+        self.assertIn("| Limit | 1.5 mm |", text.splitlines())
 
     def test_table_rows_stay_on_one_line(self):
         html = ("<table><tr><th><p>Item</p></th><th><p>Front</p></th></tr>"
                 "<tr><td><p>Camber</p></td><td><div>-0.5°</div><div>±0.6°</div></td></tr></table><p>After</p>")
         lines = html_to_text(html).splitlines()
-        self.assertEqual(lines[:2], ["| Item | Front", "| Camber | -0.5° ±0.6°"])
+        self.assertEqual(lines[:3], ["| Item | Front |", "|---|---|", "| Camber | -0.5° ±0.6° |"])
         self.assertIn("After", lines)
 
 

@@ -218,6 +218,104 @@ class LemonReader:
         return self.images.get("image_" + image_id)
 
 
+# A cell copied into the rows/columns it spans is repeated in full up to this length, else
+# shortened: the full text is on the cell's first row, the copy keeps the row readable alone.
+SPAN_COPY_CHARS = 80
+
+
+@dataclass
+class _Cell:
+    text: str
+    rowspan: int = 1
+    colspan: int = 1
+    header: bool = False
+
+
+class _Table:
+    def __init__(self):
+        self.rows: list[list[_Cell]] = []
+        self.row_open = False
+        self.cell: list[str] | None = None   # text parts of the open cell
+        self.cell_attrs: tuple[int, int, bool] = (1, 1, False)
+        self.thead = 0
+        self.caption: list[str] = []
+        self.caption_open = False
+
+
+def _span(value: str | None) -> int:
+    try:
+        return max(1, min(int(str(value).strip()), 100))
+    except (TypeError, ValueError):
+        return 1
+
+
+def _short(text: str) -> str:
+    if len(text) <= SPAN_COPY_CHARS:
+        return text
+    cut = text[:SPAN_COPY_CHARS - 10].rsplit(" ", 1)[0]
+    return f"{cut} …"
+
+
+def _grid(rows: list[list[_Cell]]) -> list[list[tuple[_Cell, bool]]]:
+    """Rows with rowspan/colspan expanded: (cell, is_copy) per column."""
+    grid: list[list[tuple[_Cell, bool] | None]] = []
+    for r, row in enumerate(rows):
+        while len(grid) <= r:
+            grid.append([])
+        c = 0
+        for cell in row:
+            while c < len(grid[r]) and grid[r][c] is not None:
+                c += 1
+            for dr in range(cell.rowspan):
+                while len(grid) <= r + dr:
+                    grid.append([])
+                line = grid[r + dr]
+                for dc in range(cell.colspan):
+                    while len(line) <= c + dc:
+                        line.append(None)
+                    line[c + dc] = (cell, bool(dr or dc))
+            c += cell.colspan
+    width = max((len(g) for g in grid), default=0)
+    return [[x if x is not None else (_Cell(""), True) for x in g] + [(_Cell(""), True)] * (width - len(g)) for g in grid]
+
+
+def _render_table(t: _Table) -> list[str]:
+    """Markdown-style lines: header row + separator (when the table has one), then a line per
+    row. Merged cells are written into every row/column they cover, so each row stands alone;
+    a row that is one cell across the whole table (a group heading) stays one cell."""
+    grid = [g for g in _grid(t.rows) if any(cell.text for cell, _ in g)]
+    if not grid:
+        return []
+    width = len(grid[0])
+    if width == 1:  # layout table, not data: keep the text as paragraphs
+        return [g[0][0].text for g in grid if not g[0][1]]
+
+    def esc(text: str) -> str:
+        return text.replace("|", "/")
+
+    n_head = 0
+    while n_head < len(grid) - 1 and all(cell.header for cell, _ in grid[n_head]):
+        n_head += 1
+    lines = []
+    if n_head:
+        labels = []
+        for c in range(width):
+            parts: list[str] = []
+            for g in grid[:n_head]:
+                text = g[c][0].text
+                if text and (not parts or parts[-1] != text):
+                    parts.append(text)
+            labels.append(esc(" / ".join(parts)))
+        lines += ["| " + " | ".join(labels) + " |", "|" + "---|" * width]
+    for g in grid[n_head:]:
+        first = g[0][0]
+        if first.colspan >= width and all(cell is first for cell, _ in g):
+            lines.append(f"| {esc(first.text)} |")  # group heading row
+            continue
+        lines.append("| " + " | ".join(esc(_short(cell.text) if copy else cell.text) for cell, copy in g) + " |")
+    return lines
+
+
 class _TextExtractor(HTMLParser):
     BLOCK = {"p", "div", "li", "tr", "br", "h1", "h2", "h3", "h4", "h5", "h6", "table", "ol", "ul", "pre"}
 
@@ -225,54 +323,116 @@ class _TextExtractor(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
         self._skip = 0
-        self._cell = 0       # inside <td>/<th>: block tags become spaces so a row stays on one line
-        self._row_cells = 0
         self._pre = 0
+        self._tables: list[_Table] = []
+
+    def _sink(self) -> list[str] | None:
+        """Where text goes: the open cell or caption of the innermost table, or the page.
+        None: between a table's cells (whitespace in the markup only)."""
+        if not self._tables:
+            return self.parts
+        t = self._tables[-1]
+        if t.cell is not None:
+            return t.cell
+        return t.caption if t.caption_open else None
+
+    def _emit(self, text: str) -> None:
+        sink = self._sink()
+        if sink is not None:
+            sink.append(text)
+
+    def _close_cell(self, t: _Table) -> None:
+        if t.cell is None:
+            return
+        text = re.sub(r"\s+", " ", "".join(t.cell)).strip()
+        rowspan, colspan, header = t.cell_attrs
+        if not t.row_open:
+            t.rows.append([])
+            t.row_open = True
+        t.rows[-1].append(_Cell(text, rowspan, colspan, header))
+        t.cell = None
+
+    def _close_table(self) -> None:
+        t = self._tables.pop()
+        self._close_cell(t)
+        caption = re.sub(r"\s+", " ", "".join(t.caption)).strip()
+        lines = _render_table(t)
+        if self._tables:  # nested table: flatten into the outer cell
+            inner = "; ".join(l.strip("| ").replace(" | ", ": ") for l in lines if not l.startswith("|---"))
+            self._emit(f" {caption + ': ' if caption else ''}{inner} ")
+        else:
+            block = ([caption] if caption else []) + lines
+            if block:
+                self.parts.append("\n\n" + "\n".join(block) + "\n\n")
 
     def handle_starttag(self, tag, attrs):
         if tag == "pre":
             self._pre += 1
         if tag in ("script", "style"):
             self._skip += 1
-        elif tag == "tr":
-            self.parts.append("\n")
-            self._row_cells = 0
-        elif tag in ("td", "th"):
-            self.parts.append(" | " if self._row_cells else "| ")
-            self._row_cells += 1
-            self._cell += 1
-        elif tag in self.BLOCK:
-            self.parts.append(" " if self._cell else "\n")
+            return
+        t = self._tables[-1] if self._tables else None
+        if tag == "table":
+            self._tables.append(_Table())
+        elif t is not None and tag == "thead":
+            t.thead += 1
+        elif t is not None and tag == "caption":
+            t.caption_open = True
+        elif t is not None and tag == "tr":
+            self._close_cell(t)
+            t.rows.append([])
+            t.row_open = True
+        elif t is not None and tag in ("td", "th"):
+            self._close_cell(t)
+            a = dict(attrs)
+            t.cell_attrs = (_span(a.get("rowspan")), _span(a.get("colspan")), tag == "th" or t.thead > 0)
+            t.cell = []
         elif tag == "img":
             alt = dict(attrs).get("alt")
-            self.parts.append(f" [image{': ' + alt if alt else ''}] ")
+            self._emit(f" [image{': ' + alt if alt else ''}] ")
+        elif tag in self.BLOCK:
+            self._emit(" " if self._tables else "\n")
 
     def handle_endtag(self, tag):
         if tag == "pre" and self._pre:
             self._pre -= 1
-        if tag in ("script", "style") and self._skip:
-            self._skip -= 1
-        elif tag in ("td", "th"):
-            self._cell = max(0, self._cell - 1)
-        elif tag == "tr":
-            self.parts.append("\n")
+        if tag in ("script", "style"):
+            self._skip = max(0, self._skip - 1)
+            return
+        t = self._tables[-1] if self._tables else None
+        if tag == "table" and t is not None:
+            self._close_table()
+        elif t is not None and tag == "thead":
+            self._close_cell(t)
+            t.thead = max(0, t.thead - 1)
+        elif t is not None and tag == "caption":
+            t.caption_open = False
+        elif t is not None and tag in ("td", "th"):
+            self._close_cell(t)
+        elif t is not None and tag == "tr":
+            self._close_cell(t)
+            t.row_open = False
         elif tag in self.BLOCK:
-            self.parts.append(" " if self._cell else "\n")
+            self._emit(" " if self._tables else "\n")
 
     def handle_data(self, data):
         if not self._skip:
             # Source indentation/newlines are not content: collapse like a browser does.
-            self.parts.append(data if self._pre else re.sub(r"\s+", " ", data))
+            self._emit(data if self._pre and not self._tables else re.sub(r"\s+", " ", data))
+
+    def close(self):
+        super().close()
+        while self._tables:  # unclosed tables in a fragment
+            self._close_table()
 
 
 def html_to_text(html: str) -> str:
-    """Plain text for search/embedding; tables become ' | '-separated rows."""
+    """Plain text for search/embedding. Tables become Markdown-style rows ('| a | b |'), with a
+    '|---|' line under the header row and merged cells written into every row they cover."""
     parser = _TextExtractor()
     parser.feed(html)
     parser.close()
     text = html_lib.unescape("".join(parser.parts))
     text = re.sub(r"[ \t\r\f\v]+", " ", text)
     text = re.sub(r" *\n *", "\n", text)
-    text = re.sub(r"(?m)^(\|[^\n]*)\n\n+(?=\|)", r"\1\n", text)  # keep table rows together
-    text = re.sub(r"(?m)^(\|[^\n]*)\n\n+(?=\|)", r"\1\n", text)  # second pass: overlapping rows
     return re.sub(r"\n{3,}", "\n\n", text).strip()

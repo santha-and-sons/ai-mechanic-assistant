@@ -63,26 +63,157 @@ def section_of(page: PageRef) -> str:
     return " / ".join(segs[:-1])
 
 
+TABLE_ROW = re.compile(r"^\|.*\|$")
+TABLE_SEP = re.compile(r"^\|(?:-+\|)+$")
+CAPTION_CHARS = 120     # a short line right before a table is its title, repeated with the header
+
+
+@dataclass
+class _Unit:
+    """A paragraph, or one table row. A row carries the lines that make it readable on its own
+    (table title, header row, current group heading), written above it when it starts a chunk."""
+    text: str
+    table: int | None = None
+    ctx: tuple[str, ...] = ()
+    first_row: bool = False
+
+
+def _cells(line: str) -> int:
+    return line.count("|") - 1  # cell text never holds "|" (the reader writes it as "/")
+
+
+def _units(text: str) -> list[_Unit]:
+    units: list[_Unit] = []
+    n_tables = 0
+    for para in (p for p in re.split(r"\n{2,}", text) if p.strip()):
+        lines = para.split("\n")
+        i = 0
+        while i < len(lines):
+            if not TABLE_ROW.match(lines[i]):
+                j = i
+                while j < len(lines) and not TABLE_ROW.match(lines[j]):
+                    j += 1
+                units.append(_Unit("\n".join(lines[i:j])))
+                i = j
+                continue
+            j = i
+            while j < len(lines) and TABLE_ROW.match(lines[j]):
+                j += 1
+            rows = lines[i:j]
+            i = j
+            n_tables += 1
+            header = rows[:2] if len(rows) > 1 and TABLE_SEP.match(rows[1]) else []
+            body = rows[len(header):]
+            prev = units[-1] if units else None
+            caption = prev.text if prev and prev.table is None and "\n" not in prev.text and len(prev.text) <= CAPTION_CHARS else ""
+            width = _cells(header[0]) if header else max(map(_cells, body), default=1)
+            group = ""
+            for k, row in enumerate(body):
+                is_group = width > 1 and _cells(row) == 1
+                ctx = ([f"{caption} (continued)"] if caption else []) + header + ([group] if group and not is_group else [])
+                if is_group:
+                    group = row
+                units.append(_Unit("\n".join(header + [row]) if k == 0 else row, n_tables, tuple(ctx), k == 0))
+            if not body:  # header only
+                units.append(_Unit("\n".join(header), n_tables, (), True))
+    return units
+
+
+def _fit_ctx(ctx: tuple[str, ...], size: int) -> list[str]:
+    """Context lines within half a chunk: drop the title, then the group heading, then the header."""
+    lines = list(ctx)
+    while lines and len("\n".join(lines)) > size // 2:
+        if lines[0].endswith("(continued)"):
+            lines.pop(0)
+        elif not TABLE_SEP.match(lines[-1]) and len(lines) > 2:
+            lines.pop()
+        else:
+            lines = [l for l in lines if not TABLE_ROW.match(l)]
+    return lines
+
+
+def _hard_split(text: str, size: int, overlap: int) -> list[str]:
+    """Windows of about `size` characters, cut at spaces where possible."""
+    out = []
+    while len(text) > size:
+        cut = text.rfind(" ", size // 2, size)
+        cut = cut if cut > 0 else size
+        out.append(text[:cut].rstrip())
+        back = text.rfind(" ", max(cut - overlap, 1), cut) if overlap else cut
+        text = text[(back if back > 0 else cut):].lstrip()
+    if text:
+        out.append(text)
+    return out
+
+
 def split_text(text: str, size: int = CHUNK_CHARS, overlap: int = CHUNK_OVERLAP) -> list[str]:
-    """Split on paragraph boundaries into pieces of about `size` characters."""
+    """Split on paragraph boundaries into pieces of about `size` characters.
+
+    Tables split only between rows; a piece that starts inside a table first repeats the
+    table's title, header row and current group heading, so every row keeps its column names
+    (which value is N·m, which is 2WD, which labour operation a row belongs to). Prose pieces
+    overlap by about `overlap` characters."""
     if len(text) <= size:
         return [text]
-    paras = [p for p in re.split(r"\n{2,}", text) if p.strip()]
-    pieces, cur = [], ""
-    for p in paras:
-        while len(p) > size:  # very long paragraph/table: hard split
-            head, p = p[:size], p[size - overlap:]
+    pieces: list[str] = []
+    cur: list[_Unit] = []
+
+    def render(units: list[_Unit]) -> str:
+        out = ""
+        for k, u in enumerate(units):
+            if k:
+                out += "\n" if u.table is not None and u.table == units[k - 1].table else "\n\n"
+            out += u.text
+        return out
+
+    def opener(u: _Unit) -> list[_Unit]:
+        """What a new piece starting with `u` begins with."""
+        if u.table is not None and not u.first_row:
+            ctx = _fit_ctx(u.ctx, size)
+            if ctx:
+                return [_Unit("\n".join(ctx), u.table), u]
+        return [u]
+
+    def flush(nxt: _Unit) -> list[_Unit]:
+        """Close the current piece; return how the next one starts."""
+        carry: list[_Unit] = []
+        last = cur[-1] if cur else None
+        if nxt.first_row and len(cur) > 1 and last.table is None and "\n" not in last.text \
+                and len(last.text) <= CAPTION_CHARS:
+            carry = [cur.pop()]  # keep a table's title with the table
+        pieces.append(render(cur))
+        if not carry and overlap and nxt.table is None and cur and cur[-1].table is None:
+            tail = cur[-1].text[-overlap:]
+            sp = tail.find(" ")
+            tail = tail[sp + 1:] if 0 <= sp < len(tail) - 1 else tail
+            if tail and len(tail) + len(nxt.text) + 2 <= size:
+                carry = [_Unit(tail)]
+        return carry
+
+    for u in _units(text):
+        start = opener(u)
+        if len(render(start)) > size:  # one paragraph or row longer than a piece
             if cur:
-                pieces.append(cur)
-                cur = ""
-            pieces.append(head)
-        if cur and len(cur) + len(p) + 2 > size:
-            pieces.append(cur)
-            cur = cur[-overlap:] + "\n\n" + p if overlap else p
+                pieces.append(render(cur))
+                cur = []
+            if u.table is None:
+                pieces.extend(_hard_split(u.text, size, overlap))
+            else:
+                ctx = _fit_ctx(u.ctx, size) if not u.first_row else []
+                head = "\n".join(ctx)
+                for k, part in enumerate(_hard_split(u.text, size - len(head) - 3, 0)):
+                    part = part if k == 0 else f"… {part}"
+                    pieces.append(f"{head}\n{part}" if head else part)
+            continue
+        if cur and len(render(cur + [u])) > size:
+            cur = flush(u)
+            cur = cur + opener(u) if cur else start
+            if len(render(cur)) > size:
+                cur = start
         else:
-            cur = f"{cur}\n\n{p}" if cur else p
+            cur = cur + [u] if cur else start
     if cur:
-        pieces.append(cur)
+        pieces.append(render(cur))
     return pieces
 
 

@@ -16,6 +16,10 @@ from aws_cdk import aws_s3 as s3
 from constructs import Construct
 
 BUCKET_NAME = "pradeepsanbuilds-mechanic-dev-715948498594"
+# Pages allowed to post uploaded manuals straight to uploads/ (presigned forms; see app.py):
+# the MechanicApp Function URL and the local dev server. Update if the Function URL changes.
+UPLOAD_ORIGINS = ["https://uuh7l2ygtlpatgzao4jqhcnswq0rmamw.lambda-url.ap-southeast-2.on.aws",
+                  "http://localhost:8008"]
 
 
 class DataStack(cdk.Stack):
@@ -47,6 +51,9 @@ class DataStack(cdk.Stack):
             ownership_controls=s3.CfnBucket.OwnershipControlsProperty(
                 rules=[s3.CfnBucket.OwnershipControlsRuleProperty(object_ownership="BucketOwnerEnforced")]
             ),
+            cors_configuration=s3.CfnBucket.CorsConfigurationProperty(cors_rules=[
+                s3.CfnBucket.CorsRuleProperty(id="manual-uploads", allowed_methods=["POST"], allowed_origins=UPLOAD_ORIGINS,
+                                              allowed_headers=["*"], max_age=3000)]),
             lifecycle_configuration=s3.CfnBucket.LifecycleConfigurationProperty(
                 rules=[
                     s3.CfnBucket.RuleProperty(
