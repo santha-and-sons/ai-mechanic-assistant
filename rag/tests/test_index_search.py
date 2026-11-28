@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gzip
+import io
 import json
 import tempfile
 import unittest
@@ -35,16 +36,20 @@ class IndexSearchTest(unittest.TestCase):
             # only V2: same topic as c2 but must never be returned for V1
             ("c3", "k_v2", "Engine / Ignition", "Firing Order", "Firing order for the 4.3L engine. [image: G2]"),
             ("c4", "k_v1b", "Engine Performance / DTC P0325", "Knock Sensor Procedure", "Resistance 500-620 kOhm between terminal 2 and ground."),
+            # V1's labour time for the job in c1
+            ("c5", "k_lab", "Labor Times / Brakes / Disc Brake", "Front Pads Remove & Replace", "| Both sides | 0.9 | A"),
         ]
         with gzip.open(d / "chunks.jsonl.gz", "wt") as f:
             for cid, key, section, title, text in chunks:
-                f.write(json.dumps({"chunk_id": cid, "page_key": key, "kind": "article", "title": title,
+                kind = "labor" if section.startswith("Labor Times") else "article"
+                f.write(json.dumps({"chunk_id": cid, "page_key": key, "kind": kind, "title": title,
                                     "section": section, "text": text, "embed_text": f"{section} / {title}\n\n{text}",
                                     "image_ids": [], "n_chars": len(text)}) + "\n")
         with gzip.open(d / "vehicles.jsonl.gz", "wt") as f:
             f.write(json.dumps({"vehicle_id": V1, "label": "2010 Test Car 2.2", "make": "Test", "model": "Car",
                                 "years": ["2010"], "engine": "2.2",
-                                "pages": [["k_shared", "p/shared/", False], ["k_v1", "p/v1/", False], ["k_v1b", "p/v1b/", True]]}) + "\n")
+                                "pages": [["k_shared", "p/shared/", False], ["k_v1", "p/v1/", False], ["k_v1b", "p/v1b/", True],
+                                          ["k_lab", "p/lab/", False]]}) + "\n")
             f.write(json.dumps({"vehicle_id": V2, "label": "2010 Test Car 4.3", "make": "Test", "model": "Car",
                                 "years": ["2010"], "engine": "4.3",
                                 "pages": [["k_shared", "p/shared/", False], ["k_v2", "p/v2/", False]]}) + "\n")
@@ -85,12 +90,88 @@ class IndexSearchTest(unittest.TestCase):
 
     def test_toc_browse_and_find(self):
         top = self.engine.toc(V1)
-        self.assertEqual(top["folders"], [{"path": "p/", "title": "p", "count": 3}])
+        self.assertEqual(top["folders"], [{"path": "p/", "title": "p", "count": 4}])
         inside = self.engine.toc(V1, "p/")
-        self.assertEqual([p["title"] for p in inside["pages"]], ["shared", "v1", "v1b"])
+        self.assertEqual([p["title"] for p in inside["pages"]], ["lab", "shared", "v1", "v1b"])
         self.assertTrue(next(p for p in inside["pages"] if p["title"] == "v1b")["other_trim"])
         self.assertEqual([p["path"] for p in self.engine.toc(V1, query="V1")["pages"]], ["p/v1/", "p/v1b/"])
         self.assertNotIn("p/v2/", [p["path"] for p in self.engine.toc(V1, "p/")["pages"]])
+
+    def test_claude_refusal_still_returns_sources(self):
+        def refuse(_prompt):
+            raise RuntimeError("AccessDeniedException: anthropic.claude-haiku-5-5 is not available for this account")
+        with mock.patch.object(ask, "embed_query", return_value=self.vecs["c4"].tolist()), \
+                mock.patch.object(self.engine, "_converse", side_effect=refuse):
+            a = self.engine.answer(V1, "P0325 knock sensor", k=4)
+        self.assertIn("not switched on yet", a.answer)
+        self.assertEqual(a.hits[0].chunk_id, "c4")
+        self.assertIn("refused", a.usage)
+
+    def test_labour_questions_put_labour_times_first(self):
+        self.assertTrue(ask.is_labour_question("How long should I quote for front pads?"))
+        self.assertTrue(ask.is_labour_question("what's the book time on a clutch"))
+        self.assertTrue(ask.is_labour_question("How long does it take to swap the alternator?"))
+        self.assertTrue(ask.is_labour_question("how long should I allow for a head gasket"))
+        self.assertFalse(ask.is_labour_question("Minimum front pad thickness?"))
+        self.assertFalse(ask.is_labour_question("How long should I wait after mounting a tyre before balancing?"))
+        self.assertFalse(ask.is_labour_question("How long does the cooling fan run after shutdown?"))
+        with mock.patch.object(ask, "embed_query", return_value=self.vecs["c1"].tolist()):
+            for mode in ("hybrid", "vector", "text"):
+                hits = self.engine.search(V1, "How long to replace the front pads?", k=4, mode=mode)
+                self.assertEqual(hits[0].chunk_id, "c5", mode)
+                self.assertEqual(len({h.chunk_id for h in hits}), len(hits))  # no repeats
+            hits = self.engine.search(V1, "front pad thickness", k=4)
+            self.assertEqual(hits[0].chunk_id, "c1")  # other questions unchanged
+            self.assertNotIn("c5", [h.chunk_id for h in self.engine.search(V2, "How long to replace the front pads?", k=4)])
+
+    def test_rerank_reorders_and_falls_back(self):
+        class FakeReranker:
+            def __init__(self, fail=False):
+                self.fail, self.bodies = fail, []
+
+            def invoke_model(self, modelId, body):
+                if self.fail:
+                    raise RuntimeError("AccessDeniedException")
+                b = json.loads(body)
+                self.bodies.append(b)
+                n = len(b["documents"])  # reverse the fused order
+                out = {"results": [{"index": i, "relevance_score": 1 - j / n} for j, i in enumerate(reversed(range(n)))]}
+                return {"body": io.BytesIO(json.dumps(out).encode())}
+
+        with mock.patch.object(ask, "embed_query", return_value=self.vecs["c1"].tolist()):
+            fused = self.engine.search(V1, "front pad thickness", k=4, rerank=False)
+            fake = FakeReranker()
+            with mock.patch.object(self.engine, "_reranker", fake):
+                reranked = self.engine.search(V1, "front pad thickness", k=4, rerank=True)
+            self.assertEqual([h.chunk_id for h in reranked], [h.chunk_id for h in reversed(fused)])
+            self.assertEqual([h.n for h in reranked], [1, 2, 3, 4])
+            self.assertEqual(fake.bodies[0]["query"], "front pad thickness")
+            self.assertIn("Brakes / Pads / Front Pad Inspection", "".join(fake.bodies[0]["documents"]))
+            self.assertNotIn("c3", [h.chunk_id for h in reranked])  # still only this vehicle's chunks
+            with mock.patch.object(self.engine, "_reranker", FakeReranker(fail=True)):
+                fallback = self.engine.search(V1, "front pad thickness", k=4, rerank=True)
+            self.assertEqual([h.chunk_id for h in fallback], [h.chunk_id for h in fused])
+            # labour questions: the reranker (here reversing everything) can't push labour times off the top
+            with mock.patch.object(self.engine, "_reranker", FakeReranker()):
+                labour = self.engine.search(V1, "How long to replace the front pads?", k=4, rerank=True)
+            self.assertEqual(labour[0].chunk_id, "c5")
+            self.assertEqual([h.n for h in labour], [1, 2, 3, 4])
+
+    def test_search_modes(self):
+        with mock.patch.object(ask, "embed_query", return_value=self.vecs["c4"].tolist()):
+            for mode in ("hybrid", "vector", "text"):
+                hits = self.engine.search(V1, "P0325 knock sensor", k=4, mode=mode)
+                self.assertEqual(hits[0].chunk_id, "c4", mode)
+                self.assertNotIn("c3", [h.chunk_id for h in hits], mode)  # vehicle filter holds in every mode
+            with self.assertRaises(ValueError):
+                self.engine.search(V1, "x", mode="bogus")
+
+    def test_index_info_reports_coverage(self):
+        info = self.engine.index_info()
+        self.assertEqual(info["meta"]["chunks"], 5)
+        self.assertEqual(info["meta"]["dimensions"], DIMENSIONS)
+        v1 = next(v for v in info["vehicles"] if v["vehicle_id"] == V1)
+        self.assertEqual((v1["chunks_indexed"], v1["chunks_total"]), (4, 4))  # c1, c2, c4, c5
 
     def test_prompt_marks_figures_and_variants(self):
         hits = self.search(V1, "P0325 knock sensor", like_chunk="c4")

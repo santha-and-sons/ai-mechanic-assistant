@@ -1,15 +1,16 @@
 """Ingestion: LEMON vehicles -> searchable chunks + a vehicle->article map.
 
 Output (one folder, uploaded to s3://<bucket>/units/<slice>/):
-- `chunks.jsonl.gz`  one row per distinct chunk of text (embedded once, shared by every
-  vehicle that uses the article):
+- `chunks.jsonl.gz`  one row per chunk of each article (an article shared by many vehicles
+  appears once):
   {chunk_id, page_key, kind, title, section, text, embed_text, image_ids, n_chars}
 - `vehicles.jsonl.gz` one row per vehicle:
   {vehicle_id, label, make, model, years, engine, pages: [[page_key, path, from_other_variant], ...]}
 
-Articles keep LEMON's content-hash keys, so an article shared by many vehicles is read,
-chunked and embedded once. `chunk_id` hashes the normalised text, so identical text
-stored under different keys is also embedded once.
+Articles keep LEMON's content-hash keys, so an article shared by many vehicles is read and
+chunked once. `chunk_id` hashes the normalised text: when the same text appears in two
+articles, both rows are kept (each article can belong to different vehicles, and the
+vehicle filter goes by article), but the text is embedded once (embed.py dedupes by chunk_id).
 
     python -m mechanic_rag.ingest --vehicles ids.txt --out /tmp/slice [--location <local lemon>]
 """
@@ -126,8 +127,11 @@ def ingest(lemon: LemonReader, vehicles: list[Vehicle], out: Path, workers: int 
             log(f"walked {i}/{len(vehicles)} {v.label}: {len(pages)} pages, {len(first_page):,} distinct so far")
 
     keys = sorted(first_page)  # sorted keys read neighbouring MTBL blocks together
-    stats = {"vehicles": len(vehicles), "pages": len(keys), "chunks": 0, "dup_chunks": 0, "empty": 0, "missing": 0}
-    seen: set[str] = set()
+    # chunks: rows written; distinct_texts: what gets embedded; shared_chunks: rows whose text also
+    # appears in another article (kept, so that article's vehicles can find it too).
+    stats = {"vehicles": len(vehicles), "pages": len(keys), "chunks": 0, "distinct_texts": 0, "shared_chunks": 0,
+             "empty": 0, "missing": 0}
+    texts: set[str] = set()
 
     def work(key: str) -> tuple[str, list[Chunk] | None]:
         html = lemon.page_html(key)
@@ -140,13 +144,17 @@ def ingest(lemon: LemonReader, vehicles: list[Vehicle], out: Path, workers: int 
                 stats["missing"] += 1
             elif not chunks:
                 stats["empty"] += 1
+            in_page: set[str] = set()
             for c in chunks or []:
-                if c.chunk_id in seen:
-                    stats["dup_chunks"] += 1
+                if c.chunk_id in in_page:  # the same text twice in one article adds nothing
                     continue
-                seen.add(c.chunk_id)
+                in_page.add(c.chunk_id)
+                if c.chunk_id in texts:
+                    stats["shared_chunks"] += 1
+                texts.add(c.chunk_id)
                 cf.write(json.dumps(c.row()) + "\n")
                 stats["chunks"] += 1
+                stats["distinct_texts"] = len(texts)
             if n % 20000 == 0:
                 log(f"pages {n:,}/{len(keys):,}, chunks {stats['chunks']:,}, {n / (time.time() - t0):.0f} pages/s")
     (out / "stats.json").write_text(json.dumps(stats, indent=1))

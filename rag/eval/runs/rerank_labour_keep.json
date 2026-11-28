@@ -1,0 +1,403 @@
+{
+ "name": "rerank_labour_keep",
+ "created": "2026-11-27T12:29:46+00:00",
+ "db": "/private/tmp/claude-501/-Users-pradeepsan-Documents-ai-mechanic-assistant/dcdf0ba1-b642-41ca-9985-36bad6d78890/scratchpad/starter_v2/db",
+ "files": [
+  "/private/tmp/claude-501/-Users-pradeepsan-Documents-ai-mechanic-assistant/dcdf0ba1-b642-41ca-9985-36bad6d78890/scratchpad/labour_eval/mixed_v1.jsonl",
+  "/private/tmp/claude-501/-Users-pradeepsan-Documents-ai-mechanic-assistant/dcdf0ba1-b642-41ca-9985-36bad6d78890/scratchpad/labour_eval/synthetic_v1.jsonl"
+ ],
+ "depth": 20,
+ "summary": {
+  "hybrid+rerank": {
+   "n": 29,
+   "hit@1": 0.448,
+   "hit@3": 0.621,
+   "hit@8": 0.655,
+   "hit@20": 0.724,
+   "mrr": 0.543
+  }
+ },
+ "skipped": [
+  "q11 (mixed_v1): vehicle not in index"
+ ],
+ "rerank_fallbacks": 6,
+ "results": [
+  {
+   "id": "q16",
+   "set": "mixed_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 1365,
+   "found": [
+    "Labor Times / Engine Mechanical / Cooling System (Mechanical) / Thermostat Housing / Remove & Replace",
+    " / Labor Times (part 8 of 15)",
+    "Engine Mechanical / Engine Mechanical - 1.4L (LUJ) / Repair Instructions - Off Vehicle / Engine Coolant Thermostat Housing Installation"
+   ]
+  },
+  {
+   "id": "s018",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 720,
+   "found": [
+    " / Labor Times (part 9 of 10)",
+    "Labor Times / Restraints / Airbag / Air Bag Sensor / Remove & Replace",
+    "Steering / Manual Steering / Steering System - Service Information / Removal and Installation / Steering Column Removal and Installation / Removal"
+   ]
+  },
+  {
+   "id": "s019",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 535,
+   "found": [
+    " / Labor Times (part 8 of 10)",
+    " / Labor Times (part 5 of 10)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Seats / Front Upper Seat Back Bolster Deformed (17-045) (part 2 of 4)"
+   ]
+  },
+  {
+   "id": "s020",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 514,
+   "found": [
+    "Labor Times / Steering / Steering Gear / Steering Gear (Complete) / Remove & Install or Remove & Replace",
+    "Labor Times / Steering / Steering Linkage / Tie Rod &/Or End / Remove & Replace",
+    "Steering / Manual Steering / Steering System - Service Information / Removal and Installation / Steering Gearbox Removal and Installation (2016) / Installation / Procedure (part 2 of 3)"
+   ]
+  },
+  {
+   "id": "s038",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 605,
+   "found": [
+    "Labor Times / Engine Mechanical / Mechanical / Crankshaft / Remove & Replace",
+    "Labor Times / Engine Mechanical / Mechanical / Short Block / Remove & Replace",
+    "Engine Mechanical / Fuel System / Engine Control System / Engine Mechanical - Testing & Troubleshooting (Except Hybrid) / Replacement / Crankshaft Main Bearing Replacement (2.4 L Engine) (2017 2018 2019) / Replacement (part 1 of 2)"
+   ]
+  },
+  {
+   "id": "s039",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 512,
+   "found": [
+    "Labor Times / Suspension / Front Suspension / Control Arm Shaft And Bushing / Remove & Replace",
+    " / Labor Times (part 9 of 11)",
+    "Quick Lookups / Technical Bulletins / Campaigns / Manual Steering / Safety Recall: 2017-18 Cr-V: Steering Gearbox (18-103) (part 3 of 7)"
+   ]
+  },
+  {
+   "id": "s040",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 528,
+   "found": [
+    "Labor Times / Brakes / Mechanical - Hydraulic / Brake System (Complete) / Remove & Replace",
+    " / Labor Times (part 4 of 11)",
+    "Quick Lookups / Technical Bulletins / Campaigns / Manual Steering / Safety Recall: 2017-18 Cr-V: Steering Gearbox (18-103) (part 3 of 7)"
+   ]
+  },
+  {
+   "id": "s058",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 611,
+   "found": [
+    "Labor Times / Engine Mechanical / Cooling System (Mechanical) / Water Jacket Plugs / Remove & Replace",
+    " / Labor Times (part 8 of 15)",
+    "Labor Times / Engine Mechanical / Mechanical / Engine Assembly (Complete) / Remove & Replace"
+   ]
+  },
+  {
+   "id": "s059",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 475,
+   "found": [
+    "Labor Times / Engine Mechanical / Lubrication Systems / Engine Oil Cooler / Remove & Replace",
+    "Labor Times / Engine Mechanical / Lubrication Systems / Engine Oil Cooler Hose / Remove & Replace",
+    "Engine Mechanical / Engine Mechanical - 1.4L (LUJ) / Repair Instructions - On Vehicle / Turbocharger Replacement / Removal Procedure (part 1 of 3)"
+   ]
+  },
+  {
+   "id": "s060",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 591,
+   "found": [
+    "Labor Times / Transmission / Automatic Trans / Transmission Control Solenoid / Remove & Replace",
+    " / Labor Times (part 14 of 15)",
+    "Transmission / Automatic Trans / Automatic Transmission - 6T40 - Repair Instructions - On Vehicle / Repair Instructions - On Vehicle / Control Solenoid Valve and Transmission Control Module Assembly Replacement / Removal Procedure"
+   ]
+  },
+  {
+   "id": "s076",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 3,
+   "ms": 611,
+   "found": [
+    "Labor Times / Engine Mechanical / Mechanical / Crankshaft / Remove & Replace",
+    " / Labor Times (part 6 of 10)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Lubrication System / Rough Idle With Check Engine Light On And DTC P0015/P0524 (01-023/15) (part 7 of 7)"
+   ]
+  },
+  {
+   "id": "s078",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 518,
+   "found": [
+    "Labor Times / Engine Mechanical / Mechanical / Long Block / Remove & Replace",
+    "Labor Times / Engine Mechanical / Mechanical / Engine Assembly / Remove, Install, and Overhaul",
+    "Labor Times / Engine Mechanical / Mechanical / Engine Assembly (Complete) / Remove & Replace"
+   ]
+  },
+  {
+   "id": "s079",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 599,
+   "found": [
+    "Labor Times / Accessories and Equipment / Drivers Assistance Systems - ADAS / Parking Assist Monitor Camera / Remove & Replace",
+    " / Labor Times (part 2 of 10)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Collision/Avoidance / SCBS Warning Light With DTC U045A:68 And/Or Parking Sensor Indicator Flashing With DTC D1B36M BB38, B1B40 And/Or B1B42 (15-002/22) (part 4 of 4)"
+   ]
+  },
+  {
+   "id": "s080",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 596,
+   "found": [
+    "Labor Times / Accessories and Equipment / Collision Avoidance / Parking Assist Monitor Camera / Remove & Replace",
+    " / Labor Times (part 2 of 10)",
+    "Accessories & Equipment / Entertainment Systems / Entertainment System / Rear Mount Camera Removal/Installation"
+   ]
+  },
+  {
+   "id": "s098",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 582,
+   "found": [
+    "Labor Times / Engine Performance / Ignition Systems / Engine Cylinder Leakage / Testing",
+    " / Labor Times (part 8 of 13)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Engine Control Systems / 2.7L GTDI - Oil Consumption With DTC P0524 And/Or P06DD, Rough Idle, Misfire And/Or White Or Blue Exhaust Smoke - Built On 1-APR-2016 And Through 1-JAN-2017 (17-2077) (part 4 of 5)"
+   ]
+  },
+  {
+   "id": "s099",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 572,
+   "found": [
+    "Labor Times / Body and Frame / Sun Roofs, T-Tops, Convertible Tops / Sun Roof Cable & Slide Assembly / Remove & Replace",
+    "Labor Times / Accessories and Equipment / Window Motors and Regulators / Window Motor / Remove & Replace",
+    "Accessories & Equipment / Gauges & Instrument Panels / Instrument Panel And Console / Removal And Installation / Floor Console / Removal (part 1 of 2)"
+   ]
+  },
+  {
+   "id": "s100",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 470,
+   "found": [
+    "Labor Times / Body and Frame / Body and Cab Control Systems / Image Processing Module / Remove & Replace",
+    "Labor Times / Accessories and Equipment / Drivers Assistance Systems - ADAS / Parking Aid Module / Remove & Replace",
+    "Labor Times / Accessories and Equipment / Collision Avoidance / Parking Aid Module / Remove & Replace"
+   ]
+  },
+  {
+   "id": "s132",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 12,
+   "ms": 500,
+   "found": [
+    "Labor Times / Drivelines and Axles / Axle Shafts - Front / Axle Shaft Assembly / Remove & Install or Remove & Replace",
+    "Labor Times / Drivelines and Axles / Differentials and Drive Axles - Front / Axle Shaft Assembly / Remove & Install or Remove & Replace",
+    "Quick Lookups / Technical Bulletins / Campaigns / Driveshaft & Universal Joints / Front Propeller Shaft Inspection (T-CP-A0D) (part 12 of 14)"
+   ]
+  },
+  {
+   "id": "s133",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 539,
+   "found": [
+    " / Labor Times (part 5 of 14)",
+    " / Labor Times (part 6 of 14)",
+    "Drivelines & Axles / Differentials & Drive Axles / Differential (Service Information) / FRONT DIFFERENTIAL CARRIER ASSEMBLY (for 4WD) / Reassembly / Reassembly (part 9 of 13)"
+   ]
+  },
+  {
+   "id": "s134",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 4,
+   "ms": 502,
+   "found": [
+    "Labor Times / Transmission / Manual Trans / Transmission Assembly / Remove, Install, and Overhaul",
+    "Labor Times / Transmission / Manual Trans / Transmission Assembly / Removal & Installation",
+    "Labor Times / Transmission / Manual Trans / Transmission Assembly / Remove & Replace"
+   ]
+  },
+  {
+   "id": "s152",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 491,
+   "found": [
+    "Labor Times / Engine Performance / Fuel Delivery System / Fuel Injector / Remove & Replace",
+    "Labor Times / Transmission / Automatic Trans / Transmission Assembly / Remove & Replace",
+    "Engine Mechanical / Fuel System / Fuel System (2ZR-FAE) (Service Information) (Model Code: ZRE172) / Fuel Injector / Installation [08/2013 - 08/2016] / Procedure (part 1 of 3)"
+   ]
+  },
+  {
+   "id": "s153",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 465,
+   "found": [
+    "Labor Times / Brakes / Mechanical - Hydraulic / Wheel Cylinder / Remove, Install, and Overhaul",
+    "Labor Times / Engine Mechanical / Mechanical / Engine Assembly / Remove, Install, and Overhaul",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Exterior Body Panels / Gas Cap \"No Click\" And/Or \"No Spring Return\" (T-SB-0086-16) (part 2 of 3)"
+   ]
+  },
+  {
+   "id": "s154",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 475,
+   "found": [
+    "Labor Times / Engine Mechanical / Starters / Battery / Testing",
+    "Labor Times / Electrical / Charging System / Battery / Testing",
+    "Labor Times / Electrical / Starter / Battery / Testing"
+   ]
+  },
+  {
+   "id": "s172",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 49,
+   "found": [
+    "Labor Times / Suspension / Wheel and Tire Systems / Wheel / Remove & Replace",
+    "Labor Times / Drivelines and Axles / Axle Shafts - Front / Axle Shaft Assembly / Remove & Install or Remove & Replace",
+    "Labor Times / Suspension / Wheel and Tire Systems / Tire Pressure Sensor / Remove & Replace"
+   ]
+  },
+  {
+   "id": "s173",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 42,
+   "found": [
+    " / Labor Times (part 5 of 10)",
+    "Labor Times / Heating, Ventilation & A/C (HVAC) / Manual HVAC System / Evaporator Expansion Valve / Remove & Replace",
+    " / Labor Times (part 6 of 10)"
+   ]
+  },
+  {
+   "id": "s174",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 42,
+   "found": [
+    " / Labor Times (part 2 of 10)",
+    " / Labor Times (part 1 of 10)",
+    "Labor Times / Accessories and Equipment / Headlights / Headlamp Assembly (Complete) / Remove & Replace"
+   ]
+  },
+  {
+   "id": "s192",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 40,
+   "found": [
+    "Labor Times / Brakes / Mechanical - Hydraulic / Brake System (Complete) / Remove & Replace",
+    "Labor Times / Brakes / Mechanical - Hydraulic / Brake Shoes &/Or Pads / Remove & Replace",
+    "Labor Times / Brakes / Mechanical - Hydraulic / Disc Rotor / Remove & Replace"
+   ]
+  },
+  {
+   "id": "s193",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 39,
+   "found": [
+    "Labor Times / Engine Mechanical / Mechanical / Balancer Assembly / Remove & Replace",
+    "Labor Times / Engine Mechanical / Mechanical / Timing Chain / Remove & Replace",
+    "Labor Times / Engine Mechanical / Mechanical / Balance Shaft TENSIONER / Remove & Replace"
+   ]
+  },
+  {
+   "id": "s194",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 12,
+   "ms": 40,
+   "found": [
+    " / Labor Times (part 5 of 15)",
+    "Labor Times / Accessories and Equipment / Anti-theft Systems / Door Latch Actuator Cable / Remove & Replace",
+    " / Labor Times (part 1 of 15)"
+   ]
+  }
+ ]
+}

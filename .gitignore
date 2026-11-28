@@ -37,3 +37,7 @@ cdk.context.json
 
 # Logs
 *.log
+
+# Eval generation reply cache (re-runs resume from it)
+rag/eval/*.replies.jsonl
+rag/eval/runs/.query_vectors_*.jsonl

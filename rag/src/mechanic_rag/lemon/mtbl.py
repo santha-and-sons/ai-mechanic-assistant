@@ -28,6 +28,7 @@ import os
 import pickle
 import struct
 import threading
+import time
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
@@ -90,7 +91,16 @@ class S3Object:
         if length <= 0:
             return b""
         end = offset + length - 1
-        body = self._s3.get_object(Bucket=self.bucket, Key=self.key, Range=f"bytes={offset}-{end}")["Body"].read()
+        from botocore.exceptions import BotoCoreError
+
+        for attempt in range(6):  # botocore doesn't retry a body that drops or stalls mid-read
+            try:
+                body = self._s3.get_object(Bucket=self.bucket, Key=self.key, Range=f"bytes={offset}-{end}")["Body"].read()
+                break
+            except BotoCoreError:  # network errors only; S3 errors (ClientError) still raise
+                if attempt == 5:
+                    raise
+                time.sleep(min(30, 1.0 * 2 ** attempt))
         self.bytes_fetched += len(body)
         self.requests += 1
         return body

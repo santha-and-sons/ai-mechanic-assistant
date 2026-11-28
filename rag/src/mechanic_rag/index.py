@@ -1,4 +1,4 @@
-"""Build the shared LanceDB index from ingested chunks + Titan vectors.
+"""Build the shared LanceDB index from ingested chunks + embedding vectors.
 
 One database (local folder or s3://bucket/indexes/<slice>/) with three tables:
 - `chunks`: one row per distinct chunk, embedded once and shared by every vehicle that
@@ -38,6 +38,19 @@ def _read_jsonl_gz(path: Path):
             yield json.loads(line)
 
 
+def _write_meta(db, stats: dict) -> None:
+    """One-row `index_meta` table: what the index holds and how it was built (Index page)."""
+    import time
+
+    import pyarrow as pa
+
+    from .embed import MODEL_ID
+
+    db.create_table("index_meta", pa.Table.from_pylist([{
+        "embed_model": MODEL_ID, "dimensions": DIMENSIONS,
+        "built_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), **{k: int(v) for k, v in stats.items()}}]))
+
+
 def build_catalogue(slice_dir: Path, db_uri: str) -> dict:
     """Only the `vehicles` and `vehicle_pages` tables (vehicle picker + article viewer).
 
@@ -50,18 +63,20 @@ def build_catalogue(slice_dir: Path, db_uri: str) -> dict:
     vehicle_rows, page_rows = [], []
     for v in _read_jsonl_gz(slice_dir / "vehicles.jsonl.gz"):
         vehicle_rows.append({k: v.get(k) for k in ("vehicle_id", "label", "make", "model", "years", "engine",
-                                                    "root_uri_table", "root_link_table")})
+                                                    "root_uri_table", "root_link_table")}
+                            | {"chunks_total": 0, "chunks_indexed": 0})
         page_rows += [{"vehicle_id": v["vehicle_id"], "page_key": k, "path": p, "from_other_variant": bool(o)}
                       for k, p, o in v["pages"]]
     db = lancedb.connect(db_uri)
     existing = set(db.list_tables().tables)
-    for name in ("vehicles", "vehicle_pages"):
+    for name in ("vehicles", "vehicle_pages", "index_meta"):
         if name in existing:
             db.drop_table(name)
     db.create_table("vehicles", pa.Table.from_pylist(vehicle_rows))
     pages = db.create_table("vehicle_pages", pa.Table.from_pylist(page_rows))
     pages.create_index("vehicle_id", config=BTree(), replace=True)
     stats = {"vehicles": len(vehicle_rows), "vehicle_pages": len(page_rows)}
+    _write_meta(db, stats | {"chunks": 0, "chunks_without_vector": 0})
     log(f"catalogue written: {stats}")
     return stats
 
@@ -98,24 +113,34 @@ def build(slice_dir: Path, vectors_path: Path, db_uri: str, batch_rows: int = 50
     ])
     db = lancedb.connect(db_uri)
     existing = set(db.list_tables().tables)
-    for name in ("chunks", "vehicles", "vehicle_pages"):
+    for name in ("chunks", "vehicles", "vehicle_pages", "index_meta"):
         if name in existing:
             db.drop_table(name)
 
     table, batch, written, no_vector = None, [], 0, 0
+    total_of: dict[str, int] = defaultdict(int)     # per vehicle: chunks in its manual
+    indexed_of: dict[str, int] = defaultdict(int)   # ... of which have a vector (searchable)
 
     def flush():
         nonlocal table, batch, written
         if not batch:
             return
         data = pa.Table.from_pylist(batch, schema=schema)
-        table = db.create_table("chunks", data, schema=schema) if table is None else (table.add(data) or table)
+        if table is None:
+            table = db.create_table("chunks", data, schema=schema)
+        else:
+            table.add(data)  # returns an AddResult in current lancedb, not the table
         written += len(batch)
         batch = []
         log(f"wrote {written:,} chunks")
 
     for c in _read_jsonl_gz(slice_dir / "chunks.jsonl.gz"):
         i = row_of.get(c["chunk_id"])
+        owners = page_vehicles.get(c["page_key"], [])
+        for vid in set(owners):
+            total_of[vid] += 1
+            if i is not None:
+                indexed_of[vid] += 1
         if i is None:
             no_vector += 1
             continue
@@ -139,11 +164,14 @@ def build(slice_dir: Path, vectors_path: Path, db_uri: str, batch_rows: int = 50
         log("building vector index")
         table.create_index("vector", config=IvfPq(distance_type="cosine", num_sub_vectors=DIMENSIONS // 8), replace=True)
 
+    for v in vehicle_rows:
+        v["chunks_total"], v["chunks_indexed"] = total_of[v["vehicle_id"]], indexed_of[v["vehicle_id"]]
     db.create_table("vehicles", pa.Table.from_pylist(vehicle_rows))
     pages = db.create_table("vehicle_pages", pa.Table.from_pylist(page_rows))
     pages.create_index("vehicle_id", config=BTree(), replace=True)
 
     stats = {"chunks": written, "chunks_without_vector": no_vector, "vehicles": len(vehicle_rows), "vehicle_pages": len(page_rows)}
+    _write_meta(db, stats)
     log(f"done: {stats}")
     return stats
 

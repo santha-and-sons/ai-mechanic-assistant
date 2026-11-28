@@ -2,9 +2,13 @@
 
     python -m mechanic_rag.ask --db s3://bucket/indexes/slice_v1 --vehicle <id> "question"
 
-Search: Titan query vector + full-text, fused with reciprocal rank fusion, pre-filtered to
+Search: query vector + full-text, fused with reciprocal rank fusion, pre-filtered to
 chunks whose vehicle_ids contain the vehicle (fail closed: nothing outside the vehicle's
-own manual is ever retrieved). Answer: Claude on Bedrock (Converse API) sees numbered
+own manual is ever retrieved). With RERANK=on, the top RERANK_CANDIDATES are re-ordered by
+Cohere Rerank 3.5, which reads the question and each passage together. Bedrock has no
+reranker in ap-southeast-2, so that call goes to RERANK_REGION (default ap-northeast-1,
+Tokyo): the question and the candidate passages leave Australia. If the reranker fails,
+the fused order is used. Answer: Claude on Bedrock (Converse API) sees numbered
 sources and must cite them as [n]; it is told to point to figures rather than describe
 them, and to say when something does not apply or is not in the sources.
 """
@@ -15,13 +19,41 @@ import argparse
 import json
 import os
 import re
+import time
 from dataclasses import asdict, dataclass, field
 
 from .embed import REGION, embed_query
 from .units import Citation
 
-CHAT_MODEL_ID = os.environ.get("CHAT_MODEL_ID", "au.anthropic.claude-haiku-5-5")
+CHAT_MODEL_ID = os.environ.get("CHAT_MODEL_ID", "au.anthropic.claude-haiku-4-5-20251001-v1:0")
+CHAT_REGION = os.environ.get("CHAT_REGION", REGION)  # the au. profile lives in ap-southeast-2
 TOP_K = 8
+RERANK = os.environ.get("RERANK", "off").lower() == "on"
+RERANK_MODEL_ID = os.environ.get("RERANK_MODEL_ID", "cohere.rerank-v3-5:0")
+RERANK_REGION = os.environ.get("RERANK_REGION", "ap-northeast-1")  # nearest region with a Bedrock reranker
+RERANK_CANDIDATES = 30   # fused results the reranker re-orders
+RERANK_DOC_CHARS = 4000  # per passage sent to the reranker
+LABOUR_SLOTS = 3  # labour-time pages put first for labour-time questions
+LABOUR_KEEP = 2   # ...and kept first after reranking
+LABOUR_QUESTION = re.compile(
+    # "how long" only when it asks about the job ("how long should I wait" / "how long does the fan run" are not)
+    r"\b(how long (does|did|will|would|should|might|is) (it|the job|that|this) (take|run)|how long to\b"
+    r"|how long (should|do|would|can) (i|we|you) (allow|allocate|budget|book|quote|charge|bill)"
+    r"|how many (labou?r )?hours|labou?r (time|hours?|op)|book(ed)? time|flat[- ]?rate|time to (do|replace|remove|"
+    r"fit|swap|change|install|r&r)|quote|charge for|hours? (to|for|does))\b", re.I)
+
+
+def is_labour_question(question: str) -> bool:
+    return bool(LABOUR_QUESTION.search(question))
+
+
+def labour_first(hits: list, n: int) -> list:
+    """The first n labour-time hits moved to the front (order otherwise kept), renumbered."""
+    labour = [h for h in hits if h.kind == "labor"][:n]
+    out = labour + [h for h in hits if all(h is not x for x in labour)]
+    for i, h in enumerate(out, 1):
+        h.n = i
+    return out
 
 SYSTEM_PROMPT = """You are a workshop assistant for professional mechanics. You answer from the \
 service-manual excerpts provided for the mechanic's vehicle, and nothing else.
@@ -79,13 +111,21 @@ class Engine:
     """Holds the open LanceDB connection; reuse across requests (e.g. per Lambda container)."""
 
     def __init__(self, db_uri: str):
+        t = time.perf_counter()
         import lancedb
 
+        t_import = time.perf_counter()
         self.db = lancedb.connect(db_uri)
+        t_connect = time.perf_counter()
         self.vehicles = self.db.open_table("vehicles")
         self.pages = self.db.open_table("vehicle_pages")
+        # Shows up in the Lambda log: where a cold start spends its time.
+        print(f"engine open: import {t_import - t:.2f}s, connect {t_connect - t_import:.2f}s, "
+              f"tables {time.perf_counter() - t_connect:.2f}s", flush=True)
         self._chunks = None  # opened on first search: the catalogue works before vectors exist
         self._bedrock = None
+        self._reranker = None
+        self.rerank_skipped = 0  # searches where the reranker failed and the fused order was kept
 
     @property
     def chunks(self):
@@ -103,10 +143,32 @@ class Engine:
         return rows[0] if rows else None
 
     def find_vehicles(self, text: str, limit: int = 25) -> list[dict]:
+        """Vehicles whose label contains every word (any order); empty text lists them all."""
         words = [w.lower() for w in re.findall(r"[\w-]+", text)][:6]
         rows = self.vehicles.search().limit(100_000).to_list()
         hits = [r for r in rows if all(w in r["label"].lower() for w in words)]
         return sorted(hits, key=lambda r: r["label"])[:limit]
+
+    def vehicles_for(self, makes: list[str], year: str) -> list[dict]:
+        """Catalogue rows of these makes (lower-case) built in this year."""
+        if not makes or not re.fullmatch(r"\d{4}", year or ""):
+            return []
+        names = ", ".join("'" + re.sub(r"[^a-z0-9-]", "", m) + "'" for m in makes)
+        return self.vehicles.search().where(
+            f"lower(make) IN ({names}) AND array_has(years, '{year}')").limit(1000).to_list()
+
+    def index_info(self) -> dict:
+        """What the index holds: build details plus per-vehicle coverage."""
+        try:
+            meta = self.db.open_table("index_meta").search().limit(1).to_list()[0]
+        except Exception:  # index built before index_meta existed
+            meta = {}
+        rows = self.vehicles.search().limit(100_000).to_list()
+        vehicles = sorted(({"vehicle_id": r["vehicle_id"], "label": r["label"],
+                            "chunks_total": int(r.get("chunks_total") or 0),
+                            "chunks_indexed": int(r.get("chunks_indexed") or 0)} for r in rows),
+                          key=lambda v: v["label"])
+        return {"meta": meta, "vehicles": vehicles}
 
     def page_info(self, vehicle_id: str, page_keys: list[str]) -> dict[str, dict]:
         _check_id(vehicle_id)
@@ -165,29 +227,54 @@ class Engine:
         return rows[0] if rows else None
 
     # -- search ----------------------------------------------------------------
-    def search(self, vehicle_id: str, question: str, k: int = TOP_K) -> list[Hit]:
+    def _query(self, mode: str, question: str, vector, where: str):
         from lancedb.rerankers import RRFReranker
 
+        if mode == "hybrid":
+            return (self.chunks.search(query_type="hybrid").vector(vector).text(question)
+                    .where(where, prefilter=True).rerank(RRFReranker()))
+        if mode == "vector":
+            return (self.chunks.search(vector, query_type="vector").distance_type("cosine")
+                    .where(where, prefilter=True))
+        if mode == "text":
+            return self.chunks.search(question, query_type="fts").where(where, prefilter=True)
+        raise ValueError(f"unknown search mode {mode!r}")
+
+    def search(self, vehicle_id: str, question: str, k: int = TOP_K, mode: str = "hybrid",
+               rerank: bool | None = None) -> list[Hit]:
+        """Top chunks for one vehicle. mode: hybrid (vector + full-text, fused), vector or text.
+        rerank: re-order the top RERANK_CANDIDATES with the reranker (default: RERANK env).
+
+        Labour-time questions ("how long", "book time", "quote") also search the vehicle's
+        labour-time pages on their own and put the best LABOUR_SLOTS of those first: in the
+        general search the repair procedure for the same job outranks its labour table.
+        """
         _check_id(vehicle_id)
-        qvec = embed_query(question)
-        rows = (
-            self.chunks.search(query_type="hybrid")
-            .vector(qvec)
-            .text(question)
-            .where(f"array_has_any(vehicle_ids, ['{vehicle_id}'])", prefilter=True)
-            .rerank(RRFReranker())
-            .limit(k * 2)
-            .to_list()
-        )
+        if mode not in ("hybrid", "vector", "text"):
+            raise ValueError(f"unknown search mode {mode!r}")
+        rerank = RERANK if rerank is None else rerank
+        want = max(k, RERANK_CANDIDATES) if rerank else k
+        where = f"array_has_any(vehicle_ids, ['{vehicle_id}'])"
+        vector = embed_query(question) if mode != "text" else None
+        rows = self._query(mode, question, vector, where).limit(want * 2).to_list()
+        labour_q = is_labour_question(question)
+        if labour_q:
+            labour = self._query(mode, question, vector, f"{where} AND kind = 'labor'").limit(LABOUR_SLOTS).to_list()
+            rows = labour + rows
         hits, seen = [], set()
         for r in rows:
             if r["chunk_id"] in seen:
                 continue
             seen.add(r["chunk_id"])
             hits.append(Hit(len(hits) + 1, r["chunk_id"], r["page_key"], r["kind"], r["title"], r["section"],
-                            r["text"], list(r["image_ids"] or []), score=float(r.get("_relevance_score", 0.0))))
-            if len(hits) == k:
+                            r["text"], list(r["image_ids"] or []), score=_score(r)))
+            if len(hits) == want:
                 break
+        if rerank and len(hits) > 1:
+            hits = self._rerank(question, hits)
+            if labour_q:  # the reranker can bury the labour table under bulletins quoting labour ops
+                hits = labour_first(hits, LABOUR_KEEP)
+        hits = hits[:k]
         info = self.page_info(vehicle_id, [h.page_key for h in hits]) if hits else {}
         for h in hits:
             p = info.get(h.page_key)
@@ -195,15 +282,49 @@ class Engine:
                 h.path, h.from_other_variant = p["path"], bool(p["from_other_variant"])
         return hits
 
+    def _rerank(self, question: str, hits: list[Hit]) -> list[Hit]:
+        """Hits re-ordered by the reranker's relevance score; the fused order if it fails."""
+        try:
+            if self._reranker is None:
+                import boto3
+                from botocore.config import Config
+
+                self._reranker = boto3.client("bedrock-runtime", region_name=RERANK_REGION,
+                                              config=Config(retries={"mode": "standard", "max_attempts": 2},
+                                                            connect_timeout=3, read_timeout=10))
+            docs = [f"{h.section} / {h.title}\n\n{h.text}"[:RERANK_DOC_CHARS] for h in hits]
+            resp = self._reranker.invoke_model(modelId=RERANK_MODEL_ID, body=json.dumps(
+                {"api_version": 2, "query": question, "documents": docs, "top_n": len(docs)}))
+            results = json.loads(resp["body"].read())["results"]
+        except Exception as e:  # search must still answer: keep the fused order
+            self.rerank_skipped += 1
+            print(f"rerank skipped ({type(e).__name__}: {e})", flush=True)
+            return hits
+        out = []
+        for r in results:
+            h = hits[r["index"]]
+            h.n, h.score = len(out) + 1, float(r["relevance_score"])
+            out.append(h)
+        return out
+
     # -- answer ----------------------------------------------------------------
-    def answer(self, vehicle_id: str, question: str, k: int = TOP_K) -> Answer:
+    def answer(self, vehicle_id: str, question: str, k: int = TOP_K, registered: str = "") -> Answer:
+        """registered: the user's actual vehicle when it differs from the manual's (e.g. an
+        Australian registration matched to a US manual with another engine)."""
         vehicle = self.vehicle(vehicle_id)
         if vehicle is None:
             raise ValueError(f"unknown vehicle {vehicle_id}")
         hits = self.search(vehicle_id, question, k)
         if not hits:
             return Answer(question, vehicle, "Nothing in this vehicle's manual matched the question.", [])
-        text, usage = self._converse(_user_prompt(vehicle, question, hits))
+        try:
+            text, usage = self._converse(_user_prompt(vehicle, question, hits, registered))
+        except Exception as e:  # Claude refused (account not enabled yet): still show what search found
+            if not _is_refusal(e):
+                raise
+            note = ("Written answers are not switched on yet (Bedrock refused the Claude call), "
+                    "so here are the manual sections that best match your question. Click one to open it.")
+            return Answer(question, vehicle, note, hits, model="", usage={"refused": f"{type(e).__name__}: {str(e)[:200]}"})
         cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text) if 0 < int(n) <= len(hits)})
         citations = [asdict(_citation(hits[n - 1])) | {"n": n, "title": hits[n - 1].title} for n in cited]
         return Answer(question, vehicle, text, hits, cited, citations, CHAT_MODEL_ID, usage)
@@ -212,7 +333,7 @@ class Engine:
         if self._bedrock is None:
             import boto3
 
-            self._bedrock = boto3.client("bedrock-runtime", region_name=REGION)
+            self._bedrock = boto3.client("bedrock-runtime", region_name=CHAT_REGION)
         resp = self._bedrock.converse(
             modelId=CHAT_MODEL_ID,
             system=[{"text": SYSTEM_PROMPT}],
@@ -221,6 +342,11 @@ class Engine:
         )
         text = "".join(b.get("text", "") for b in resp["output"]["message"]["content"])
         return text.strip(), resp.get("usage", {})
+
+
+def _is_refusal(e: Exception) -> bool:
+    text = f"{type(e).__name__} {e}"
+    return any(s in text for s in ("AccessDenied", "Throttling", "not available for this account"))
 
 
 def _title(path: str) -> str:
@@ -243,8 +369,13 @@ def _check_id(vehicle_id: str) -> None:
         raise ValueError("bad vehicle id")
 
 
-def _user_prompt(vehicle: dict, question: str, hits: list[Hit]) -> str:
-    parts = [f"Vehicle: {vehicle['label']}", f"Question: {question}", "", "Sources:"]
+def _user_prompt(vehicle: dict, question: str, hits: list[Hit], registered: str = "") -> str:
+    parts = [f"Vehicle: {vehicle['label']}"]
+    if registered:
+        parts.append(f"The user's actual vehicle: {registered}. The sources are the manual for the vehicle above. "
+                     "Where an answer depends on the engine and the engines differ, say plainly that the "
+                     "figure is for the manual's engine and may not apply to theirs.")
+    parts += [f"Question: {question}", "", "Sources:"]
     for h in hits:
         flags = []
         if h.from_other_variant:
@@ -254,6 +385,15 @@ def _user_prompt(vehicle: dict, question: str, hits: list[Hit]) -> str:
         head = f"[{h.n}] {h.section} / {h.title}" + (f" ({'; '.join(flags)})" if flags else "")
         parts += [head, h.text, ""]
     return "\n".join(parts)
+
+
+def _score(r: dict) -> float:
+    """Higher is better whatever the search mode (cosine distance is turned into similarity)."""
+    if "_relevance_score" in r:
+        return float(r["_relevance_score"])
+    if "_distance" in r:
+        return 1.0 - float(r["_distance"])
+    return float(r.get("_score", 0.0))
 
 
 def _citation(h: Hit) -> Citation:

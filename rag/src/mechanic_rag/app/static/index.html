@@ -5,112 +5,281 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mechanic Assistant</title>
 <style>
+  /* Flat, square, early-2010s management-portal look: dark chrome, white canvas, one blue. */
   :root {
-    --bg: #f6f6f4; --panel: #ffffff; --text: #1d1d1b; --muted: #6b6b66; --line: #e2e1dc;
-    --accent: #1f5fbf; --accent-soft: #e6eefb; --warn: #8a5a00; --warn-soft: #fff4dc; --err: #b3261e;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #151514; --panel: #1f1f1d; --text: #ecebe6; --muted: #a09f98; --line: #34332f;
-            --accent: #7aa7ff; --accent-soft: #1c2a44; --warn: #f0c060; --warn-soft: #3a2f16; --err: #ff8a80; }
+    --chrome: #1f1f1f; --nav: #2d2d30; --nav-hover: #3e3e42; --nav-text: #c8c8c8;
+    --canvas: #ffffff; --text: #262626; --muted: #737373; --line: #d4d4d4; --line-soft: #ececec;
+    --blue: #0072c6; --blue-hover: #005a9e; --row-hover: #e5f1fb; --row-on: #cce4f7;
+    --mark: #fff1a8; --mark-on: #ffd84a; --warn: #9a6700; --warn-bg: #fff8e1; --err: #c50f1f;
+    --font: "Segoe UI", "Segoe UI Web", Tahoma, Arial, sans-serif;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-         font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  header { padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel);
-           display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
-  header .veh { color: var(--muted); font-size: 14px; }
-  main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 16px;
-         max-width: 1400px; margin: 0 auto; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
-  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
-  input, textarea, button { font: inherit; color: inherit; }
-  input, textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
-  textarea { min-height: 70px; resize: vertical; }
-  button { padding: 9px 14px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent);
-           color: #fff; cursor: pointer; }
-  button.link { background: none; border: none; color: var(--accent); padding: 0; }
-  button:disabled { opacity: .5; cursor: default; }
-  .row { display: flex; gap: 8px; margin-top: 8px; }
-  .muted { color: var(--muted); font-size: 13px; }
-  .list { list-style: none; padding: 0; margin: 8px 0 0; max-height: 260px; overflow: auto; }
-  .list li { padding: 6px 8px; border-radius: 6px; cursor: pointer; }
-  .list li:hover { background: var(--accent-soft); }
-  .answer { white-space: normal; margin-top: 14px; }
-  .answer p { margin: 0 0 10px; }
-  .cite { display: inline-block; min-width: 22px; padding: 0 5px; margin: 0 1px; border-radius: 5px; border: 0;
-          background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; cursor: pointer; }
-  .sources { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
-  .sources div { font-size: 13px; margin: 4px 0; }
-  .tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--warn-soft); color: var(--warn); margin-left: 6px; }
-  .error { color: var(--err); margin-top: 10px; }
-  #article { overflow-wrap: anywhere; }
-  #article a { color: var(--accent); }
-  #article table { border-collapse: collapse; margin: 8px 0; max-width: 100%; display: block; overflow-x: auto; }
-  #article td, #article th { border: 1px solid var(--line); padding: 4px 6px; vertical-align: top; }
-  #article .fig { display: block; margin: 8px 0; padding: 6px; border: 1px solid var(--line); border-radius: 8px;
-                  background: #fff; text-align: center; }
-  #article .fig img { max-width: 100%; height: auto; }
-  #article h2 { font-size: 15px; margin: 0 0 4px; }
-  .banner { background: var(--warn-soft); color: var(--warn); padding: 6px 10px; border-radius: 6px; font-size: 13px; margin: 8px 0; }
-  .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
-  .tab { background: none; color: var(--muted); border: 1px solid var(--line); }
-  .tab.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
-  .crumbs { margin: 10px 0 6px; font-size: 13px; color: var(--muted); }
-  .crumbs button { font-size: 13px; }
-  .toc { list-style: none; padding: 0; margin: 0; max-height: 65vh; overflow: auto; }
-  .toc li { padding: 6px 8px; border-radius: 6px; cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
-  .toc li:hover { background: var(--accent-soft); }
-  .toc .ico { width: 1.2em; flex: none; color: var(--muted); }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--canvas); color: var(--text); font: 14px/1.45 var(--font);
+         display: grid; grid-template-rows: 40px minmax(0, 1fr) 52px; grid-template-columns: 190px minmax(0, 1fr);
+         grid-template-areas: "top top" "nav main" "cmd cmd"; }
+  button, input, select, textarea { font: inherit; color: inherit; border-radius: 0; }
+
+  /* top bar */
+  #top { grid-area: top; background: var(--chrome); color: #fff; display: flex; align-items: center; gap: 16px; padding: 0 16px; }
+  #top .brand { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+  #top .veh { min-width: 0; margin-left: auto; color: #bdbdbd; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #top .veh b { color: #fff; font-weight: 400; }
+
+  /* left nav */
+  #nav { grid-area: nav; background: var(--nav); padding-top: 8px; overflow-y: auto; }
+  #nav a { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 16px; color: var(--nav-text);
+           text-decoration: none; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; border-left: 4px solid transparent; }
+  #nav a:hover { background: var(--nav-hover); color: #fff; }
+  #nav a.on { background: var(--nav-hover); color: #fff; border-left-color: var(--blue); }
+  #nav .g { width: 18px; text-align: center; font-size: 15px; }
+
+  /* canvas */
+  main { grid-area: main; overflow: hidden; min-height: 0; }
+  .view { height: 100%; overflow: auto; padding: 20px 28px 28px; }
+  .view.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 0; padding: 0; overflow: hidden; }
+  .pane { overflow: auto; padding: 20px 24px; min-width: 0; min-height: 0; }
+  .pane + .pane { border-left: 1px solid var(--line); background: #fafafa; }
+  h1 { font-weight: 300; font-size: 30px; margin: 0 0 4px; text-transform: lowercase; letter-spacing: -.01em; }
+  h2 { font-weight: 400; font-size: 18px; margin: 0 0 8px; }
+  h3 { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 22px 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+
+  input[type=text], input[type=search], select, textarea { border: 1px solid var(--line); background: #fff; padding: 6px 8px; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--blue); }
+  .btn { background: var(--blue); color: #fff; border: 0; padding: 7px 16px; cursor: pointer; font-size: 12px;
+         letter-spacing: .06em; text-transform: uppercase; }
+  .btn:hover { background: var(--blue-hover); }
+  .btn:disabled { background: #9fbfdc; cursor: default; }
+  .btn.ghost { background: none; color: var(--blue); padding: 4px 6px; }
+  .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .bar input[type=search], .bar input[type=text] { flex: 1 1 220px; min-width: 0; }
+
+  /* grids */
+  table.grid { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  .grid th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+             border-bottom: 1px solid var(--line); padding: 6px 10px; white-space: nowrap; }
+  .grid td { border-bottom: 1px solid var(--line-soft); padding: 8px 10px; vertical-align: top; }
+  .grid td.nw { white-space: nowrap; }
+  .grid tbody tr.click { cursor: pointer; }
+  .grid tbody tr.click:hover { background: var(--row-hover); }
+  .grid tbody tr.on { background: var(--row-on); }
+  .grid .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .count { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .meter { display: inline-block; width: 90px; height: 8px; background: var(--line-soft); vertical-align: middle; margin-right: 8px; }
+  .meter i { display: block; height: 100%; background: var(--blue); }
+  .status-ok { color: #107c10; } .status-part { color: var(--warn); } .status-none { color: var(--muted); }
+
+  /* chat */
+  .chat { display: flex; flex-direction: column; height: 100%; padding: 0; }
+  .chat .head { padding: 20px 24px 8px; }
+  .chat .log { flex: 1; overflow: auto; padding: 4px 24px 12px; }
+  .chat .compose { border-top: 1px solid var(--line); padding: 12px 24px 16px; display: flex; gap: 8px; align-items: flex-end; }
+  .chat textarea { flex: 1; min-height: 40px; max-height: 160px; resize: vertical; }
+  .msg { margin: 14px 0; }
+  .msg .who { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+  .msg.user .body { background: #f2f2f2; padding: 8px 12px; border-left: 3px solid #9e9e9e; white-space: pre-wrap; }
+  .msg.bot .body { padding: 2px 0 0; }
+  .msg.bot p { margin: 0 0 8px; }
+  .msg.bot .ah { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 12px 0 4px; }
+  .msg.bot ul, .msg.bot ol { margin: 0 0 8px; padding-left: 20px; }
+  .msg.bot li { margin: 2px 0; }
+  .cite { display: inline-block; min-width: 20px; padding: 0 5px; margin: 0 1px; border: 1px solid var(--blue); background: #fff;
+          color: var(--blue); font-size: 11px; font-weight: 600; line-height: 16px; cursor: pointer; text-align: center; }
+  .cite:hover, .cite.on { background: var(--blue); color: #fff; }
+  .sources { margin-top: 6px; border-top: 1px solid var(--line-soft); padding-top: 6px; }
+  .sources div { font-size: 12px; margin: 3px 0; color: var(--muted); }
+  .sources div.cited { color: var(--text); }
+  .tag { font-size: 10px; letter-spacing: .04em; text-transform: uppercase; padding: 0 5px; margin-left: 6px; background: var(--warn-bg); color: var(--warn); }
+  .err { color: var(--err); margin: 8px 0; }
+  .note { background: var(--warn-bg); color: var(--warn); padding: 6px 10px; font-size: 13px; margin: 8px 0; }
+  .typing { color: var(--muted); font-style: italic; }
+  .find { padding: 4px 24px 24px; overflow: auto; flex: 1; }
+  .find #plate { flex: 1 1 160px; text-transform: uppercase; letter-spacing: .08em; }
+  .regcard { border: 1px solid var(--line); background: #fff; margin: 14px 0 4px; }
+  .regcard .facts { border-left: 0; border-top: 0; }
+  .regcard .facts b { font-size: 14px; font-weight: 400; overflow-wrap: anywhere; }
+  .fit { font-size: 10px; letter-spacing: .04em; text-transform: uppercase; padding: 1px 6px; white-space: nowrap; }
+  .fit-same { background: #dff6dd; color: #107c10; } .fit-engine-unknown { background: var(--line-soft); color: #444; }
+  .fit-engine-differs { background: var(--warn-bg); color: var(--warn); }
+
+  /* document viewer */
+  .doc-head { position: sticky; top: -20px; background: #fafafa; margin: -20px -24px 12px; padding: 14px 24px 10px;
+              border-bottom: 1px solid var(--line); z-index: 1; }
+  .doc-head .trail { font-size: 12px; color: var(--muted); }
+  .doc-head .hlnav { font-size: 12px; color: var(--muted); margin-top: 4px; display: flex; gap: 6px; align-items: center; }
+  .doc { overflow-wrap: anywhere; background: #fff; border: 1px solid var(--line-soft); padding: 14px 16px; }
+  .doc a { color: var(--blue); }
+  .doc table { border-collapse: collapse; margin: 8px 0; max-width: 100%; display: block; overflow-x: auto; }
+  .doc td, .doc th { border: 1px solid var(--line); padding: 4px 6px; vertical-align: top; }
+  .doc .fig { display: block; margin: 8px 0; padding: 6px; border: 1px solid var(--line); background: #fff; text-align: center; }
+  .doc .fig img { max-width: 100%; height: auto; }
+  mark.hl { background: var(--mark); color: inherit; padding: 0; }
+  mark.hl.on { background: var(--mark-on); outline: 1px solid #d9a800; }
+  .empty { color: var(--muted); padding: 40px 0; text-align: center; }
+
+  /* manual browser */
+  .crumbs { margin: 10px 0 4px; font-size: 12px; color: var(--muted); }
+  .crumbs button { background: none; border: 0; padding: 0; color: var(--blue); cursor: pointer; font-size: 12px; }
+  .toc { list-style: none; padding: 0; margin: 0; }
+  .toc li { padding: 7px 8px; border-bottom: 1px solid var(--line-soft); cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
+  .toc li:hover { background: var(--row-hover); }
+  .toc li.on { background: var(--row-on); }
+  .toc .g { width: 1.1em; flex: none; color: var(--muted); }
   .toc .n { margin-left: auto; color: var(--muted); font-size: 12px; }
   .toc .trail { display: block; color: var(--muted); font-size: 12px; }
-  dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); }
+
+  /* index page */
+  .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+  .facts div { background: #fff; padding: 10px 12px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .facts b { display: block; font-size: 20px; font-weight: 300; }
+  .facts span { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .snip { font-size: 12px; color: #444; white-space: pre-wrap; max-height: 4.5em; overflow: hidden; }
+  tr.open .snip { max-height: none; }
+
+  /* command bar */
+  #cmd { grid-area: cmd; background: var(--chrome); display: flex; align-items: stretch; gap: 2px; padding: 0 12px; overflow-x: auto; }
+  #cmd button { background: none; border: 0; color: #e6e6e6; cursor: pointer; padding: 6px 14px; display: flex; flex-direction: column;
+                align-items: center; justify-content: center; gap: 2px; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; min-width: 76px; }
+  #cmd button .g { font-size: 17px; line-height: 1; }
+  #cmd button:hover { background: #333; }
+  #cmd button:disabled { color: #6b6b6b; cursor: default; background: none; }
+
+  dialog { border: 1px solid var(--line); padding: 20px 24px; }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+
+  @media (max-width: 820px) {
+    body { grid-template-columns: 1fr; grid-template-rows: 40px auto minmax(0, 1fr) 52px; grid-template-areas: "top" "nav" "main" "cmd"; }
+    #nav { display: flex; padding: 0; overflow-x: auto; }
+    #nav a { height: 40px; padding: 0 12px; border-left: 0; border-bottom: 3px solid transparent; flex: none; }
+    #nav a.on { border-bottom-color: var(--blue); }
+    .view { padding: 16px; }
+    .view.split { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+    .pane + .pane { border-left: 0; border-top: 1px solid var(--line); }
+    .pane { padding: 16px; }
+    .chat .head, .chat .log, .chat .compose { padding-left: 16px; padding-right: 16px; }
+    .doc-head { margin: -16px -16px 12px; padding: 12px 16px 8px; top: -16px; }
+    .hide-sm { display: none; }
+    .meter { display: none; }
+    .grid td.nw { white-space: normal; }
+    #top .brand { display: none; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1>Mechanic Assistant</h1>
-  <span class="veh" id="vehLabel">No vehicle selected</span>
-  <button class="link" id="changeVeh" hidden>Change</button>
+<header id="top">
+  <span class="brand">Mechanic Assistant</span>
+  <span class="veh" id="topVeh">No vehicle selected</span>
 </header>
 
+<nav id="nav">
+  <a href="#vehicles" data-view="vehicles"><span class="g">▦</span>Vehicles</a>
+  <a href="#ask" data-view="ask"><span class="g">?</span>Ask</a>
+  <a href="#manual" data-view="manual"><span class="g">▤</span>Manual</a>
+  <a href="#index" data-view="index"><span class="g">⌕</span>Index</a>
+</nav>
+
 <main>
-  <section>
-    <div id="pickVeh">
-      <label class="muted" for="vq">Find the vehicle (make, year, model)</label>
-      <input id="vq" placeholder="e.g. subaru 2008 outback" autocomplete="off">
-      <ul class="list" id="vlist"></ul>
+  <!-- VEHICLES -->
+  <section class="view" id="v-vehicles" hidden>
+    <h1>vehicles</h1>
+    <p class="sub">Pick a vehicle to ask about it or browse its manual.</p>
+    <div class="bar"><input type="search" id="vq" placeholder="Search by year, make, model or engine, e.g. 2012 rav4" autocomplete="off"></div>
+    <table class="grid">
+      <thead><tr><th>Name</th><th class="hide-sm">Year</th><th class="hide-sm">Make</th><th class="hide-sm">Model</th><th>Search index</th></tr></thead>
+      <tbody id="vrows"></tbody>
+    </table>
+    <div class="count" id="vcount"></div>
+  </section>
+
+  <!-- ASK -->
+  <section class="view split" id="v-ask" hidden>
+    <div class="pane chat">
+      <div class="head">
+        <h1>ask</h1>
+        <div class="sub" id="askVeh"></div>
+      </div>
+      <div class="find" id="find" hidden>
+        <h3>Which vehicle?</h3>
+        <form class="bar" id="plateForm" hidden>
+          <input type="text" id="plate" placeholder="Registration, e.g. ABC123" maxlength="10" autocomplete="off" aria-label="Registration">
+          <select id="state" aria-label="State">
+            <option>NSW</option><option>VIC</option><option>QLD</option><option>SA</option>
+            <option>WA</option><option>TAS</option><option>ACT</option><option>NT</option>
+          </select>
+          <button class="btn" id="plateBtn">Look up</button>
+        </form>
+        <div class="small muted" style="margin-top:8px"><span id="plateOr" hidden>Or </span><a href="#vehicles">Pick from the vehicle catalogue</a>.</div>
+        <div id="plateOut"></div>
+      </div>
+      <div class="log" id="log"></div>
+      <div class="compose" id="compose">
+        <textarea id="q" placeholder="Ask about this vehicle, e.g. front brake caliper bolt torque" rows="2"></textarea>
+        <button class="btn" id="askBtn">Ask</button>
+      </div>
     </div>
-    <div class="tabs" id="tabs" hidden>
-      <button class="tab on" data-tab="askBox">Ask</button>
-      <button class="tab" data-tab="browseBox">Browse manual</button>
-    </div>
-    <div id="browseBox" hidden>
-      <input id="tocq" placeholder="Find a page by title, e.g. timing belt" autocomplete="off">
+    <div class="pane" id="askDoc"><div class="empty">Sources open here, with the passage the answer used highlighted.</div></div>
+  </section>
+
+  <!-- MANUAL -->
+  <section class="view split" id="v-manual" hidden>
+    <div class="pane">
+      <h1>manual</h1>
+      <div class="sub" id="manVeh"></div>
+      <div class="bar"><input type="search" id="tocq" placeholder="Find a page by title, e.g. timing belt" autocomplete="off"></div>
       <div class="crumbs" id="crumbs"></div>
       <ul class="toc" id="toc"></ul>
     </div>
-    <div id="askBox" hidden>
-      <label class="muted" for="q">Question</label>
-      <textarea id="q" placeholder="e.g. What's the minimum front pad thickness?"></textarea>
-      <div class="row"><button id="askBtn">Ask</button><span class="muted" id="status"></span></div>
-      <div class="answer" id="answer"></div>
-      <div class="sources" id="sources" hidden></div>
-    </div>
-    <div class="error" id="err"></div>
+    <div class="pane" id="manDoc"><div class="empty">Pick a page on the left.</div></div>
   </section>
-  <section>
-    <div class="muted" id="articleHint">Open a page from Browse manual, or click a source in an answer.</div>
-    <div id="article"></div>
+
+  <!-- INDEX -->
+  <section class="view" id="v-index" hidden>
+    <h1>index</h1>
+    <p class="sub">What is searchable, and a raw view of the search behind Ask.</p>
+    <div class="facts" id="facts"></div>
+    <h3>Vehicles in the index</h3>
+    <table class="grid">
+      <thead><tr><th>Name</th><th class="num">Chunks indexed</th><th class="num hide-sm">In manual</th><th>Coverage</th></tr></thead>
+      <tbody id="irows"></tbody>
+    </table>
+    <h3>Query the index</h3>
+    <div class="bar">
+      <select id="sveh"></select>
+      <select id="smode" title="Search mode">
+        <option value="hybrid">Hybrid (vector + keyword)</option>
+        <option value="vector">Vector only</option>
+        <option value="text">Keyword only</option>
+      </select>
+      <select id="sk" title="Results"><option>5</option><option selected>10</option><option>20</option><option>50</option></select>
+    </div>
+    <div class="bar" style="margin-top:8px">
+      <input type="text" id="sq" placeholder="Query, e.g. P0325 knock sensor resistance" autocomplete="off">
+      <button class="btn" id="sgo">Run</button>
+    </div>
+    <div class="err" id="serr"></div>
+    <div class="split-inline" id="sout"></div>
+    <table class="grid" id="stable" hidden>
+      <thead><tr><th class="num">#</th><th class="num">Score</th><th>Section / title</th><th class="hide-sm">Kind</th></tr></thead>
+      <tbody id="srows"></tbody>
+    </table>
+    <div id="sdocWrap" hidden>
+      <h3>Document</h3>
+      <div class="pane" id="sdoc" style="padding:20px 24px;border:1px solid var(--line);background:#fafafa"></div>
+    </div>
   </section>
 </main>
+
+<footer id="cmd"></footer>
 
 <dialog id="pw">
   <form method="dialog">
     <p>Enter the app password</p>
-    <input type="password" id="pwIn" autocomplete="current-password">
-    <div class="row"><button>Continue</button></div>
+    <input type="password" id="pwIn" autocomplete="current-password" style="width:100%;border:1px solid var(--line);padding:6px 8px">
+    <div class="bar" style="margin-top:12px"><button class="btn">Continue</button></div>
   </form>
 </dialog>
 
@@ -118,22 +287,18 @@
 const $ = (id) => document.getElementById(id);
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } },
                 set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dec = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
+
+// --- password + API ------------------------------------------------------------
 let password = store.get("pw") || "";
-// Same password as a cookie so <img src="/api/image?..."> requests are allowed too.
 function setPwCookie() { document.cookie = "app_pw=" + encodeURIComponent(password) + "; path=/; Secure; SameSite=Strict; max-age=2592000"; }
 if (password) setPwCookie();
-let vehicle = JSON.parse(store.get("vehicle") || "null");
-let lastHits = [];
-
-function esc(s) { return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
-
-async function askPassword() {
+function askPassword() {
   return new Promise(resolve => { $("pw").showModal(); $("pw").onclose = () => {
     password = $("pwIn").value; store.set("pw", password); setPwCookie(); resolve(); }; });
 }
-
 async function api(path, opts = {}) {
-  // Only ask for a password if the server says one is required (401).
   const res = await fetch(path, { ...opts, headers: { "content-type": "application/json", "x-app-password": password, ...(opts.headers || {}) } });
   if (res.status === 401) { await askPassword(); return api(path, opts); }
   const data = await res.json().catch(() => ({ error: res.statusText }));
@@ -141,112 +306,148 @@ async function api(path, opts = {}) {
   return data;
 }
 
-let tab = "askBox";
-function showVehicle() {
-  $("vehLabel").textContent = vehicle ? vehicle.label : "No vehicle selected";
-  $("pickVeh").hidden = !!vehicle; $("tabs").hidden = !vehicle; $("changeVeh").hidden = !vehicle;
-  $("askBox").hidden = !vehicle || tab !== "askBox"; $("browseBox").hidden = !vehicle || tab !== "browseBox";
-  if (vehicle && tab === "browseBox" && !$("toc").childElementCount) loadToc("");
-}
-$("tabs").addEventListener("click", (e) => {
-  const b = e.target.closest(".tab"); if (!b) return;
-  tab = b.dataset.tab; document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t === b)); showVehicle();
-});
+// --- state + routing -----------------------------------------------------------
+let vehicle = JSON.parse(store.get("vehicle") || "null");
+let view = "vehicles";
+let regoOn = false;  // paid plate lookup: the server says whether it is switched on (/api/config)
+const VIEWS = ["vehicles", "ask", "manual", "index"];
 
-// --- Browse manual -----------------------------------------------------------
-let tocPrefix = "";
-const dec = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
-function renderCrumbs(prefix) {
-  const segs = prefix.split("/").filter(Boolean); let acc = "";
-  const parts = ['<button class="link" data-prefix="">Manual</button>'];
-  segs.forEach(s => { acc += s + "/"; parts.push(`<button class="link" data-prefix="${esc(acc)}">${esc(dec(s))}</button>`); });
-  $("crumbs").innerHTML = parts.join(" / ");
+function setVehicle(v) {
+  vehicle = v; store.set("vehicle", JSON.stringify(v));
+  $("topVeh").innerHTML = v ? `Vehicle: <b>${esc(v.label)}</b>` : "No vehicle selected";
+  $("askVeh").textContent = v ? (v.rego ? `${v.rego.plate} ${v.rego.state} · manual: ${v.label}` : v.label) : (regoOn ? "Look up a registration, or pick a vehicle from the catalogue." : "Pick a vehicle from the catalogue to ask about it.");
+  $("manVeh").textContent = v ? v.label : "";
+  $("find").hidden = !!v; $("log").hidden = !v; $("compose").hidden = !v;
+  chat = []; renderLog(); $("toc").innerHTML = ""; tocLoadedFor = null;
+  $("askDoc").innerHTML = '<div class="empty">Sources open here, with the passage the answer used highlighted.</div>';
+  $("manDoc").innerHTML = '<div class="empty">Pick a page on the left.</div>';
 }
-async function loadToc(prefix, query = "") {
-  tocPrefix = prefix; $("err").textContent = "";
-  $("toc").innerHTML = '<li class="muted">Loading…</li>';
+
+function route() {
+  const want = location.hash.slice(1);
+  view = VIEWS.includes(want) ? want : "vehicles";
+  if (view === "manual" && !vehicle) { view = "vehicles"; history.replaceState(null, "", "#vehicles"); }
+  VIEWS.forEach(n => { $("v-" + n).hidden = n !== view; });
+  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.view === view));
+  renderCommands();
+  if (view === "vehicles" && !vehiclesLoaded) loadVehicles("");
+  if (view === "ask" && (vehicle || regoOn)) setTimeout(() => (vehicle ? $("q") : $("plate")).focus(), 0);
+  if (view === "manual" && tocLoadedFor !== vehicle.vehicle_id) loadToc("");
+  if (view === "index") loadIndex();
+}
+window.addEventListener("hashchange", route);
+
+// Bottom command bar: actions for the current view.
+function renderCommands() {
+  const cmds = {
+    vehicles: [["▶", "Ask", () => go("ask"), !vehicle], ["▤", "Browse manual", () => go("manual"), !vehicle], ["↻", "Refresh", () => loadVehicles($("vq").value)]],
+    ask: [["+", "New chat", () => { chat = []; renderLog(); $("q").focus(); }, !vehicle], ["▦", "Change vehicle", () => { setVehicle(null); renderCommands(); if (regoOn) $("plate").focus(); }, !vehicle],
+          ["▤", "Browse manual", () => go("manual"), !vehicle]],
+    manual: [["⌂", "Manual home", () => { $("tocq").value = ""; loadToc(""); }], ["?", "Ask", () => go("ask")], ["▦", "Change vehicle", () => go("vehicles")]],
+    index: [["↻", "Refresh", () => loadIndex(true)], ["▶", "Run query", runSearch]],
+  }[view];
+  $("cmd").innerHTML = "";
+  cmds.forEach(([g, label, fn, disabled]) => {
+    const b = document.createElement("button"); b.innerHTML = `<span class="g">${g}</span>${esc(label)}`;
+    b.disabled = !!disabled; b.onclick = fn; $("cmd").appendChild(b);
+  });
+}
+const go = (v) => { location.hash = v; };
+
+// --- vehicles ------------------------------------------------------------------
+let vehiclesLoaded = false, vTimer;
+function coverage(v) {
+  const t = v.chunks_total || 0, i = v.chunks_indexed || 0;
+  if (!t || !i) return '<span class="status-none">Not indexed yet</span>';
+  const pct = Math.round(100 * i / t);
+  return `<span class="meter"><i style="width:${pct}%"></i></span>` +
+    (pct >= 100 ? '<span class="status-ok">Ready</span>' : `<span class="status-part">Indexing · ${pct}%</span>`);
+}
+async function loadVehicles(q) {
+  $("vrows").innerHTML = '<tr><td colspan="5" class="muted">Loading…</td></tr>';
   try {
-    const qs = new URLSearchParams({ vehicle_id: vehicle.vehicle_id, prefix, q: query });
-    const t = await api("/api/toc?" + qs);
-    if (query) $("crumbs").textContent = `${t.total} page(s) matching “${query}”` + (t.total > t.pages.length ? `, first ${t.pages.length} shown` : "");
-    else renderCrumbs(prefix);
-    $("toc").innerHTML =
-      t.folders.map(f => `<li data-prefix="${esc(f.path)}"><span class="ico">▸</span>${esc(f.title)}<span class="n">${f.count}</span></li>`).join("") +
-      t.pages.map(p => `<li data-key="${esc(p.key)}"><span class="ico">≡</span><span>${esc(p.title)}` +
-        (p.trail ? `<span class="trail">${esc(p.trail)}</span>` : "") + `</span>` +
-        (p.other_trim ? '<span class="tag">other trim</span>' : "") + "</li>").join("") ||
-      '<li class="muted">Nothing here</li>';
-  } catch (e) { $("toc").innerHTML = ""; $("err").textContent = e.message; }
+    const { vehicles } = await api("/api/vehicles?" + new URLSearchParams({ q, limit: 1000 }));
+    vehiclesLoaded = true;
+    $("vrows").innerHTML = vehicles.map(v =>
+      `<tr class="click${vehicle && vehicle.vehicle_id === v.vehicle_id ? " on" : ""}" data-id="${esc(v.vehicle_id)}" data-label="${esc(v.label)}">` +
+      `<td>${esc(v.label)}</td><td class="hide-sm">${esc((v.years || []).join(", "))}</td><td class="hide-sm">${esc(v.make)}</td>` +
+      `<td class="hide-sm">${esc(v.model)}</td><td class="nw">${coverage(v)}</td></tr>`).join("") ||
+      '<tr><td colspan="5" class="muted">No vehicle matches that search.</td></tr>';
+    $("vcount").textContent = `${vehicles.length} item${vehicles.length === 1 ? "" : "s"}`;
+  } catch (e) { $("vrows").innerHTML = `<tr><td colspan="5" class="err">${esc(e.message)}</td></tr>`; }
 }
-$("toc").addEventListener("click", (e) => {
-  const li = e.target.closest("li"); if (!li) return;
-  if (li.dataset.prefix !== undefined) { $("tocq").value = ""; loadToc(li.dataset.prefix); }
-  else if (li.dataset.key) openArticle({ key: li.dataset.key });
-});
-$("crumbs").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-prefix]"); if (b) { $("tocq").value = ""; loadToc(b.dataset.prefix); }
-});
-let tocTimer;
-$("tocq").addEventListener("input", () => {
-  clearTimeout(tocTimer);
-  tocTimer = setTimeout(() => { const q = $("tocq").value.trim(); q.length >= 2 ? loadToc("", q) : loadToc(tocPrefix); }, 300);
+$("vq").addEventListener("input", () => { clearTimeout(vTimer); vTimer = setTimeout(() => loadVehicles($("vq").value.trim()), 200); });
+$("vrows").addEventListener("click", (e) => {
+  const tr = e.target.closest("tr[data-id]"); if (!tr) return;
+  setVehicle({ vehicle_id: tr.dataset.id, label: tr.dataset.label });
+  go("ask");
 });
 
-let vTimer;
-$("vq").addEventListener("input", () => {
-  clearTimeout(vTimer);
-  vTimer = setTimeout(async () => {
-    const q = $("vq").value.trim(); $("err").textContent = "";
-    if (q.length < 2) { $("vlist").innerHTML = ""; return; }
-    try {
-      const { vehicles } = await api("/api/vehicles?q=" + encodeURIComponent(q));
-      $("vlist").innerHTML = vehicles.map(v => `<li data-id="${esc(v.vehicle_id)}">${esc(v.label)}</li>`).join("")
-        || '<li class="muted">No match in the indexed vehicles</li>';
-    } catch (e) { $("err").textContent = e.message; }
-  }, 250);
-});
-$("vlist").addEventListener("click", (e) => {
-  const li = e.target.closest("li[data-id]"); if (!li) return;
-  vehicle = { vehicle_id: li.dataset.id, label: li.textContent }; store.set("vehicle", JSON.stringify(vehicle));
-  showVehicle(); $("q").focus();
-});
-$("changeVeh").onclick = () => {
-  vehicle = null; store.set("vehicle", "null"); $("toc").innerHTML = ""; $("tocq").value = "";
-  $("article").innerHTML = ""; $("articleHint").textContent = "Open a page from Browse manual, or click a source in an answer.";
-  showVehicle(); $("vq").focus();
-};
-
-function renderAnswer(text) {
-  const blocks = esc(text).split(/\n{2,}/).map(b => b.replace(/\n/g, "<br>"));
-  return blocks.map(b => "<p>" + b.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
-    .replace(/\[(\d+)\]/g, (m, n) => `<button class="cite" data-n="${n}">${n}</button>`) + "</p>").join("");
+// --- passage highlighting ------------------------------------------------------
+// Find the chunk's text inside the rendered article and mark it. The stored chunk is the
+// page's own text with table separators ("|") and figure placeholders added, so with
+// whitespace removed it is normally an exact substring of the page: match it whole first.
+// If the page differs (e.g. entities), fall back to its lines/sentences, kept near the
+// longest line so repeated phrases elsewhere on the page are not marked.
+function highlightPassage(root, text) {
+  root.querySelectorAll("mark.hl").forEach(m => m.replaceWith(...m.childNodes)); root.normalize();
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let full = ""; const map = [];
+  for (let n; (n = walker.nextNode());) {
+    const t = n.nodeValue;
+    for (let i = 0; i < t.length; i++) if (!/\s/.test(t[i])) { full += t[i].toLowerCase(); map.push([n, i]); }
+  }
+  const squash = (s) => s.replace(/\s+/g, "").toLowerCase();
+  const clean = String(text).replace(/\[image[^\]]*\]/gi, "\n");
+  const whole = squash(clean.replace(/\|/g, ""));
+  const pieces = clean.split(/\n+|\s\|\s|^\|\s|(?<=[.!?;:])\s+/m).map(squash).filter(p => p.length >= 8);
+  let ranges = [];
+  const at = whole.length >= 8 ? full.indexOf(whole) : -1;
+  if (at >= 0) ranges = [[at, at + whole.length]];
+  else if (pieces.length) {
+    const anchorPiece = pieces.reduce((a, b) => (b.length > a.length ? b : a));
+    const anchor = full.indexOf(anchorPiece);
+    if (anchor >= 0) {
+      const lo = Math.max(0, anchor - whole.length), hi = anchor + whole.length;
+      for (const p of pieces) {
+        let i = full.indexOf(p, lo);
+        if (i >= 0 && i + p.length <= hi) ranges.push([i, i + p.length]);
+      }
+    }
+  }
+  ranges.sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (const r of ranges) { const last = merged[merged.length - 1]; if (last && r[0] <= last[1] + 40) last[1] = Math.max(last[1], r[1]); else merged.push([...r]); }
+  // Turn character ranges into per-text-node segments, then wrap them from the end of each node backwards.
+  // Chunks are cut mid-word (they overlap); widen each range to whole words in the same text node.
+  const glued = (i) => map[i - 1][0] === map[i][0] && map[i - 1][1] === map[i][1] - 1;
+  for (const r of merged) {
+    while (r[0] > 0 && glued(r[0])) r[0]--;
+    while (r[1] < map.length && glued(r[1])) r[1]++;
+  }
+  const segs = [];
+  merged.forEach(([s, e], g) => {
+    let i = s;
+    while (i < e) {
+      const node = map[i][0], start = map[i][1]; let j = i;
+      while (j + 1 < e && map[j + 1][0] === node) j++;
+      segs.push([node, start, map[j][1] + 1, g]); i = j + 1;
+    }
+  });
+  const byNode = new Map();
+  segs.forEach(s => { if (!byNode.has(s[0])) byNode.set(s[0], []); byNode.get(s[0]).push(s); });
+  for (const [node, list] of byNode) {
+    list.sort((a, b) => b[1] - a[1]);   // wrap from the end of the node so earlier offsets stay valid
+    for (const [, a, b, g] of list) {
+      const mid = node.splitText(a); mid.splitText(b - a);
+      const m = document.createElement("mark"); m.className = "hl"; m.dataset.g = g; mid.replaceWith(m); m.appendChild(mid);
+    }
+  }
+  const matched = merged.reduce((n, [s, e]) => n + (e - s), 0);
+  return { groups: merged.length, share: matched / (whole.length || 1), exact: at >= 0 };
 }
 
-async function ask() {
-  const question = $("q").value.trim(); if (!question || !vehicle) return;
-  $("askBtn").disabled = true; $("status").textContent = "Searching the manual…"; $("err").textContent = "";
-  $("answer").innerHTML = ""; $("sources").hidden = true;
-  try {
-    const a = await api("/api/ask", { method: "POST", body: JSON.stringify({ vehicle_id: vehicle.vehicle_id, question }) });
-    lastHits = a.hits;
-    $("answer").innerHTML = renderAnswer(a.answer);
-    $("sources").innerHTML = "<div class='muted'>Sources searched</div>" + a.hits.map(h =>
-      `<div><button class="cite" data-n="${h.n}">${h.n}</button> ${esc(h.section)} / <b>${esc(h.title)}</b>` +
-      (h.from_other_variant ? '<span class="tag">other trim</span>' : "") +
-      (h.image_ids.length ? `<span class="tag">${h.image_ids.length} figure(s)</span>` : "") + "</div>").join("");
-    $("sources").hidden = !a.hits.length;
-    $("status").textContent = a.usage && a.usage.totalTokens ? `${a.usage.totalTokens} tokens` : "";
-  } catch (e) { $("err").textContent = e.message; $("status").textContent = ""; }
-  $("askBtn").disabled = false;
-}
-$("askBtn").onclick = ask;
-$("q").addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) ask(); });
-
-document.addEventListener("click", (e) => {
-  const c = e.target.closest(".cite"); if (!c) return;
-  const h = lastHits.find(x => x.n === Number(c.dataset.n)); if (h) openArticle({ key: h.page_key });
-});
-
+// --- document viewer (shared by Ask, Manual and Index) ------------------------
 function sanitize(html) {
   const doc = new DOMParser().parseFromString(html, "text/html");
   doc.querySelectorAll("script, style, iframe, object, embed, form, link, meta").forEach(n => n.remove());
@@ -255,26 +456,251 @@ function sanitize(html) {
   }));
   return doc.body.innerHTML;
 }
-
-async function openArticle(ref) {
-  $("articleHint").textContent = "Loading…"; $("article").innerHTML = "";
+async function openDoc(pane, ref, passage, label) {
+  pane.innerHTML = '<div class="empty">Loading…</div>';
   try {
-    const qs = new URLSearchParams({ vehicle_id: vehicle.vehicle_id, ...ref });
-    const a = await api("/api/article?" + qs);
-    const crumbs = decodeURIComponent(a.path).replace(/\/$/, "").split("/").slice(1);
-    $("articleHint").textContent = crumbs.slice(0, -1).join(" / ");
-    $("article").innerHTML = `<h2>${esc(crumbs[crumbs.length - 1] || "")}</h2>` +
-      (a.from_other_variant ? '<div class="banner">Shared page from another trim of this model.</div>' : "") +
-      sanitize(a.html);
-  } catch (e) { $("articleHint").textContent = ""; $("article").innerHTML = `<div class="error">${esc(e.message)}</div>`; }
+    const a = await api("/api/article?" + new URLSearchParams({ vehicle_id: vehicle.vehicle_id, ...ref }));
+    const crumbs = dec(a.path).replace(/\/$/, "").split("/").slice(1);
+    pane.innerHTML = `<div class="doc-head"><div class="trail">${esc(crumbs.slice(0, -1).join(" / "))}</div>` +
+      `<h2>${esc(crumbs[crumbs.length - 1] || "")}</h2><div class="hlnav"></div></div>` +
+      (a.from_other_variant ? '<div class="note">Shared page from another trim of this model.</div>' : "") +
+      `<div class="doc">${sanitize(a.html)}</div>`;
+    const docEl = pane.querySelector(".doc"), nav = pane.querySelector(".hlnav");
+    if (passage) {
+      const r = highlightPassage(docEl, passage);
+      if (!r.groups) { nav.textContent = `${label || ""}: the cited passage could not be located on this page.`; return; }
+      let at = 0;
+      const show = () => {
+        docEl.querySelectorAll("mark.hl").forEach(m => m.classList.toggle("on", Number(m.dataset.g) === at));
+        docEl.querySelector(`mark.hl[data-g="${at}"]`).scrollIntoView({ block: "center" });
+      };
+      nav.innerHTML = `<span>${esc(label || "Cited passage")} highlighted</span>` +
+        (r.groups > 1 ? `<button class="btn ghost" data-d="-1">◀</button><span class="pos"></span><button class="btn ghost" data-d="1">▶</button>` : "") +
+        (r.exact ? "" : '<span class="tag">approximate</span>');
+      const pos = nav.querySelector(".pos");
+      const upd = () => { if (pos) pos.textContent = `part ${at + 1} of ${r.groups}`; show(); };
+      nav.querySelectorAll("button").forEach(b => b.onclick = () => { at = (at + Number(b.dataset.d) + r.groups) % r.groups; upd(); });
+      upd();
+    }
+  } catch (e) { pane.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
-$("article").addEventListener("click", (e) => {
-  const a = e.target.closest('a[href^="#lemon:"]'); if (!a) return;
-  // LEMON paths are stored URL-encoded; pass them through unchanged.
-  e.preventDefault(); openArticle({ path: a.getAttribute("href").slice(7) });
+document.addEventListener("click", (e) => {   // links inside a manual page open the linked page in the same pane
+  const a = e.target.closest('.doc a[href^="#lemon:"]'); if (!a) return;
+  e.preventDefault(); openDoc(a.closest(".pane"), { path: a.getAttribute("href").slice(7) });
 });
 
-showVehicle();
+// --- ask (chat) ------------------------------------------------------------------
+let chat = [];   // [{role, text, hits?, cited?, error?, note?}]
+function renderAnswer(text) {
+  // Minimal Markdown (headings, bullet/numbered lists, bold) plus [n] citation buttons.
+  const inline = (s) => s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+    .replace(/\[(\d+)\]/g, (m, n) => `<button class="cite" data-n="${n}">${n}</button>`);
+  const out = []; let list = null, para = [];
+  const flushPara = () => { if (para.length) { out.push("<p>" + para.map(inline).join("<br>") + "</p>"); para = []; } };
+  const flushList = () => { if (list) { out.push(`<${list.tag}>` + list.items.map(i => "<li>" + inline(i) + "</li>").join("") + `</${list.tag}>`); list = null; } };
+  for (const line of esc(text).split("\n")) {
+    const t = line.trim(); let m;
+    if (!t) { flushPara(); flushList(); continue; }
+    if ((m = t.match(/^#{1,6}\s+(.*)$/))) { flushPara(); flushList(); out.push(`<div class="ah">${inline(m[1])}</div>`); continue; }
+    if ((m = t.match(/^[-*•]\s+(.*)$/)) || (m = t.match(/^\d+[.)]\s+(.*)$/))) {
+      const tag = /^\d/.test(t) ? "ol" : "ul";
+      flushPara(); if (list && list.tag !== tag) flushList();
+      list = list || { tag, items: [] }; list.items.push(m[1]); continue;
+    }
+    flushList(); para.push(t);
+  }
+  flushPara(); flushList();
+  return out.join("");
+}
+function renderLog() {
+  $("log").innerHTML = chat.length ? chat.map((m, i) => {
+    if (m.role === "note") return `<div class="note">${esc(m.text)}</div>`;
+    if (m.role === "user") return `<div class="msg user"><div class="who">You</div><div class="body">${esc(m.text)}</div></div>`;
+    if (m.pending) return `<div class="msg bot"><div class="who">Assistant</div><div class="body typing">Searching the manual…</div></div>`;
+    if (m.error) return `<div class="msg bot"><div class="who">Assistant</div><div class="err">${esc(m.error)}</div></div>`;
+    const cited = new Set(m.cited || []);
+    const row = (h) => `<div class="${cited.has(h.n) ? "cited" : ""}"><button class="cite" data-n="${h.n}">${h.n}</button> ` +
+      `${esc(h.section.split(" / ").slice(-1)[0])} / <b>${esc(h.title)}</b>` +
+      (h.from_other_variant ? '<span class="tag">other trim</span>' : "") +
+      (h.image_ids.length ? `<span class="tag">${h.image_ids.length} figure${h.image_ids.length > 1 ? "s" : ""}</span>` : "") + "</div>";
+    const main = cited.size ? m.hits.filter(h => cited.has(h.n)) : m.hits;
+    const rest = cited.size ? m.hits.filter(h => !cited.has(h.n)) : [];
+    return `<div class="msg bot" data-i="${i}"><div class="who">Assistant${m.model ? " · " + esc(m.model.replace(/^.*anthropic\./, "")) : ""}</div>` +
+      `<div class="body">${renderAnswer(m.text)}</div>` +
+      (m.hits.length ? `<div class="sources"><div class="who">${cited.size ? "Cited" : "Searched"}</div>` + main.map(row).join("") +
+        (rest.length ? `<details><summary class="small muted">${rest.length} more searched, not cited</summary>${rest.map(row).join("")}</details>` : "") +
+        "</div>" : "") +
+      "</div>";
+  }).join("") : '<div class="empty">Ask a question about this vehicle. Every answer cites the manual pages it used.</div>';
+  // Keep the newest answer's start in view (its source list can be long).
+  const last = $("log").lastElementChild;
+  if (last && last.classList.contains("bot") && !last.querySelector(".typing")) $("log").scrollTop = last.offsetTop - $("log").offsetTop - 8;
+  else $("log").scrollTop = $("log").scrollHeight;
+}
+function openHit(msgIndex, n) {
+  const m = chat[msgIndex]; const h = m && m.hits.find(x => x.n === n); if (!h) return;
+  document.querySelectorAll("#log .cite.on").forEach(c => c.classList.remove("on"));
+  document.querySelectorAll(`#log .msg[data-i="${msgIndex}"] .cite[data-n="${n}"]`).forEach(c => c.classList.add("on"));
+  openDoc($("askDoc"), { key: h.page_key }, h.text, `Source [${n}]`);
+}
+$("log").addEventListener("click", (e) => {
+  const c = e.target.closest(".cite"); const msg = c && c.closest(".msg[data-i]"); if (!msg) return;
+  openHit(Number(msg.dataset.i), Number(c.dataset.n));
+});
+async function ask() {
+  const question = $("q").value.trim(); if (!question || !vehicle) return;
+  $("q").value = ""; $("askBtn").disabled = true;
+  chat.push({ role: "user", text: question }); const slot = { role: "bot", pending: true }; chat.push(slot); renderLog();
+  try {
+    const a = await api("/api/ask", { method: "POST", body: JSON.stringify({ vehicle_id: vehicle.vehicle_id, question,
+      registered: vehicle.rego && vehicle.fit !== "same" ? `${vehicle.rego.year || ""} ${vehicle.rego.make || ""} ${vehicle.rego.model || ""}, engine ${vehicle.rego.engine || "unknown"} (Australian registration)`.trim() : "" }) });
+    Object.assign(slot, { pending: false, text: a.answer, hits: a.hits || [], cited: a.cited || [], model: a.model });
+    renderLog();
+    const first = (a.cited && a.cited[0]) || (a.hits[0] && a.hits[0].n);   // every answer opens its first source, highlighted
+    if (first) openHit(chat.indexOf(slot), first);
+  } catch (e) { Object.assign(slot, { pending: false, error: e.message }); renderLog(); }
+  $("askBtn").disabled = false; $("q").focus();
+}
+$("askBtn").onclick = ask;
+$("q").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); } });
+
+// --- manual browser ----------------------------------------------------------------
+let tocPrefix = "", tocLoadedFor = null, tocTimer;
+function renderCrumbs(prefix) {
+  const segs = prefix.split("/").filter(Boolean); let acc = "";
+  const parts = ['<button data-prefix="">Manual</button>'];
+  segs.forEach(s => { acc += s + "/"; parts.push(`<button data-prefix="${esc(acc)}">${esc(dec(s))}</button>`); });
+  $("crumbs").innerHTML = parts.join(" / ");
+}
+async function loadToc(prefix, query = "") {
+  tocPrefix = prefix; tocLoadedFor = vehicle.vehicle_id;
+  $("toc").innerHTML = '<li class="muted">Loading…</li>';
+  try {
+    const t = await api("/api/toc?" + new URLSearchParams({ vehicle_id: vehicle.vehicle_id, prefix, q: query }));
+    if (query) $("crumbs").textContent = `${t.total} page(s) matching “${query}”` + (t.total > t.pages.length ? `, first ${t.pages.length} shown` : "");
+    else renderCrumbs(prefix);
+    $("toc").innerHTML =
+      t.folders.map(f => `<li data-prefix="${esc(f.path)}"><span class="g">▸</span>${esc(f.title)}<span class="n">${f.count}</span></li>`).join("") +
+      t.pages.map(p => `<li data-key="${esc(p.key)}"><span class="g">≡</span><span>${esc(p.title)}` +
+        (p.trail ? `<span class="trail">${esc(p.trail)}</span>` : "") + `</span>` +
+        (p.other_trim ? '<span class="tag">other trim</span>' : "") + "</li>").join("") ||
+      '<li class="muted">Nothing here</li>';
+  } catch (e) { $("toc").innerHTML = `<li class="err">${esc(e.message)}</li>`; }
+}
+$("toc").addEventListener("click", (e) => {
+  const li = e.target.closest("li"); if (!li) return;
+  if (li.dataset.prefix !== undefined) { $("tocq").value = ""; loadToc(li.dataset.prefix); }
+  else if (li.dataset.key) {
+    document.querySelectorAll("#toc li.on").forEach(x => x.classList.remove("on")); li.classList.add("on");
+    openDoc($("manDoc"), { key: li.dataset.key });
+  }
+});
+$("crumbs").addEventListener("click", (e) => { const b = e.target.closest("[data-prefix]"); if (b) { $("tocq").value = ""; loadToc(b.dataset.prefix); } });
+$("tocq").addEventListener("input", () => {
+  clearTimeout(tocTimer);
+  tocTimer = setTimeout(() => { const q = $("tocq").value.trim(); q.length >= 2 ? loadToc("", q) : loadToc(tocPrefix); }, 300);
+});
+
+// --- index page --------------------------------------------------------------------
+let indexInfo = null, lastSearch = [];
+const fmt = (n) => Number(n || 0).toLocaleString();
+async function loadIndex(force) {
+  if (indexInfo && !force) return;
+  $("facts").innerHTML = '<div><span>Loading…</span></div>';
+  try {
+    indexInfo = await api("/api/index");
+    const m = indexInfo.meta || {}, vs = indexInfo.vehicles;
+    const ready = vs.filter(v => v.chunks_total && v.chunks_indexed >= v.chunks_total).length;
+    $("facts").innerHTML = [
+      [fmt(vs.length), "Vehicles"], [fmt(ready), "Fully indexed"], [fmt(m.chunks), "Chunks searchable"],
+      [fmt(m.chunks_without_vector), "Chunks waiting"], [esc((m.embed_model || "unknown").replace(/^cohere\./, "cohere ")), "Embedding model"],
+      [fmt(m.dimensions), "Dimensions"], [esc(m.built_at ? new Date(m.built_at).toLocaleString() : "unknown"), "Built"],
+    ].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join("");
+    $("irows").innerHTML = vs.map(v => `<tr><td>${esc(v.label)}</td><td class="num">${fmt(v.chunks_indexed)}</td>` +
+      `<td class="num hide-sm">${fmt(v.chunks_total)}</td><td class="nw">${coverage(v)}</td></tr>`).join("");
+    const keep = $("sveh").value || (vehicle && vehicle.vehicle_id);
+    $("sveh").innerHTML = vs.map(v => `<option value="${esc(v.vehicle_id)}">${esc(v.label)}</option>`).join("");
+    if (keep && vs.some(v => v.vehicle_id === keep)) $("sveh").value = keep;
+  } catch (e) { $("facts").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+async function runSearch() {
+  const q = $("sq").value.trim(); if (!q) { $("sq").focus(); return; }
+  $("serr").textContent = ""; $("sgo").disabled = true; $("stable").hidden = false;
+  $("srows").innerHTML = '<tr><td colspan="4" class="muted">Searching…</td></tr>';
+  const t0 = performance.now();
+  try {
+    const r = await api("/api/search?" + new URLSearchParams({ vehicle_id: $("sveh").value, q, mode: $("smode").value, k: $("sk").value }));
+    lastSearch = r.hits;
+    $("srows").innerHTML = r.hits.map(h => `<tr class="click" data-n="${h.n}"><td class="num">${h.n}</td><td class="num">${h.score.toFixed(4)}</td>` +
+      `<td>${esc(h.section)} / <b>${esc(h.title)}</b>${h.from_other_variant ? '<span class="tag">other trim</span>' : ""}` +
+      `<div class="snip">${esc(h.text)}</div><div class="small muted">chunk ${esc(h.chunk_id)}</div></td><td class="hide-sm">${esc(h.kind)}</td></tr>`).join("") ||
+      '<tr><td colspan="4" class="muted">No results.</td></tr>';
+    $("serr").innerHTML = `<span class="muted small">${r.hits.length} result(s) in ${Math.round(performance.now() - t0)} ms · ${esc($("smode").value)}</span>`;
+  } catch (e) { $("srows").innerHTML = ""; $("stable").hidden = true; $("serr").textContent = e.message; }
+  $("sgo").disabled = false;
+}
+$("sgo").onclick = runSearch;
+$("sq").addEventListener("keydown", e => { if (e.key === "Enter") runSearch(); });
+$("srows").addEventListener("click", (e) => {
+  const tr = e.target.closest("tr[data-n]"); if (!tr) return;
+  const h = lastSearch.find(x => x.n === Number(tr.dataset.n)); if (!h) return;
+  document.querySelectorAll("#srows tr.on").forEach(x => x.classList.remove("on")); tr.classList.add("on", "open");
+  const opt = $("sveh").selectedOptions[0];
+  if (!vehicle || vehicle.vehicle_id !== $("sveh").value) setVehicle({ vehicle_id: $("sveh").value, label: opt ? opt.textContent : "" });
+  $("sdocWrap").hidden = false;
+  openDoc($("sdoc"), { key: h.page_key }, h.text, `Result ${h.n}`).then(() => $("sdocWrap").scrollIntoView({ block: "start" }));
+});
+
+// --- registration lookup (Ask tab, no vehicle yet) ---------------------------------------
+const FIT = { "same": "Same engine", "engine-unknown": "Check engine", "engine-differs": "Different engine" };
+$("state").value = store.get("state") || "NSW";
+$("plateForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const plate = $("plate").value.replace(/[^a-z0-9]/gi, "").toUpperCase(), state = $("state").value;
+  if (!plate) { $("plate").focus(); return; }
+  store.set("state", state);
+  $("plateBtn").disabled = true;
+  $("plateOut").innerHTML = '<p class="typing">Looking up the registration…</p>';
+  try {
+    const r = await api("/api/rego", { method: "POST", body: JSON.stringify({ plate, state }) });
+    const v = r.vehicle, fact = (label, val) => val ? `<div><span>${label}</span><b>${esc(val)}</b></div>` : "";
+    let html = `<div class="regcard"><div class="facts">` +
+      fact("Vehicle", [v.year, v.make, v.model].filter(Boolean).join(" ") || v.description) + fact("Description", v.description) +
+      fact("Engine", v.engine) + fact("Body", v.body) + fact("VIN", v.vin) + fact("Registration", `${v.plate} ${v.state}`) +
+      `</div></div>`;
+    if (r.manuals.length) {
+      html += `<h3>Manuals for this vehicle</h3><p class="small muted">These are US factory manuals. Pick the one that matches your vehicle.</p>` +
+        `<table class="grid"><tbody>` + r.manuals.map((m, i) =>
+          `<tr class="click" data-i="${i}"><td>${esc(m.label)}<div class="small muted">${esc(m.note)}</div></td>` +
+          `<td class="nw"><span class="fit fit-${esc(m.fit)}">${FIT[m.fit] || esc(m.fit)}</span></td></tr>`).join("") + `</tbody></table>`;
+    } else {
+      html += `<div class="note">None of the indexed manuals match this vehicle yet. US factory manuals don't cover some Australian-only models ` +
+        `(e.g. Hilux, Triton, Commodore). You can still <a href="#vehicles">pick a vehicle from the catalogue</a>.</div>`;
+    }
+    $("plateOut").innerHTML = html;
+    $("plateOut").querySelectorAll("tr[data-i]").forEach(tr => tr.onclick = () => {
+      const m = r.manuals[Number(tr.dataset.i)];
+      setVehicle({ vehicle_id: m.vehicle_id, label: m.label, fit: m.fit, rego: { plate: v.plate, state: v.state, engine: v.engine, year: v.year, make: v.make, model: v.model } });
+      renderCommands(); $("plateOut").innerHTML = ""; $("plate").value = "";
+      if (m.fit === "engine-differs") { chat = [{ role: "note", text: m.note }]; renderLog(); }
+      $("q").focus();
+    });
+  } catch (err) {
+    $("plateOut").innerHTML = `<div class="err">${esc(err.message)}</div>`;
+  } finally { $("plateBtn").disabled = false; }
+});
+
+// --- start ---------------------------------------------------------------------------
+setVehicle(vehicle);
+route();
+api("/api/config").then(c => {
+  regoOn = !!c.rego_lookup; $("plateForm").hidden = $("plateOr").hidden = !regoOn;
+  if (!vehicle) setVehicle(null);
+}).catch(() => {});
+// A vehicle saved in this browser may not be in the current index (e.g. after a rebuild): drop it.
+if (vehicle) api("/api/vehicles?" + new URLSearchParams({ id: vehicle.vehicle_id })).then(({ vehicles }) => {
+  if (!vehicles.length) { setVehicle(null); route(); }
+}).catch(() => {});
 </script>
 </body>
 </html>

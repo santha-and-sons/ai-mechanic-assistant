@@ -1,0 +1,72 @@
+"""Run the Lambda handler locally for UI work (uses your AWS credentials for S3 and Bedrock).
+
+    DB_URI=/path/to/db LEMON_PAGES=s3://.../pages.mtbl LEMON_IMAGES=s3://.../images.mtbl \
+        python -m mechanic_rag.app.dev [--port 8008]
+
+No password (APP_PASSWORD_PARAM unset). Serves on 127.0.0.1 only. Registration lookup (paid)
+is off unless REGO_LOOKUP=on; its username then comes from REGCHECK_USERNAME, or else the repo's .env.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import os
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qsl, urlsplit
+
+from . import handler as h
+
+REPO_ENV = Path(__file__).resolve().parents[4] / ".env"
+
+
+def _dotenv_regcheck() -> None:
+    if os.environ.get("REGO_LOOKUP", "").lower() != "on" or os.environ.get("REGCHECK_USERNAME") or not REPO_ENV.is_file():
+        return
+    for line in REPO_ENV.read_text().splitlines():
+        key, _, value = line.partition("=")
+        if key.strip() == "REGCHECK_USERNAME" and value.strip():
+            os.environ["REGCHECK_USERNAME"] = value.strip().strip("'\"")
+
+
+class Dev(BaseHTTPRequestHandler):
+    def _run(self, method: str) -> None:
+        url = urlsplit(self.path)
+        length = int(self.headers.get("content-length") or 0)
+        body = self.rfile.read(length).decode() if length else None
+        event = {"rawPath": url.path, "requestContext": {"http": {"method": method}},
+                 "queryStringParameters": dict(parse_qsl(url.query)) or None,
+                 "headers": dict(self.headers.items()), "body": body}
+        r = h.handler(event)
+        data = r.get("body") or ""
+        data = base64.b64decode(data) if r.get("isBase64Encoded") else data.encode()
+        self.send_response(r.get("statusCode", 200))
+        for k, v in (r.get("headers") or {}).items():
+            self.send_header(k, v)
+        self.send_header("content-length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        self._run("GET")
+
+    def do_POST(self):
+        self._run("POST")
+
+    def log_message(self, fmt, *args):
+        print(f"{self.command} {self.path} -> {args[1] if len(args) > 1 else ''}", flush=True)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(prog="python -m mechanic_rag.app.dev")
+    ap.add_argument("--port", type=int, default=8008)
+    port = ap.parse_args().port
+    _dotenv_regcheck()
+    print(json.dumps({"url": f"http://127.0.0.1:{port}/"}), flush=True)
+    ThreadingHTTPServer(("127.0.0.1", port), Dev).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

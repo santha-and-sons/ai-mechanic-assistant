@@ -1,8 +1,12 @@
 """Lambda handler (Function URL, payload v2): one web page plus a small JSON API.
 
     GET  /                               the web page
-    GET  /api/vehicles?q=mazda 2012      vehicles in the index matching all words
+    GET  /api/vehicles?q=mazda 2012&limit=500   vehicles in the index matching all words (empty q: all)
     POST /api/ask      {vehicle_id, question}
+    POST /api/rego     {plate, state}    registration lookup (paid, cached) + matching manuals; off unless REGO_LOOKUP=on
+    GET  /api/config                     which optional features are on: {rego_lookup}
+    GET  /api/index                      what the index holds (build details, per-vehicle coverage)
+    GET  /api/search?vehicle_id=..&q=..&mode=hybrid|vector|text&k=10   raw search hits, no answer
     GET  /api/article?vehicle_id=..&key=..   one LEMON article as HTML, links resolved
     GET  /api/image?id=G123              one diagram from images.mtbl
     GET  /api/toc?vehicle_id=..&prefix=..&q=..   browse the manual's folders, or find pages by title
@@ -15,6 +19,7 @@ by APP_PASSWORD_PARAM. Environment:
     MECHANIC_MTBL_INDEX_S3   s3://bucket/indexes/mtbl-index/ (pre-parsed MTBL indexes, faster cold start)
     APP_PASSWORD_PARAM   /mechanic/app-password
     CHAT_MODEL_ID, EMBED_MODEL_ID   Bedrock model ids (see ask.py, embed.py)
+    REGO_LOOKUP          "on" to allow paid plate lookups (see rego.py)
 """
 
 from __future__ import annotations
@@ -24,6 +29,8 @@ import hmac
 import json
 import os
 import re
+import threading
+import time
 import traceback
 from functools import lru_cache
 from pathlib import Path
@@ -100,7 +107,34 @@ def respond(status: int, body, content_type: str = "application/json") -> dict:
     return {"statusCode": status, "headers": {"content-type": content_type, "cache-control": "no-store"}, "body": body}
 
 
+def _prewarm(fn):
+    def run():
+        try:
+            fn()
+        except Exception:  # the request that needs it retries and reports the error properly
+            traceback.print_exc()
+    return threading.Thread(target=run, daemon=True)
+
+
+# On a new Lambda container, open the index and fetch the password side by side while the
+# container boots, instead of one after the other inside the first request (~2 s saved).
+_warming = []
+if os.environ.get("AWS_LAMBDA_FUNCTION_NAME") and os.environ.get("DB_URI"):
+    _warming = [_prewarm(engine)] + ([_prewarm(password)] if os.environ.get("APP_PASSWORD_PARAM") else [])
+    for _t in _warming:
+        _t.start()
+
+
 def handler(event, context=None):
+    t = time.perf_counter()
+    while _warming:  # first request on this container: let the warm-up finish
+        _warming.pop().join()
+    res = _handle(event)
+    print(f"{event.get('rawPath', '/')} {res.get('statusCode')} {time.perf_counter() - t:.2f}s", flush=True)
+    return res
+
+
+def _handle(event):
     http = event.get("requestContext", {}).get("http", {})
     method, path = http.get("method", "GET"), event.get("rawPath", "/")
     params = event.get("queryStringParameters") or {}
@@ -117,7 +151,10 @@ def handler(event, context=None):
         return route(method, path, params, event)
     given = headers.get("x-app-password") or _cookie(headers, "app_pw")  # cookie lets <img> tags load
     try:
+        t = time.perf_counter()
         expected = password()
+        if time.perf_counter() - t > 0.5:
+            print(f"password fetch {time.perf_counter() - t:.2f}s", flush=True)
     except Exception as e:  # parameter not created yet, or unreadable
         traceback.print_exc()
         return respond(503, {"error": f"App password not set up ({type(e).__name__}). "
@@ -130,16 +167,52 @@ def handler(event, context=None):
 def route(method: str, path: str, params: dict, event: dict) -> dict:
     try:
         if path == "/api/vehicles" and method == "GET":
+            limit = max(1, min(int(params.get("limit") or 25), 1000))
+            if params.get("id"):  # one vehicle by id (the page checks its saved vehicle still exists)
+                one = engine().vehicle(params["id"])
+                found = [one] if one else []
+            else:
+                found = engine().find_vehicles(params.get("q", ""), limit)
             return respond(200, {"vehicles": [
-                {"vehicle_id": v["vehicle_id"], "label": v["label"]} for v in engine().find_vehicles(params.get("q", ""))
+                {k: v.get(k) for k in ("vehicle_id", "label", "make", "model", "years", "engine",
+                                        "chunks_total", "chunks_indexed")}
+                for v in found
             ]})
+        if path == "/api/config" and method == "GET":
+            from .. import rego
+
+            return respond(200, {"rego_lookup": rego.enabled()})
+        if path == "/api/rego" and method == "POST":
+            from .. import rego
+
+            if not rego.enabled():  # each lookup costs money; refuse rather than spend
+                return respond(404, {"error": "Registration lookup is switched off."})
+            raw = event.get("body") or "{}"
+            body = json.loads(base64.b64decode(raw) if event.get("isBase64Encoded") else raw)
+            try:
+                found = rego.lookup(str(body.get("plate") or ""), str(body.get("state") or ""))
+            except rego.RegoError as e:
+                return respond(422, {"error": str(e)})
+            rows = engine().vehicles_for(rego.candidate_makes(found), found.get("year") or "")
+            return respond(200, {"vehicle": found, "manuals": rego.match(found, rows)})
+        if path == "/api/index" and method == "GET":
+            return respond(200, engine().index_info())
+        if path == "/api/search" and method == "GET":
+            q = (params.get("q") or "").strip()[:500]
+            if not q:
+                return respond(400, {"error": "empty query"})
+            k = max(1, min(int(params.get("k") or 10), 50))
+            hits = engine().search(params.get("vehicle_id", ""), q, k, params.get("mode") or "hybrid")
+            from dataclasses import asdict
+            return respond(200, {"hits": [asdict(h) for h in hits]})
         if path == "/api/ask" and method == "POST":
             raw = event.get("body") or "{}"
             body = json.loads(base64.b64decode(raw) if event.get("isBase64Encoded") else raw)
             question = (body.get("question") or "").strip()[:1000]
             if not question:
                 return respond(400, {"error": "empty question"})
-            return respond(200, engine().answer(body.get("vehicle_id", ""), question).to_json())
+            registered = str(body.get("registered") or "")[:300]
+            return respond(200, engine().answer(body.get("vehicle_id", ""), question, registered=registered).to_json())
         if path == "/api/toc" and method == "GET":
             return respond(200, engine().toc(params.get("vehicle_id", ""), params.get("prefix", ""),
                                              (params.get("q") or "").strip()[:200]))
@@ -168,7 +241,7 @@ def route(method: str, path: str, params: dict, event: dict) -> dict:
 def article(vehicle_id: str, key: str) -> dict:
     from ..lemon.reader import IMAGE_RE, Vehicle
 
-    if not re.fullmatch(r"[A-Za-z0-9_]{4,300}", key):
+    if not re.fullmatch(r"[A-Za-z0-9_]{4,1000}", key):  # bulletin keys can run past 300 chars
         return respond(400, {"error": "bad key"})
     v = engine().vehicle(vehicle_id)
     if v is None:

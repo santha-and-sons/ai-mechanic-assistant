@@ -12,9 +12,14 @@ security group left behind cost nothing.
 Start a run (via SSM):
   systemd-run --unit=transfer /opt/transfer/run.sh https://lemon-manuals.la/lemon-manuals.torrent charm,lemon
 
+Or let the box start a job itself at boot: `-c transferJob=charm` runs transfer_charm.sh
+(libtorrent, from s3://<bucket>/raw/_torrents/lemon-manuals.torrent). Changing the job
+replaces the instance, so a redeploy after a finished run starts a fresh box.
+
 Context (cdk.json or -c):
   transferDiskGiB   working disk size, default 1000 (needs to hold one batch)
   transferInstance  instance type, default m7g.large
+  transferJob       optional job started at boot: "lemon" or "charm"
 """
 
 from pathlib import Path
@@ -26,6 +31,7 @@ from constructs import Construct
 
 UBUNTU_ARM64 = "/aws/service/canonical/ubuntu/server/24.04/stable/current/arm64/hvm/ebs-gp3/ami-id"
 SCRIPT = Path(__file__).with_name("transfer_run.sh")
+HERE = Path(__file__).parent
 
 
 class TransferStack(cdk.Stack):
@@ -33,6 +39,7 @@ class TransferStack(cdk.Stack):
         super().__init__(scope, construct_id, **kwargs)
         disk_gib = int(self.node.try_get_context("transferDiskGiB") or 1000)
         instance_type = self.node.try_get_context("transferInstance") or "m7g.large"
+        job = self.node.try_get_context("transferJob") or ""
 
         # One public subnet, no NAT gateway (no hourly NAT cost).
         vpc = ec2.Vpc(
@@ -84,6 +91,14 @@ class TransferStack(cdk.Stack):
             "cat > /opt/transfer/run.sh <<'SCRIPT_EOF'\n" + run_script + "\nSCRIPT_EOF",
             "chmod +x /opt/transfer/run.sh",
         )
+        if job:
+            job_script = (HERE / f"transfer_{job}.sh").read_text().replace("__BUCKET__", bucket_name)
+            user_data.add_commands(
+                "cat > /opt/transfer/transfer_lt.py <<'LT_EOF'\n" + (HERE / "transfer_lt.py").read_text() + "\nLT_EOF",
+                f"cat > /opt/transfer/{job}.sh <<'JOB_EOF'\n" + job_script + "\nJOB_EOF",
+                f"chmod +x /opt/transfer/{job}.sh",
+                f"systemd-run --unit=transfer-{job} /opt/transfer/{job}.sh",
+            )
 
         instance = ec2.Instance(
             self,
@@ -95,6 +110,7 @@ class TransferStack(cdk.Stack):
             security_group=sg,
             role=role,
             user_data=user_data,
+            user_data_causes_replacement=True,
             require_imdsv2=True,
             # Powering off at the end of a run terminates the box and deletes its disk,
             # so nothing keeps billing if `cdk destroy` is forgotten.

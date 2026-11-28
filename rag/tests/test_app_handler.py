@@ -22,11 +22,15 @@ class FakeEngine:
         return {"vehicle_id": V, "label": "2010 Test", "make": "Test", "model": "Car", "years": ["2010"],
                 "engine": None, "root_uri_table": "", "root_link_table": ""} if vid == V else None
 
-    def find_vehicles(self, q):
+    def find_vehicles(self, q, limit=25):
         return [self.vehicle(V)] if "test" in q.lower() else []
 
     def page_info(self, vid, keys):
         return {"k_ok": {"path": "Repair%20and%20Diagnosis/Brakes/Pad/", "from_other_variant": False}} if "k_ok" in keys else {}
+
+    def vehicles_for(self, makes, year):
+        v = self.vehicle(V)
+        return [v] if "test" in makes and year in v["years"] else []
 
     def page_by_path(self, vid, path):
         return {"page_key": "k_ok"} if path.endswith("Pad/") else None
@@ -40,12 +44,42 @@ class FakeLemon:
 
 class HandlerTest(unittest.TestCase):
     def setUp(self):
-        patches = [mock.patch.dict("os.environ", {"APP_PASSWORD_PARAM": "/test/pw"}),mock.patch.object(h, "password", return_value="pw"),
+        patches = [mock.patch.dict("os.environ", {"APP_PASSWORD_PARAM": "/test/pw", "REGO_LOOKUP": "on"}),
+                   mock.patch.object(h, "password", return_value="pw"),
                    mock.patch.object(h, "engine", return_value=FakeEngine()),
                    mock.patch.object(h, "lemon", return_value=FakeLemon())]
         for p in patches:
             p.start()
             self.addCleanup(p.stop)
+
+    def test_rego_lookup_returns_vehicle_and_manuals(self):
+        from mechanic_rag import rego
+        found = {"plate": "ABC123", "state": "NSW", "make": "TEST", "model": "CAR", "year": "2010", "engine_litres": ""}
+        with mock.patch.object(rego, "lookup", return_value=found) as lk:
+            r = h.handler(event("POST", "/api/rego", body={"plate": "abc123", "state": "nsw"}))
+        self.assertEqual(r["statusCode"], 200)
+        body = json.loads(r["body"])
+        self.assertEqual([m["vehicle_id"] for m in body["manuals"]], [V])
+        lk.assert_called_once_with("abc123", "nsw")
+
+    def test_rego_errors_are_shown_not_500(self):
+        from mechanic_rag import rego
+        with mock.patch.object(rego, "lookup", side_effect=rego.RegoError("Registration lookup is out of credit.")):
+            r = h.handler(event("POST", "/api/rego", body={"plate": "abc123", "state": "NSW"}))
+        self.assertEqual(r["statusCode"], 422)
+        self.assertIn("out of credit", json.loads(r["body"])["error"])
+
+    def test_rego_switched_off_spends_nothing(self):
+        from mechanic_rag import rego
+        with mock.patch.dict("os.environ", {"REGO_LOOKUP": "off"}), mock.patch.object(rego, "lookup") as lk:
+            r = h.handler(event("POST", "/api/rego", body={"plate": "abc123", "state": "NSW"}))
+            cfg = json.loads(h.handler(event("GET", "/api/config"))["body"])
+        self.assertEqual(r["statusCode"], 404)
+        lk.assert_not_called()
+        self.assertEqual(cfg, {"rego_lookup": False})
+
+    def test_rego_needs_password(self):
+        self.assertEqual(h.handler(event("POST", "/api/rego", body={"plate": "x"}, password="nope"))["statusCode"], 401)
 
     def test_page_served_without_password(self):
         r = h.handler(event("GET", "/", password=None))
@@ -94,7 +128,7 @@ class HandlerTest(unittest.TestCase):
 
     def test_bedrock_refusal_is_reported(self):
         class Boom(FakeEngine):
-            def answer(self, vid, q):
+            def answer(self, vid, q, registered=""):
                 raise RuntimeError("ThrottlingException: Too many tokens per day")
         with mock.patch.object(h, "engine", return_value=Boom()):
             r = h.handler(event("POST", "/api/ask", body={"vehicle_id": V, "question": "q"}))
