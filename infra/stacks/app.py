@@ -9,7 +9,7 @@ SecureString in Parameter Store (on by default; -c appPassword=off removes it). 
 
     aws ssm put-parameter --name /mechanic/app-password --type SecureString --value '<password>'
 
-Context: indexName (default starter_v3: the 10-vehicle Cohere index; tables keep their headers when split), chatModelId, embedModelId, appPassword (on/off),
+Context: stream (on/off, default on), indexName (default starter_v3: the 10-vehicle Cohere index; tables keep their headers when split), chatModelId, embedModelId, appPassword (on/off),
 rerank (on/off, default on: Cohere Rerank 3.5 re-orders search results; it runs in rerankRegion,
 default ap-northeast-1, as Bedrock has no reranker in ap-southeast-2), uploads (on/off, default on).
 
@@ -55,6 +55,9 @@ class AppStack(cdk.Stack):
         rerank = (self.node.try_get_context("rerank") or "on") == "on"
         rerank_region = self.node.try_get_context("rerankRegion") or "ap-northeast-1"
         uploads = (self.node.try_get_context("uploads") or "on") == "on"
+        # Answers streamed through the image's own runtime loop (app/runtime.py). -c stream=off goes back
+        # to AWS's Python runtime and a buffered Function URL: the page still works, answers arrive whole.
+        stream = (self.node.try_get_context("stream") or "on") == "on"
         bucket_arn = f"arn:aws:s3:::{bucket_name}"
         db_uri = f"s3://{bucket_name}/indexes/{index_name}"
         image_dir = str(RAG_DIR)
@@ -64,7 +67,7 @@ class AppStack(cdk.Stack):
             "Api",
             code=lambda_.DockerImageCode.from_image_asset(
                 image_dir, platform=ecr_assets.Platform.LINUX_ARM64,
-                entrypoint=["/var/lang/bin/python3", "-m", "mechanic_rag.app.runtime"]),
+                entrypoint=["/var/lang/bin/python3", "-m", "mechanic_rag.app.runtime"] if stream else None),
             architecture=lambda_.Architecture.ARM_64,
             memory_size=3008,
             ephemeral_storage_size=cdk.Size.gibibytes(2),
@@ -117,7 +120,7 @@ class AppStack(cdk.Stack):
                           embed_model=embed_model, chat_model=chat_model)
 
         url = fn.add_function_url(auth_type=lambda_.FunctionUrlAuthType.NONE,
-                                  invoke_mode=lambda_.InvokeMode.RESPONSE_STREAM)
+                                  invoke_mode=lambda_.InvokeMode.RESPONSE_STREAM if stream else lambda_.InvokeMode.BUFFERED)
         cdk.CfnOutput(self, "AppUrl", value=url.url)
         cdk.CfnOutput(self, "FunctionName", value=fn.function_name)
 
