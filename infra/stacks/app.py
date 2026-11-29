@@ -9,7 +9,7 @@ SecureString in Parameter Store (on by default; -c appPassword=off removes it). 
 
     aws ssm put-parameter --name /mechanic/app-password --type SecureString --value '<password>'
 
-Context: stream (on/off, default on), indexName (default starter_v3: the 10-vehicle Cohere index; tables keep their headers when split), chatModelId, embedModelId, appPassword (on/off),
+Context: stream (on/off, default on), catalogue (on/off, default on: pick LEMON vehicles to index), indexName (default starter_v3: the 10-vehicle Cohere index; tables keep their headers when split), chatModelId, embedModelId, appPassword (on/off),
 rerank (on/off, default on: Cohere Rerank 3.5 re-orders search results; it runs in rerankRegion,
 default ap-northeast-1, as Bedrock has no reranker in ap-southeast-2), uploads (on/off, default on).
 
@@ -55,6 +55,8 @@ class AppStack(cdk.Stack):
         rerank = (self.node.try_get_context("rerank") or "on") == "on"
         rerank_region = self.node.try_get_context("rerankRegion") or "ap-northeast-1"
         uploads = (self.node.try_get_context("uploads") or "on") == "on"
+        # Add vehicles: any LEMON vehicle can be picked and indexed on request (needs uploads' queue).
+        catalogue = uploads and (self.node.try_get_context("catalogue") or "on") == "on"
         # Answers streamed through the image's own runtime loop (app/runtime.py). -c stream=off goes back
         # to AWS's Python runtime and a buffered Function URL: the page still works, answers arrive whole.
         stream = (self.node.try_get_context("stream") or "on") == "on"
@@ -117,7 +119,7 @@ class AppStack(cdk.Stack):
 
         if uploads:
             self._uploads(fn, bucket_name=bucket_name, index_name=index_name, db_uri=db_uri, image_dir=image_dir,
-                          embed_model=embed_model, chat_model=chat_model)
+                          embed_model=embed_model, chat_model=chat_model, catalogue=catalogue)
 
         url = fn.add_function_url(auth_type=lambda_.FunctionUrlAuthType.NONE,
                                   invoke_mode=lambda_.InvokeMode.RESPONSE_STREAM if stream else lambda_.InvokeMode.BUFFERED)
@@ -125,7 +127,7 @@ class AppStack(cdk.Stack):
         cdk.CfnOutput(self, "FunctionName", value=fn.function_name)
 
     def _uploads(self, api: lambda_.Function, *, bucket_name: str, index_name: str, db_uri: str, image_dir: str,
-                 embed_model: str, chat_model: str) -> None:
+                 embed_model: str, chat_model: str, catalogue: bool) -> None:
         bucket_arn = f"arn:aws:s3:::{bucket_name}"
         dlq = sqs.Queue(self, "UploadJobsDlq", fifo=True, retention_period=cdk.Duration.days(14))
         # One message group: jobs run one at a time, so the index has a single writer.
@@ -150,6 +152,10 @@ class AppStack(cdk.Stack):
                 "EMBED_MODEL_ID": embed_model,
                 "EMBED_REGION": self.node.try_get_context("embedRegion") or self.region,
                 "CHAT_MODEL_ID": chat_model,  # reads the PDF's opening pages to name the vehicle
+                # Every vector made so far (by text hash): reused, and kept as jobs go, so a resumed job
+                # pays for nothing twice. Background embedding is spread over two regions, each paced.
+                "VECTOR_STORE": f"s3://{bucket_name}/vectors",
+                "BULK_EMBED_REGIONS": self.node.try_get_context("bulkEmbedRegions") or f"us-east-1,{self.region}",
                 "AWS_EC2_METADATA_DISABLED": "true",
                 "MECHANIC_RAG_CACHE": "/tmp/mechanic-rag",
             },
@@ -162,8 +168,10 @@ class AppStack(cdk.Stack):
         worker.add_to_role_policy(iam.PolicyStatement(
             actions=["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], resources=[f"{bucket_arn}/indexes/{index_name}/*"]))
         worker.add_to_role_policy(iam.PolicyStatement(
+            actions=["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], resources=[f"{bucket_arn}/vectors/*"]))
+        worker.add_to_role_policy(iam.PolicyStatement(
             actions=["s3:ListBucket"], resources=[bucket_arn],
-            conditions={"StringLike": {"s3:prefix": [f"indexes/{index_name}/*", "uploads/*"]}}))
+            conditions={"StringLike": {"s3:prefix": [f"indexes/{index_name}/*", "uploads/*", "vectors/*", "vectors"]}}))
         worker.add_to_role_policy(iam.PolicyStatement(
             actions=["bedrock:InvokeModel"], resources=["arn:aws:bedrock:*::foundation-model/cohere.embed-*",
                                                         "arn:aws:bedrock:*::foundation-model/amazon.titan-embed-text-v2*",
@@ -181,3 +189,31 @@ class AppStack(cdk.Stack):
         api.add_to_role_policy(iam.PolicyStatement(
             actions=["s3:ListBucket"], resources=[bucket_arn], conditions={"StringLike": {"s3:prefix": ["uploads/*"]}}))
         cdk.CfnOutput(self, "UploadQueueUrl", value=queue.queue_url)
+        if catalogue:
+            self._catalogue(api, worker, bucket_name=bucket_name)
+
+    def _catalogue(self, api: lambda_.Function, worker: lambda_.Function, *, bucket_name: str) -> None:
+        """Add vehicles (rag/src/mechanic_rag/catalogue.py): the API searches the LEMON catalogue and
+        queues jobs; the worker reads a vehicle's manual from LEMON, embeds what is new (reusing the
+        vector store) and adds it to the live index. Catalogue file: catalogue/lemon.json.gz, built with
+        python -m mechanic_rag.catalogue build --out s3://<bucket>/catalogue/lemon.json.gz"""
+        bucket_arn = f"arn:aws:s3:::{bucket_name}"
+        uri = f"s3://{bucket_name}/catalogue/lemon.json.gz"
+        api.add_environment("CATALOGUE_URI", uri)
+        api.add_to_role_policy(iam.PolicyStatement(
+            actions=["s3:GetObject"], resources=[f"{bucket_arn}/catalogue/lemon.json.gz", f"{bucket_arn}/catalogue/jobs/*"]))
+        api.add_to_role_policy(iam.PolicyStatement(actions=["s3:PutObject"], resources=[f"{bucket_arn}/catalogue/jobs/*"]))
+        api.add_to_role_policy(iam.PolicyStatement(
+            actions=["s3:ListBucket"], resources=[bucket_arn], conditions={"StringLike": {"s3:prefix": ["catalogue/jobs/*"]}}))
+        for k, v in {"CATALOGUE_URI": uri,
+                     "LEMON_PAGES": f"s3://{bucket_name}/raw/lemon-manuals/lemon/pages.mtbl",
+                     "MECHANIC_MTBL_INDEX_S3": f"s3://{bucket_name}/indexes/mtbl-index/",
+                     }.items():
+            worker.add_environment(k, v)
+        worker.add_to_role_policy(iam.PolicyStatement(
+            actions=["s3:GetObject"], resources=[f"{bucket_arn}/raw/lemon-manuals/lemon/*", f"{bucket_arn}/indexes/mtbl-index/*"]))
+        worker.add_to_role_policy(iam.PolicyStatement(
+            actions=["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], resources=[f"{bucket_arn}/catalogue/*"]))
+        worker.add_to_role_policy(iam.PolicyStatement(
+            actions=["s3:ListBucket"], resources=[bucket_arn],
+            conditions={"StringLike": {"s3:prefix": ["catalogue/*", "indexes/mtbl-index/*"]}}))

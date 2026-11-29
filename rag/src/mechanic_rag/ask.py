@@ -120,7 +120,32 @@ this turn.
 - Before each search, write one short sentence (under 15 words) on what is missing and what you \
 will look for, e.g. "These list job names but no hours; looking for the thermostat labour page." \
 The mechanic sees it as your working.
-- Stop when you have the answer, or after a few searches say what the manual does not cover."""
+- Stop when you have the answer, or after a few searches say what the manual does not cover.
+
+Asking the mechanic:
+- If the right answer depends on a detail the mechanic has not given and the sources show it \
+matters (which engine, front or rear, manual or automatic, which symptom), and covering every case \
+would be long or risky, call ask_user with one short question and 2-4 options taken from the \
+sources. Do not ask when you can answer each case in a line or two; do not ask what they already said.
+
+Follow-ups:
+- After a full answer, add 2-3 short questions the mechanic is likely to ask next about this job, \
+each under 60 characters, that the manual can answer, in this block at the very end:
+<followups>
+first question
+second question
+</followups>"""
+
+ASK_TOOL = {"toolSpec": {
+    "name": "ask_user",
+    "description": "Ask the mechanic one short question when the answer depends on a detail they have not given. "
+                   "Ends your turn; their reply comes as the next message.",
+    "inputSchema": {"json": {"type": "object", "properties": {
+        "question": {"type": "string", "description": "The question, under 120 characters."},
+        "options": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 4,
+                    "description": "2-4 short answers to choose from, e.g. engine codes or 'Front' / 'Rear'."}},
+        "required": ["question", "options"]}}}}
+FOLLOWUPS = re.compile(r"\s*<followups>(.*?)(?:</followups>|$)", re.S)
 
 SEARCH_TOOL = {"toolSpec": {
     "name": "search_manual",
@@ -158,6 +183,8 @@ class Answer:
     model: str = CHAT_MODEL_ID
     usage: dict = field(default_factory=dict)
     searches: list[dict] = field(default_factory=list)  # [{query, new}]: what was searched, in order
+    followups: list[str] = field(default_factory=list)  # questions the mechanic may want to ask next
+    ask: dict | None = None                             # {question, options}: Claude asked the mechanic
 
     def to_json(self) -> dict:
         d = asdict(self)
@@ -408,7 +435,10 @@ class Engine:
             {"type": "text", "delta"}                             Claude's words as they are written
             {"type": "thought"}                                   the words since the last event were its
                                                                   note before a search, not the answer
+            {"type": "ask", "question", "options"}                Claude asks the mechanic (ends the turn)
             {"type": "done", "result": Answer}
+        The answer text may end with a <followups> block while streaming; the result has it parsed
+        into Answer.followups and removed from the text.
         """
         vehicle = self.vehicle(vehicle_id)
         if vehicle is None:
@@ -438,14 +468,15 @@ class Engine:
                 return "No new passages: everything this search found is already in the sources above."
             return _sources_text(new)
 
-        def result(text: str, refused: str = "") -> dict:
+        def result(text: str, refused: str = "", ask: dict | None = None) -> dict:
+            text, followups = split_followups(text)
             cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text) if 0 < int(n) <= len(hits)})
             citations = [asdict(_citation(hits[n - 1])) | {"n": n, "title": hits[n - 1].title} for n in cited]
             if refused:
                 return {"type": "done", "result": Answer(question, vehicle, text, hits, model="", searches=searches,
                                                          usage={"refused": refused})}
             return {"type": "done", "result": Answer(question, vehicle, text, hits, cited, citations, CHAT_MODEL_ID,
-                                                     usage, searches)}
+                                                     usage, searches, [] if ask else followups, ask)}
 
         msgs = _history_messages(history or [])
         msgs.append({"role": "user", "content": [{"text": _turn_text(vehicle, question, registered)}]})
@@ -466,6 +497,15 @@ class Engine:
                 if not uses:
                     text = "".join(b.get("text", "") for b in out["content"]).strip()
                     break
+                asks = [u for u in uses if u.get("name") == "ask_user"]
+                if asks:  # the turn ends with a question for the mechanic
+                    a = asks[0].get("input") or {}
+                    q = " ".join(str(a.get("question") or "").split())[:200] or "Can you tell me a bit more?"
+                    options = [" ".join(str(o).split())[:80] for o in (a.get("options") or []) if str(o).strip()][:4]
+                    yield {"type": "ask", "question": q, "options": options}
+                    said = "".join(b.get("text", "") for b in out["content"]).strip()
+                    yield result(f"{said}\n\n{q}".strip(), ask={"question": q, "options": options})
+                    return
                 results = []
                 for u in uses:
                     query = " ".join(str((u.get("input") or {}).get("query", "")).split())[:300]
@@ -503,7 +543,7 @@ class Engine:
             if "contentBlockStart" in ev:
                 start = ev["contentBlockStart"].get("start", {})
                 if "toolUse" in start:
-                    if unspoken:
+                    if unspoken and start["toolUse"].get("name") != "ask_user":  # words before a question stay
                         yield {"type": "thought"}
                         unspoken = False
                     tu = start["toolUse"]
@@ -533,7 +573,7 @@ class Engine:
                 content.append(b)
             elif b["text"].strip():  # Bedrock rejects empty text blocks
                 content.append(b)
-        if unspoken and any("toolUse" in b for b in content):
+        if unspoken and any("toolUse" in b and b["toolUse"]["name"] != "ask_user" for b in content):
             yield {"type": "thought"}
         return {"role": "assistant", "content": content or [{"text": "(no answer)"}]}
 
@@ -546,7 +586,7 @@ class Engine:
             modelId=CHAT_MODEL_ID,
             system=[{"text": SYSTEM_PROMPT}],
             messages=messages,
-            toolConfig={"tools": [SEARCH_TOOL]},
+            toolConfig={"tools": [SEARCH_TOOL, ASK_TOOL]},
             inferenceConfig={"maxTokens": 900, "temperature": 0.1},
         )["stream"]
 
@@ -597,6 +637,15 @@ def _sources_text(hits: list[Hit]) -> str:
         head = f"[{h.n}] {h.section} / {h.title}" + (f" ({'; '.join(flags)})" if flags else "")
         parts += [head, h.text, ""]
     return "\n".join(parts).strip()
+
+
+def split_followups(text: str) -> tuple[str, list[str]]:
+    """The answer without its <followups> block, and the block's questions (at most 3)."""
+    m = FOLLOWUPS.search(text)
+    if not m:
+        return text.strip(), []
+    qs = [" ".join(line.strip(" -•*0123456789.").split()) for line in m.group(1).splitlines()]
+    return text[:m.start()].strip(), [q[:100] for q in qs if len(q) > 3][:3]
 
 
 def _history_messages(history: list[dict]) -> list[dict]:

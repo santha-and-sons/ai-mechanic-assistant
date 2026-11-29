@@ -195,6 +195,31 @@ class ChatTest(unittest.TestCase):
         events = list(eng.chat_stream(V, "front caliper torque"))
         self.assertIn({"type": "skip", "query": "Front caliper torque?", "reason": "repeat"}, events)
 
+    def test_follow_ups_are_split_from_the_answer(self):
+        eng = self.engine(say("Torque is 107 N·m [2].\n<followups>\n- Rear caliper torque?\n2. Pad wear limit?\n</followups>"))
+        a = eng.chat(V, "front caliper torque")
+        self.assertEqual((a.answer, a.followups, a.cited), ("Torque is 107 N·m [2].", ["Rear caliper torque?", "Pad wear limit?"], [2]))
+        self.assertEqual(ask.split_followups("No block here"), ("No block here", []))
+        self.assertEqual(ask.split_followups("Cut off <followups>\nOne more thing"), ("Cut off", ["One more thing"]))
+
+    def test_claude_can_ask_the_mechanic(self):
+        r = tool("x", uid="a1")
+        r["output"]["message"]["content"] = [
+            {"text": "The torque depends on the axle."},
+            {"toolUse": {"toolUseId": "a1", "name": "ask_user",
+                         "input": {"question": "Front or rear caliper?", "options": ["Front", "Rear", " "]}}}]
+        eng = self.engine(r)
+        events = list(eng.chat_stream(V, "front caliper torque"))
+        kinds = [e["type"] for e in events]
+        self.assertNotIn("thought", kinds)  # the words before a question are part of it
+        self.assertEqual(events[-2], {"type": "ask", "question": "Front or rear caliper?", "options": ["Front", "Rear"]})
+        a = events[-1]["result"]
+        self.assertEqual(a.ask, {"question": "Front or rear caliper?", "options": ["Front", "Rear"]})
+        self.assertEqual(a.answer, "The torque depends on the axle.\n\nFront or rear caliper?")
+        self.assertEqual(len(eng._bedrock.calls), 1)  # nothing more is asked of Claude this turn
+        tools = [t["toolSpec"]["name"] for t in eng._bedrock.calls[0]["toolConfig"]["tools"]]
+        self.assertEqual(tools, ["search_manual", "ask_user"])
+
     def test_refusal_returns_sources(self):
         eng = self.engine()
         eng._converse_stream = mock.Mock(side_effect=RuntimeError("AccessDeniedException: not available for this account"))

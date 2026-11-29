@@ -10,9 +10,11 @@ AWS (Sydney). The decisions and build order are in
 ## Repository layout
 
 ```text
-rag/               New pipeline: source units, ingestion, hybrid search, cited answers
+rag/               Backend and web app: ingestion, hybrid search, chat loop, the API Lambda
+  src/mechanic_rag/app/static/index.html   the web app (served by the API)
   eval/            Evaluation sets (mixed_v1.jsonl, spread across makes and sources)
-infra/             AWS CDK app (Python): data bucket, transfer box, later API/indexer/auth
+apps/mobile/       Phone app (Expo / React Native, TypeScript): iOS now, Android from the same code
+infra/             AWS CDK app (Python): data bucket, transfer box, the app (API + worker)
 src/ai_mechanic/   Shared code reused by the new pipeline: RegCheck lookup, search planning,
                    manual catalogue
 tests/             Tests for src/ai_mechanic
@@ -27,6 +29,7 @@ data/              Local manuals, indexes and caches (never committed)
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests
 (cd rag && uv run python -m unittest discover -s tests)
+(cd apps/mobile && npx tsc --noEmit && npx expo lint)
 node --test legacy/kotaemon/tests/pdf_highlights.test.cjs
 ```
 

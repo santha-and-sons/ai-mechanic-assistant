@@ -43,6 +43,7 @@ class Dev(BaseHTTPRequestHandler):
         self.send_response(r.get("statusCode", 200))
         for k, v in (r.get("headers") or {}).items():
             self.send_header(k, v)
+        self._cors()
         if "stream" in r:  # streamed like the Lambda runtime: each part as it comes, then close
             self.end_headers()
             for part in r["stream"]:
@@ -55,11 +56,26 @@ class Dev(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _cors(self) -> None:
+        """DEV_CORS=1: let the phone app's web preview (another localhost port) call this server."""
+        if os.environ.get("DEV_CORS") == "1":
+            self.send_header("access-control-allow-origin", "*")
+            self.send_header("access-control-allow-headers", "content-type, x-app-password")
+            self.send_header("access-control-allow-methods", "GET, POST, DELETE, OPTIONS")
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self._cors()
+        self.end_headers()
+
     def do_GET(self):
         self._run("GET")
 
     def do_POST(self):
         self._run("POST")
+
+    def do_DELETE(self):
+        self._run("DELETE")
 
     def log_message(self, fmt, *args):
         print(f"{self.command} {self.path} -> {args[1] if len(args) > 1 else ''}", flush=True)

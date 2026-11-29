@@ -14,9 +14,13 @@
     GET  /api/toc?vehicle_id=..&prefix=..&q=..   browse the manual's folders, or find pages by title
     GET  /api/around?vehicle_id=..&key=..&before=3&after=3   pages either side of one, in manual order
     GET  /api/uploads                    uploaded manuals and their status
+    GET  /api/catalogue?q=2017 cr-v&limit=100   every LEMON vehicle that can be indexed, with its status
+    POST /api/catalogue/index {vehicle_ids}  queue those vehicles for indexing (catalogue.py)
+    GET  /api/catalogue/jobs             recent indexing jobs
     POST /api/uploads  {filename, size, vehicle_id | new_vehicle{year, make, model, engine}}
                                          -> presigned S3 form for the browser to send the PDF to
-    POST /api/uploads/<id>/process       queue the uploaded PDF for indexing (see uploads.py)
+    POST /api/uploads/<id>/process       queue the uploaded PDFs for indexing (see uploads.py)
+    POST /api/uploads/<id>/parts {parts}  more section PDFs for a manual (then process again)
     DELETE /api/uploads/<id>             queue its removal from the index
 
 Every /api call needs header `x-app-password` matching the SecureString parameter named
@@ -117,15 +121,60 @@ def uploads_on() -> bool:
     return bool(os.environ.get("UPLOAD_QUEUE_URL") and os.environ.get("UPLOAD_BUCKET"))
 
 
+def catalogue_on() -> bool:
+    return uploads_on() and bool(os.environ.get("CATALOGUE_URI"))
+
+
+@lru_cache(maxsize=1)
+def catalogue():
+    from ..catalogue import Catalogue
+
+    return Catalogue.load(os.environ["CATALOGUE_URI"])
+
+
+def indexed_ids() -> set[str]:
+    return {r["vehicle_id"] for r in engine().vehicles.search().select(["vehicle_id"]).limit(1_000_000).to_list()}
+
+
+def catalogue_route(method: str, path: str, params: dict, event: dict) -> dict:
+    from .. import catalogue as cat
+
+    if not catalogue_on():
+        return respond(404, {"error": "Adding vehicles is switched off."})
+    store = upload_store()
+    if path == "/api/catalogue" and method == "GET":
+        limit = max(1, min(int(params.get("limit") or 100), 500))
+        total, rows = catalogue().search((params.get("q") or "").strip()[:200], limit)
+        have = indexed_ids()
+        job_files = set(store.list_keys(cat.JOBS))
+        for r in rows:
+            job = store.get_json(cat.job_key(r["vehicle_id"])) if cat.job_key(r["vehicle_id"]) in job_files else None
+            r["status"] = "indexed" if r["vehicle_id"] in have else (job or {}).get("status") or "available"
+            if job and r["status"] != "indexed":
+                r["stage"], r["error"] = job.get("stage", ""), job.get("error", "")
+        return respond(200, {"total": total, "size": len(catalogue()), "vehicles": rows})
+    if path == "/api/catalogue/index" and method == "POST":
+        ids = _body(event).get("vehicle_ids") or []
+        if not isinstance(ids, list):
+            raise ValueError("vehicle_ids must be a list")
+        jobs = cat.queue(store, sqs(), os.environ["UPLOAD_QUEUE_URL"], catalogue(), indexed_ids(), [str(i) for i in ids])
+        return respond(200, {"jobs": jobs})
+    if path == "/api/catalogue/jobs" and method == "GET":
+        return respond(200, {"jobs": cat.list_jobs(store)[:100]})
+    return respond(404, {"error": "not found"})
+
+
 @lru_cache(maxsize=16)
-def upload_pages(upload_id: str) -> tuple[dict, list[str]]:
+def upload_pages(upload_id: str, part: int) -> tuple[str, list[str]]:
+    """(the section's file name, its page texts)."""
     import gzip
 
     from .. import uploads
 
     store = upload_store()
     meta = store.get_json(uploads.meta_key(upload_id)) or {}
-    return meta, json.loads(gzip.decompress(store.get_bytes(uploads.pages_key(upload_id))))
+    name = next((p["filename"] for p in meta.get("parts", []) if p["n"] == part), "manual.pdf")
+    return name, json.loads(gzip.decompress(store.get_bytes(uploads.text_key(upload_id, part))))["texts"]
 
 
 def upload_article(vehicle_id: str, key: str) -> dict:
@@ -137,8 +186,9 @@ def upload_article(vehicle_id: str, key: str) -> dict:
     info = engine().page_info(vehicle_id, [key]).get(key)
     if info is None:  # fail closed: only pages that belong to this vehicle
         return respond(404, {"error": "page not in this vehicle's manuals"})
-    meta, texts = upload_pages(m.group(1))
-    html = uploads.page_html(upload_store(), m.group(1), int(m.group(2)), meta.get("filename", "manual.pdf"), texts)
+    upload_id, part, n = m.group(1), int(m.group(2)), int(m.group(3))
+    filename, texts = upload_pages(upload_id, part)
+    html = uploads.page_html(upload_store(), upload_id, part, n, filename, texts)
     return respond(200, {"key": key, "path": info["path"], "from_other_variant": False, "images": [], "html": html})
 
 
@@ -255,7 +305,7 @@ def route(method: str, path: str, params: dict, event: dict) -> dict:
         if path == "/api/config" and method == "GET":
             from .. import rego
 
-            return respond(200, {"rego_lookup": rego.enabled(), "uploads": uploads_on()})
+            return respond(200, {"rego_lookup": rego.enabled(), "uploads": uploads_on(), "catalogue": catalogue_on()})
         if path == "/api/rego" and method == "POST":
             from .. import rego
 
@@ -292,6 +342,8 @@ def route(method: str, path: str, params: dict, event: dict) -> dict:
             events = engine().chat_stream(body.get("vehicle_id", ""), question, **args)
             return {"statusCode": 200, "headers": {"content-type": "application/x-ndjson", "cache-control": "no-store"},
                     "stream": _event_lines(events)}
+        if path.startswith("/api/catalogue"):
+            return catalogue_route(method, path, params, event)
         if path.startswith("/api/uploads"):
             return upload_route(method, path, event)
         if path == "/api/toc" and method == "GET":
@@ -353,6 +405,9 @@ def upload_route(method: str, path: str, event: dict) -> dict:
         return respond(200, {"uploads": uploads.list_uploads(store), "max_mb": uploads.MAX_BYTES // (1024 * 1024)})
     if path == "/api/uploads" and method == "POST":
         return respond(200, uploads.start(store, engine(), _body(event)))
+    m = re.fullmatch(r"/api/uploads/([0-9a-f]{12})/parts", path)
+    if m and method == "POST":
+        return respond(200, uploads.add_parts(store, m.group(1), _body(event)))
     m = re.fullmatch(r"/api/uploads/([0-9a-f]{12})(/process)?", path)
     if m and method == "POST" and m.group(2):
         return respond(200, uploads.queue_job(store, sqs(), os.environ["UPLOAD_QUEUE_URL"], m.group(1), "process"))

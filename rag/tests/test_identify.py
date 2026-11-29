@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import unittest
 
-from test_uploads import V1, FakeEmbed, IndexFixture
+from test_uploads import V1, FakeEmbed, IndexFixture, as_embed
 
 from mechanic_rag import ask, identify, uploads
 
@@ -84,7 +84,7 @@ class DetectOnUploadTest(IndexFixture):
         m = self.upload(["TEST CAR 2010 2.2 WORKSHOP MANUAL", "Cabin filter part number 87139-02020"], {"filename": "scan01.pdf", "size": 10})
         self.assertEqual((m["vehicle_id"], m["vehicle_label"]), ("", ""))
         chat = FakeChat(said("Test", "Car", 2009, 2011, "2.2L", evidence="TEST CAR 2010 2.2"))
-        done = uploads.process(self.store, m["id"], self.db, embed_client=FakeEmbed(), workdir=self.dir, log=lambda s: None,
+        done = uploads.process(self.store, m["id"], self.db, embed=as_embed(FakeEmbed()), workdir=self.dir, log=lambda s: None,
                                chat_client=chat, chat_model="claude")
         self.assertEqual((done["status"], done["vehicle_id"], done["vehicle_label"]), ("ready", V1, "2010 Test Car 2.2"))
         self.assertEqual((done["detected"]["matched"], done["detected"]["evidence"]), ("catalogue", "TEST CAR 2010 2.2"))
@@ -96,7 +96,7 @@ class DetectOnUploadTest(IndexFixture):
 
     def test_unknown_vehicle_becomes_a_new_catalogue_entry(self):
         m = self.upload(["2016 Toyota Hilux 2.8 diesel repair manual"], {"filename": "h.pdf", "size": 10})
-        done = uploads.process(self.store, m["id"], self.db, embed_client=FakeEmbed(), workdir=self.dir, log=lambda s: None,
+        done = uploads.process(self.store, m["id"], self.db, embed=as_embed(FakeEmbed()), workdir=self.dir, log=lambda s: None,
                                chat_client=FakeChat(said("Toyota", "Hilux", 2016, 0, "2.8L diesel")), chat_model="claude")
         engine = ask.Engine(self.db)
         self.assertEqual(engine.vehicle(done["vehicle_id"])["label"], "2016 Toyota Hilux 2.8L diesel")

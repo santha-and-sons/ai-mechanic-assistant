@@ -1,23 +1,32 @@
-"""Manuals uploaded by users: PDF -> page text -> chunks -> vectors -> added to the live index.
+"""Manuals uploaded by users: PDFs -> page text -> chunks -> vectors -> added to the live index.
+
+A manual is one or more PDFs: manufacturers often publish a workshop manual as many section PDFs
+(engine, brakes, wiring...), so an upload takes them together, in order, as the sections of one
+manual, and more sections can be added later.
+
+Storage (one folder per manual, keyed by its id; the vehicle is recorded in manual.json):
+    uploads/<id>/manual.json          title, sections (parts) in order, vehicle, status
+    uploads/<id>/source/<nn>.pdf      each section's PDF as uploaded (01, 02, ...)
+    uploads/<id>/text/<nn>.json.gz    each section's page text and bookmarks, read once (OCR included)
+    uploads/<id>/rows.jsonl.gz        the index rows with vectors, to add back after a rebuild
+Page keys are up_<id>_<nn>_p<page>, so pages keep their section and page number; in the Manual
+tab they are Uploaded manuals / <title> / <nn section> / Page 0001.
 
 Flow (the app and the worker Lambda share this module):
-1. POST /api/uploads {filename, size}: the app writes uploads/<id>/meta.json and returns a
-   presigned S3 POST; the browser sends the PDF straight to S3 as uploads/<id>/source.pdf (up to
-   MAX_BYTES). Nothing else is asked: the worker works out which vehicle it is for (identify.py).
+1. POST /api/uploads {parts: [{filename, size}, ...]}: the app writes manual.json and returns a
+   presigned S3 POST per section; the browser sends each PDF straight to S3 (up to MAX_BYTES each).
+   Nothing else is asked: the worker works out which vehicle it is for (identify.py).
 2. POST /api/uploads/<id>/process: the app queues a job on an SQS FIFO queue with a single
    message group, so jobs run one at a time (the index must have a single writer).
-3. The worker (app/worker.py) runs `process`: text per page with pypdf; if many pages have no
-   text (a scanned manual), Amazon Textract reads the PDF and fills those pages in. Pages are
-   given to Claude to name the vehicle (matched to the catalogue, or a new catalogue vehicle),
-   chunked like LEMON articles, embedded with the index's Cohere model and appended to
-   `chunks` and `vehicle_pages` (and `vehicles`, for a vehicle that is not in the catalogue).
-   Uploaded pages appear in the Manual tab under "Uploaded manuals / <file>".
-4. DELETE /api/uploads/<id>: queued the same way; the worker removes the rows.
+3. The worker (app/worker.py) runs `process`: text per page with pypdf; a section whose pages
+   are mostly empty (a scan) goes through Amazon Textract. Claude names the vehicle (matched to
+   the catalogue, or a new catalogue vehicle). Pages are chunked like LEMON articles, embedded
+   with the index's Cohere model (reusing the vector store) and added to `chunks` and
+   `vehicle_pages` (and `vehicles`, for a vehicle that is not in the catalogue). Long jobs stop
+   before the Lambda limit and queue themselves again; read sections and vectors are kept.
+4. POST /api/uploads/<id>/parts adds sections to a manual (then process again); DELETE removes it.
 
 Uploads are shared: everyone with the app password can search and browse them.
-
-Each upload's index rows (with vectors) are kept at uploads/<id>/rows.jsonl.gz, so after the
-index is rebuilt from LEMON they can be added back without re-embedding:
 
     python -m mechanic_rag.uploads replay --bucket <bucket> --db s3://<bucket>/indexes/<name>
 """
@@ -39,14 +48,15 @@ from .ingest import norm_hash, split_text
 
 PREFIX = "uploads/"
 MAX_BYTES = 300 * 1024 * 1024   # per PDF (Textract's async limit is 500 MB)
-MAX_PAGES = 3000                # Textract's async page limit
+MAX_PARTS = 60                  # sections per manual
+MAX_PAGES = 3000                # per PDF (Textract's async page limit)
 EMPTY_PAGE_CHARS = 30           # a page with less text than this is probably a scan
 OCR_SHARE = 0.2                 # ...and if this share of pages is, the PDF goes through Textract
-EMBED_RPM = 12                  # Cohere Embed allows 20 requests a minute here, shared with live queries
+STOP_SECONDS = 120              # stop and queue again when the Lambda has less time left than this
 FOLDER = "Uploaded manuals"
 KIND = "upload"
 ID_RE = re.compile(r"[0-9a-f]{12}")
-KEY_RE = re.compile(r"up_([0-9a-f]{12})_p(\d{4,5})")
+KEY_RE = re.compile(r"up_([0-9a-f]{12})_(\d{2})_p(\d{4})")
 ACTIVE = ("waiting", "queued", "processing", "deleting")
 
 
@@ -63,23 +73,23 @@ def now() -> str:
 
 
 def meta_key(upload_id: str) -> str:
-    return f"{PREFIX}{upload_id}/meta.json"
+    return f"{PREFIX}{upload_id}/manual.json"
 
 
-def source_key(upload_id: str) -> str:
-    return f"{PREFIX}{upload_id}/source.pdf"
+def source_key(upload_id: str, part: int) -> str:
+    return f"{PREFIX}{upload_id}/source/{part:02d}.pdf"
 
 
-def pages_key(upload_id: str) -> str:
-    return f"{PREFIX}{upload_id}/pages.json.gz"
+def text_key(upload_id: str, part: int) -> str:
+    return f"{PREFIX}{upload_id}/text/{part:02d}.json.gz"
 
 
 def rows_key(upload_id: str) -> str:
     return f"{PREFIX}{upload_id}/rows.jsonl.gz"
 
 
-def page_key(upload_id: str, n: int) -> str:
-    return f"up_{upload_id}_p{n:04d}"
+def page_key(upload_id: str, part: int, n: int) -> str:
+    return f"up_{upload_id}_{part:02d}_p{n:04d}"
 
 
 def check_id(upload_id: str) -> str:
@@ -122,10 +132,19 @@ class S3Store:
         except Exception:
             return None
 
+    def list_keys(self, prefix: str) -> list[str]:
+        keys = []
+        for page in self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=prefix):
+            keys += [o["Key"] for o in page.get("Contents", [])]
+        return keys
+
+    def delete(self, key: str) -> None:
+        self.s3.delete_object(Bucket=self.bucket, Key=key)
+
     def meta_keys(self) -> list[str]:
         keys = []
         for page in self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=PREFIX):
-            keys += [o["Key"] for o in page.get("Contents", []) if o["Key"].endswith("/meta.json")]
+            keys += [o["Key"] for o in page.get("Contents", []) if o["Key"].endswith("/manual.json")]
         return keys
 
     def presigned_post(self, key: str, max_bytes: int) -> dict:
@@ -175,13 +194,42 @@ def new_vehicle(d: dict) -> dict:
             "engine": engine, "root_uri_table": "", "root_link_table": "", "chunks_total": 0, "chunks_indexed": 0}
 
 
+def _parts(body: dict) -> list[dict]:
+    """The PDFs of a request, validated: [{filename, size}], at least one."""
+    parts = body.get("parts")
+    if parts is None and body.get("filename"):  # one PDF
+        parts = [{"filename": body.get("filename"), "size": body.get("size")}]
+    if not isinstance(parts, list) or not parts:
+        raise ValueError("choose at least one PDF")
+    out = []
+    for p in parts:
+        size = int((p or {}).get("size") or 0)
+        if not 0 < size <= MAX_BYTES:
+            raise ValueError(f"each PDF must be under {MAX_BYTES // (1024 * 1024)} MB")
+        out.append({"filename": clean_filename(str(p.get("filename") or "")), "size": size})
+    return out
+
+
+def manual_title(filenames: list[str]) -> str:
+    """A name for the manual from its files: the one file's name, or what the section files'
+    names have in common ("Hilux WSM - 01 Engine.pdf", "Hilux WSM - 02 Brakes.pdf" -> "Hilux WSM")."""
+    stems = [f[:-4] for f in filenames]
+    if len(stems) == 1:
+        return stems[0]
+    common = stems[0]
+    for s in stems[1:]:
+        while not s.startswith(common):
+            common = common[:-1]
+    common = re.sub(r"[\s_\-–.,(]*\d*$", "", common).strip()
+    return common if len(common) >= 4 else f"{stems[0]} (+{len(stems) - 1} sections)"
+
+
 def start(store, engine, body: dict) -> dict:
-    """Record a new upload; returns {upload, post} where post is the browser's S3 form. With no
-    vehicle_id or new_vehicle (what the page sends), the worker identifies the vehicle."""
-    filename = clean_filename(str(body.get("filename") or ""))
-    size = int(body.get("size") or 0)
-    if not 0 < size <= MAX_BYTES:
-        raise ValueError(f"the PDF must be under {MAX_BYTES // (1024 * 1024)} MB")
+    """Record a new manual; returns {upload, posts}: one browser S3 form per PDF, in order. With
+    no vehicle_id or new_vehicle (what the page sends), the worker identifies the vehicle."""
+    parts = _parts(body)
+    if len(parts) > MAX_PARTS:
+        raise ValueError(f"a manual can have at most {MAX_PARTS} PDFs")
     if body.get("new_vehicle"):
         vehicle = new_vehicle(body["new_vehicle"])
         vid, label, created = vehicle["vehicle_id"], vehicle["label"], vehicle
@@ -191,14 +239,33 @@ def start(store, engine, body: dict) -> dict:
         if not found:
             raise ValueError("unknown vehicle")
         label, created = found["label"], None
-    else:  # the usual case: the worker reads the PDF to find out
+    else:  # the usual case: the worker reads the PDFs to find out
         vid, label, created = "", "", None
     upload_id = secrets.token_hex(6)
-    meta = {"id": upload_id, "filename": filename, "size": size, "vehicle_id": vid, "vehicle_label": label,
-            "new_vehicle": created, "status": "waiting", "stage": "Waiting for the file", "created": now(),
-            "updated": now()}
+    meta = {"id": upload_id, "title": manual_title([p["filename"] for p in parts]),
+            "parts": [p | {"n": i + 1} for i, p in enumerate(parts)],
+            "filename": parts[0]["filename"], "size": sum(p["size"] for p in parts),
+            "vehicle_id": vid, "vehicle_label": label, "new_vehicle": created, "status": "waiting",
+            "stage": "Waiting for the files", "created": now(), "updated": now()}
     store.put_json(meta_key(upload_id), meta)
-    return {"upload": meta, "post": store.presigned_post(source_key(upload_id), MAX_BYTES)}
+    return {"upload": meta, "posts": [store.presigned_post(source_key(upload_id, p["n"]), MAX_BYTES) for p in meta["parts"]]}
+
+
+def add_parts(store, upload_id: str, body: dict) -> dict:
+    """More sections for a manual (after the ones it has); process it again once they are sent."""
+    meta = store.get_json(meta_key(check_id(upload_id)))
+    if not meta or meta.get("status") == "deleted":
+        raise ValueError("unknown upload")
+    if meta["status"] in ("queued", "processing", "deleting"):
+        raise ValueError(f"this manual is {meta['status']}; add sections when it is done")
+    parts = _parts(body)
+    have = meta["parts"]
+    if len(have) + len(parts) > MAX_PARTS:
+        raise ValueError(f"a manual can have at most {MAX_PARTS} PDFs")
+    new = [p | {"n": len(have) + i + 1} for i, p in enumerate(parts)]
+    meta = update(store, upload_id, parts=have + new, size=meta.get("size", 0) + sum(p["size"] for p in new),
+                  status="waiting", stage="Waiting for the new files", error="")
+    return {"upload": meta, "posts": [store.presigned_post(source_key(upload_id, p["n"]), MAX_BYTES) for p in new]}
 
 
 def queue_job(store, sqs, queue_url: str, upload_id: str, action: str) -> dict:
@@ -210,8 +277,9 @@ def queue_job(store, sqs, queue_url: str, upload_id: str, action: str) -> dict:
     if action == "process":
         if meta["status"] not in ("waiting", "failed"):
             raise ValueError(f"this upload is already {meta['status']}")
-        if not store.size(source_key(upload_id)):
-            raise ValueError("the file has not reached storage yet; upload it again")
+        missing = [p["filename"] for p in meta["parts"] if not store.size(source_key(upload_id, p["n"]))]
+        if missing:
+            raise ValueError(f"{len(missing)} file(s) have not reached storage yet ({', '.join(missing[:3])}); upload again")
         meta = update(store, upload_id, status="queued", stage="Queued", error="")
     elif action == "delete":
         if meta["status"] == "processing":
@@ -314,22 +382,30 @@ def needs_ocr(texts: list[str]) -> bool:
     return empty >= max(2, OCR_SHARE * len(texts))
 
 
-def ocr_pdf(textract, bucket: str, key: str, store, upload_id: str, time_left=lambda: 1e9,
+def _set_part(store, upload_id: str, part: int, **fields) -> dict:
+    meta = store.get_json(meta_key(upload_id)) or {}
+    for p in meta.get("parts", []):
+        if p["n"] == part:
+            p.update(fields)
+    return update(store, upload_id, parts=meta.get("parts", []))
+
+
+def ocr_pdf(textract, bucket: str, key: str, store, upload_id: str, part: int = 1, time_left=lambda: 1e9,
             poll: float = 5.0) -> dict[int, str]:
     """Page number (1-based) -> text, from Textract's async text detection. Resumable: the job id
-    is kept in meta.json, and Resume is raised when the worker is close to its time limit."""
+    is kept with the section in manual.json, and Resume is raised near the time limit."""
     meta = store.get_json(meta_key(upload_id)) or {}
-    job = meta.get("ocr_job")
+    job = next((p.get("ocr_job") for p in meta.get("parts", []) if p["n"] == part), "")
     if not job:
         job = textract.start_document_text_detection(
             DocumentLocation={"S3Object": {"Bucket": bucket, "Name": key}})["JobId"]
-        update(store, upload_id, ocr_job=job)
+        _set_part(store, upload_id, part, ocr_job=job)
     while True:
         r = textract.get_document_text_detection(JobId=job, MaxResults=1000)
         if r["JobStatus"] == "SUCCEEDED":
             break
         if r["JobStatus"] == "FAILED":
-            update(store, upload_id, ocr_job="")
+            _set_part(store, upload_id, part, ocr_job="")
             raise UploadError(f"the scanned pages could not be read ({r.get('StatusMessage', 'OCR failed')})")
         if time_left() < 90:
             raise Resume()
@@ -347,49 +423,39 @@ def ocr_pdf(textract, bucket: str, key: str, store, upload_id: str, time_left=la
 
 
 # -- chunks and vectors ----------------------------------------------------------------
-def page_chunks(upload_id: str, filename: str, n: int, text: str, section: str) -> list[dict]:
-    """Chunks of one PDF page (n is 1-based), shaped like the index's `chunks` rows."""
+def page_chunks(upload_id: str, title: str, part: int, label: str, n: int, text: str, section: str) -> list[dict]:
+    """Chunks of one page (n is 1-based within its section), shaped like the index's `chunks` rows.
+    label: the section's name ("" for a manual of one PDF)."""
     if len(text) < EMPTY_PAGE_CHARS:
         return []
-    stem = filename[:-4]
-    sec = f"{FOLDER} / {stem}" + (f" / {section}" if section else "")
-    title = f"Page {n}"
+    sec = " / ".join(x for x in (FOLDER, title, label, section) if x)
+    name = f"Page {n}"
     paragraphs = text if "\n\n" in text else text.replace("\n", "\n\n")
     pieces = split_text(paragraphs)
     out = []
     for i, piece in enumerate(pieces):
-        label = f"{title} (part {i + 1} of {len(pieces)})" if len(pieces) > 1 else title
-        embed_text = f"{sec} / {label}\n\n{piece}"
-        out.append({"chunk_id": norm_hash(embed_text), "page_key": page_key(upload_id, n), "kind": KIND,
-                    "title": label, "section": sec, "text": piece, "embed_text": embed_text, "image_ids": []})
+        lab = f"{name} (part {i + 1} of {len(pieces)})" if len(pieces) > 1 else name
+        embed_text = f"{sec} / {lab}\n\n{piece}"
+        out.append({"chunk_id": norm_hash(embed_text), "page_key": page_key(upload_id, part, n), "kind": KIND,
+                    "title": lab, "section": sec, "text": piece, "embed_text": embed_text, "image_ids": []})
     return out
 
 
-def page_path(filename: str, n: int) -> str:
-    """Manual-tab path: Uploaded manuals / <file> / Page 0001 (zero-padded so pages sort)."""
-    return f"{quote(FOLDER)}/{quote(filename, safe='')}/{quote(f'Page {n:04d}')}"
+def part_label(meta: dict, part: dict) -> str:
+    """A section's name in paths and chunks: '01 Engine Mechanical' ('' for a one-PDF manual)."""
+    if len(meta["parts"]) == 1:
+        return ""
+    stem = part["filename"][:-4]
+    title = meta.get("title", "")
+    if title and stem.startswith(title) and len(stem) > len(title):
+        stem = stem[len(title):].strip(" -_–.,") or stem
+    return f"{part['n']:02d} {stem}"
 
 
-def embed_all(client, texts: list[str], progress=lambda done, total: None, rpm: float = EMBED_RPM) -> list[list[float]]:
-    from .embed import COHERE, COHERE_BATCH, embed_texts
-
-    size = COHERE_BATCH if COHERE else 1
-    out: list[list[float]] = []
-    next_call = time.monotonic()
-    for i in range(0, len(texts), size):
-        if rpm:
-            time.sleep(max(0.0, next_call - time.monotonic()))
-            next_call = time.monotonic() + 60 / rpm
-        for attempt in range(8):
-            try:
-                out += embed_texts(client, texts[i:i + size])
-                break
-            except Exception as e:
-                if "Throttling" not in f"{type(e).__name__} {e}" or attempt == 7:
-                    raise
-                time.sleep(10 * (attempt + 1))
-        progress(len(out), len(texts))
-    return out
+def page_path(title: str, label: str, n: int) -> str:
+    """Manual-tab path: Uploaded manuals / <title> / [<nn section> /] Page 0001 (pages sort)."""
+    segs = [FOLDER, title] + ([label] if label else []) + [f"Page {n:04d}"]
+    return "/".join(quote(s, safe="") for s in segs)
 
 
 # -- the index -------------------------------------------------------------------------
@@ -457,61 +523,110 @@ def remove_from_index(db_uri: str, meta: dict, drop_vehicle: bool = True) -> int
 
 
 # -- the worker's job ---------------------------------------------------------------------
-def process(store, upload_id: str, db_uri: str, *, embed_client, textract=None, workdir: Path = Path("/tmp"),
-            time_left=lambda: 1e9, log=print, chat_client=None, chat_model: str = "") -> dict:
-    """Read, identify (when no vehicle was given), chunk, embed and index one uploaded PDF.
-    chat_client: Bedrock runtime for naming the vehicle (None: the file name is used).
-    Returns the final meta."""
-    check_id(upload_id)
-    meta = store.get_json(meta_key(upload_id))
-    if not meta or meta.get("status") in ("deleting", "deleted"):
-        return meta or {}
-    meta = update(store, upload_id, status="processing", stage="Reading the PDF", error="")
-    path = workdir / f"{upload_id}.pdf"
+def read_part(store, meta: dict, part: dict, *, textract, workdir: Path, time_left) -> dict:
+    """One section's page text and bookmarks, read once and kept in S3 (OCR when it is a scan)."""
+    upload_id, n = meta["id"], part["n"]
+    if store.size(text_key(upload_id, n)):
+        return json.loads(gzip.decompress(store.get_bytes(text_key(upload_id, n))))
+    path = workdir / f"{upload_id}-{n:02d}.pdf"
     try:
-        store.download(source_key(upload_id), path)
-        texts, sections = read_pdf(path)
+        store.download(source_key(upload_id, n), path)
+        try:
+            texts, sections = read_pdf(path)
+        except UploadError as e:
+            raise UploadError(f"{part['filename']}: {e}") from None
         ocr_pages = 0
         if needs_ocr(texts):
             if textract is None:
-                raise UploadError("this PDF is a scan and text recognition (OCR) is not available")
-            update(store, upload_id, stage=f"Reading scanned pages (OCR), {len(texts)} pages")
-            ocr = ocr_pdf(textract, store.bucket, source_key(upload_id), store, upload_id, time_left)
+                raise UploadError(f"{part['filename']} is a scan and text recognition (OCR) is not available")
+            update(store, upload_id, stage=f"Reading scanned pages (OCR): {part['filename']}, {len(texts)} pages")
+            ocr = ocr_pdf(textract, store.bucket, source_key(upload_id, n), store, upload_id, n, time_left)
             for i, t in enumerate(texts):
                 if len(t) < EMPTY_PAGE_CHARS and len(ocr.get(i + 1, "")) > len(t):
                     texts[i] = ocr[i + 1]
                     ocr_pages += len(texts[i]) >= EMPTY_PAGE_CHARS  # pages OCR made searchable
-        chunks = [c for i, t in enumerate(texts) for c in page_chunks(upload_id, meta["filename"], i + 1, t, sections[i])]
-        if not chunks:
-            raise UploadError("no readable text was found in this PDF")
+        data = {"texts": texts, "sections": sections, "ocr_pages": ocr_pages, "title": pdf_title(path)}
+        store.put_bytes(text_key(upload_id, n), gzip.compress(json.dumps(data).encode()))
+        _set_part(store, upload_id, n, pages=len(texts), ocr_pages=ocr_pages, ocr_job="")
+        return data
+    finally:
+        path.unlink(missing_ok=True)
+
+
+def manual_pages(meta: dict, parts: dict) -> tuple[list[dict], list[dict]]:
+    """(chunks, vehicle_pages rows) of a manual from its sections' text."""
+    chunks, page_rows = [], []
+    for p in meta["parts"]:
+        data, label = parts[p["n"]], part_label(meta, p)
+        for i, t in enumerate(data["texts"]):
+            chunks += page_chunks(meta["id"], meta["title"], p["n"], label, i + 1, t, data["sections"][i])
+            if len(t) >= EMPTY_PAGE_CHARS:
+                page_rows.append({"vehicle_id": meta["vehicle_id"], "page_key": page_key(meta["id"], p["n"], i + 1),
+                                  "path": page_path(meta["title"], label, i + 1), "from_other_variant": False})
+    return chunks, page_rows
+
+
+def process(store, upload_id: str, db_uri: str, *, embed, textract=None, workdir: Path = Path("/tmp"),
+            time_left=lambda: 1e9, log=print, chat_client=None, chat_model: str = "", vector_store: str = "") -> dict:
+    """Read every section, identify the vehicle (when none was given), chunk, embed and index one
+    uploaded manual. embed(texts) -> vectors; vector_store: reuse and keep vectors there (so a
+    resumed job pays for nothing twice). chat_client: Bedrock runtime for naming the vehicle (None:
+    the file name is used). Raises Resume near the time limit. Returns the final manual."""
+    from . import vectorstore
+
+    check_id(upload_id)
+    meta = store.get_json(meta_key(upload_id))
+    if not meta or meta.get("status") in ("deleting", "deleted"):
+        return meta or {}
+    meta = update(store, upload_id, status="processing", stage="Reading the PDFs", error="")
+    try:
+        parts = {}
+        for i, p in enumerate(meta["parts"]):
+            if len(meta["parts"]) > 1:
+                update(store, upload_id, stage=f"Reading section {i + 1} of {len(meta['parts'])}: {p['filename']}")
+            parts[p["n"]] = read_part(store, meta, p, textract=textract, workdir=workdir, time_left=time_left)
+            if time_left() < STOP_SECONDS and i + 1 < len(meta["parts"]):
+                raise Resume()
+        meta = store.get_json(meta_key(upload_id))
+        all_texts = [t for p in meta["parts"] for t in parts[p["n"]]["texts"]]
+        if not any(len(t) >= EMPTY_PAGE_CHARS for t in all_texts):
+            raise UploadError("no readable text was found in these PDFs")
         if not meta.get("vehicle_id"):
             from . import identify
 
             update(store, upload_id, stage="Working out which vehicle this manual is for")
-            who = identify.identify(chat_client, chat_model, meta["filename"], pdf_title(path), texts, sections,
+            names = ", ".join(p["filename"] for p in meta["parts"])[:400]
+            first = parts[meta["parts"][0]["n"]]
+            who = identify.identify(chat_client, chat_model, names, first.get("title", ""), all_texts,
+                                    [s for p in meta["parts"] for s in parts[p["n"]]["sections"]],
                                     catalogue(db_uri), log=log)
             meta = update(store, upload_id, **who)
             log(f"upload {upload_id}: {who['vehicle_label']!r} ({who['detected'].get('matched')}, "
                 f"{who['detected'].get('confidence')})")
-        store.put_bytes(pages_key(upload_id), gzip.compress(json.dumps(texts).encode()))
+        chunks, page_rows = manual_pages(meta, parts)
 
-        def progress(done, total):
-            update(store, upload_id, stage=f"Making the pages searchable: {done} of {total} passages")
+        def progress(done, todo, reused):
+            if done % 480 == 0 or done == todo:
+                update(store, upload_id, stage=f"Making the pages searchable: {done:,} of {todo:,} new passages")
 
-        progress(0, len(chunks))
-        vectors = embed_all(embed_client, [c["embed_text"] for c in chunks], progress)
-        rows = [c | {"vehicle_ids": [meta["vehicle_id"]], "vector": v} for c, v in zip(chunks, vectors)]
-        page_rows = [{"vehicle_id": meta["vehicle_id"], "page_key": page_key(upload_id, i + 1),
-                      "path": page_path(meta["filename"], i + 1), "from_other_variant": False}
-                     for i, t in enumerate(texts) if len(t) >= EMPTY_PAGE_CHARS]
+        try:
+            vectors, reused, embedded = vectorstore.embed_missing(
+                vector_store, {c["chunk_id"]: c["embed_text"] for c in chunks}, embed,
+                should_stop=lambda: time_left() < STOP_SECONDS, progress=progress)
+        except vectorstore.Stopped:
+            raise Resume() from None
+        rows = [c | {"vehicle_ids": [meta["vehicle_id"]], "vector": [float(x) for x in vectors[c["chunk_id"]]]}
+                for c in chunks]
         update(store, upload_id, stage="Adding to the search index")
         add_to_index(db_uri, meta, rows, page_rows)
         store.put_bytes(rows_key(upload_id), gzip.compress("".join(json.dumps(r) + "\n" for r in rows).encode()))
-        log(f"upload {upload_id}: {len(texts)} pages, {len(rows)} chunks, {ocr_pages} OCR pages")
-        return update(store, upload_id, status="ready", stage="Ready", pages=len(texts), pages_indexed=len(page_rows),
-                      chunks=len(rows), ocr_pages=ocr_pages, ocr_job="")
+        ocr_pages = sum(parts[p["n"]].get("ocr_pages", 0) for p in meta["parts"])
+        log(f"upload {upload_id}: {len(meta['parts'])} PDFs, {len(all_texts)} pages, {len(rows)} chunks "
+            f"({reused} reused), {ocr_pages} OCR pages")
+        return update(store, upload_id, status="ready", stage="Ready", pages=len(all_texts), pages_indexed=len(page_rows),
+                      chunks=len(rows), ocr_pages=ocr_pages)
     except Resume:
-        update(store, upload_id, status="queued", stage="Reading scanned pages (OCR), still going")
+        update(store, upload_id, status="queued", stage="Still going: continuing shortly")
         raise
     except UploadError as e:
         return update(store, upload_id, status="failed", stage="Failed", error=str(e))
@@ -519,8 +634,6 @@ def process(store, upload_id: str, db_uri: str, *, embed_client, textract=None, 
         update(store, upload_id, status="failed", stage="Failed",
                error=f"Processing failed ({type(e).__name__}); try again, and if it keeps failing the file may be unusual.")
         raise
-    finally:
-        path.unlink(missing_ok=True)
 
 
 def delete(store, upload_id: str, db_uri: str) -> dict:
@@ -531,28 +644,25 @@ def delete(store, upload_id: str, db_uri: str) -> dict:
     return update(store, upload_id, status="deleted", stage="Deleted")
 
 
-def page_html(store, upload_id: str, n: int, filename: str, texts: list[str]) -> str:
+def page_html(store, upload_id: str, part: int, n: int, filename: str, texts: list[str]) -> str:
     """One uploaded page as simple HTML, with a link to the original PDF at that page."""
     text = texts[n - 1] if 0 < n <= len(texts) else ""
     paras = "".join(f"<p>{html.escape(p)}</p>" for p in text.split("\n") if p.strip())
-    url = store.presigned_get(source_key(upload_id), filename) + f"#page={n}"
+    url = store.presigned_get(source_key(upload_id, part), filename) + f"#page={n}"
     return (f'<p class="upl-src"><a href="{html.escape(url)}" target="_blank" rel="noopener">'
-            f"Open page {n} of the original PDF</a> (diagrams and layout are only in the original)</p>{paras}")
+            f"Open page {n} of {html.escape(filename)}</a> (diagrams and layout are only in the original)</p>{paras}")
 
 
 def replay(store, db_uri: str, log=print) -> int:
-    """Add every ready upload back into a rebuilt index from its saved rows (no re-embedding)."""
+    """Add every ready manual back into a rebuilt index from its saved rows (no re-embedding)."""
     n = 0
     for meta in list_uploads(store):
         if meta.get("status") != "ready":
             continue
         rows = [json.loads(line) for line in gzip.decompress(store.get_bytes(rows_key(meta["id"]))).decode().splitlines()]
-        texts = json.loads(gzip.decompress(store.get_bytes(pages_key(meta["id"]))))
-        page_rows = [{"vehicle_id": meta["vehicle_id"], "page_key": page_key(meta["id"], i + 1),
-                      "path": page_path(meta["filename"], i + 1), "from_other_variant": False}
-                     for i, t in enumerate(texts) if len(t) >= EMPTY_PAGE_CHARS]
-        add_to_index(db_uri, meta, rows, page_rows)
-        log(f"re-added {meta['filename']} ({len(rows)} chunks) for {meta['vehicle_label']}")
+        parts = {p["n"]: json.loads(gzip.decompress(store.get_bytes(text_key(meta["id"], p["n"])))) for p in meta["parts"]}
+        add_to_index(db_uri, meta, rows, manual_pages(meta, parts)[1])
+        log(f"re-added {meta['title']} ({len(meta['parts'])} PDFs, {len(rows)} chunks) for {meta['vehicle_label']}")
         n += 1
     return n
 
@@ -570,7 +680,7 @@ def main(argv: list[str] | None = None) -> None:
         print(f"re-added {replay(store, args.db)} uploads")
     else:
         for m in list_uploads(store):
-            print(f"{m['id']}  {m['status']:<10} {m['filename']}  ({m['vehicle_label']})")
+            print(f"{m['id']}  {m['status']:<10} {m['title']} ({len(m['parts'])} PDFs)  ({m['vehicle_label']})")
 
 
 if __name__ == "__main__":

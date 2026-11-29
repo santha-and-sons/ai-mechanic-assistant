@@ -88,3 +88,54 @@ def put(uri: str, ids, vectors) -> int:
 def count(uri: str) -> int:
     table = _open(uri)
     return 0 if table is None else table.count_rows()
+
+
+class Stopped(Exception):
+    """embed_missing stopped early (should_stop said so); what it embedded so far is saved."""
+
+    def __init__(self, done: int, todo: int, reused: int):
+        super().__init__(f"stopped at {done} of {todo} ({reused} reused)")
+        self.done, self.todo, self.reused = done, todo, reused
+
+
+def embed_missing(uri: str, texts: dict, embed, *, should_stop=lambda: False,
+                  progress=lambda done, todo, reused: None, save_every: int = 1920):
+    """Vectors for {chunk_id: text}: taken from the store at `uri` where it has them, the rest made
+    with `embed(texts) -> vectors` and saved to the store as they come (so a job that stops and
+    starts again pays for nothing twice). `uri` empty: no store, everything is embedded.
+    Returns (vectors {chunk_id: array}, reused, embedded); raises Stopped when should_stop()."""
+    import numpy as np
+
+    from .embed import COHERE, COHERE_BATCH
+
+    ids = list(texts)
+    vectors: dict = {}
+    if uri:
+        found_ids, found = get(uri, ids)
+        vectors = {c: found[i] for i, c in enumerate(found_ids)}
+    todo = [c for c in ids if c not in vectors]
+    reused = len(ids) - len(todo)
+    new_ids: list[str] = []
+    new_vecs: list = []
+
+    def save():
+        if uri and new_ids:
+            put(uri, new_ids, np.asarray(new_vecs, dtype=np.float32))
+        new_ids.clear()
+        new_vecs.clear()
+
+    size = COHERE_BATCH if COHERE else 1
+    for i in range(0, len(todo), size):
+        if should_stop():
+            save()
+            raise Stopped(i, len(todo), reused)
+        part = todo[i:i + size]
+        for cid, vec in zip(part, embed([texts[c] for c in part])):
+            vectors[cid] = np.asarray(vec, dtype=np.float32)
+            new_ids.append(cid)
+            new_vecs.append(vec)
+        if len(new_ids) >= save_every:
+            save()
+        progress(i + len(part), len(todo), reused)
+    save()
+    return vectors, reused, len(todo)

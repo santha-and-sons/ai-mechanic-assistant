@@ -61,6 +61,13 @@ class FakeEmbed:
         return {"body": io.BytesIO(json.dumps({"embeddings": {"float": [fake_vector(t) for t in texts]}}).encode())}
 
 
+def as_embed(fake):
+    """A FakeEmbed (Bedrock stand-in) as the embed(texts) -> vectors callable process takes."""
+    from mechanic_rag.embed import embed_texts
+
+    return lambda texts: embed_texts(fake, texts)
+
+
 class FakeTextract:
     def __init__(self, pages: dict[int, list[str]], status="SUCCEEDED"):
         self.pages, self.status, self.started = pages, status, 0
@@ -104,7 +111,13 @@ class FakeStore:
         return len(self.objects[key]) if key in self.objects else None
 
     def meta_keys(self):
-        return [k for k in self.objects if k.endswith("/meta.json")]
+        return [k for k in self.objects if k.endswith("/manual.json")]
+
+    def list_keys(self, prefix):
+        return sorted(k for k in self.objects if k.startswith(prefix))
+
+    def delete(self, key):
+        self.objects.pop(key, None)
 
     def presigned_post(self, key, max_bytes):
         return {"url": "https://s3.example", "fields": {"key": key, "Content-Type": "application/pdf"}}
@@ -151,16 +164,27 @@ class PdfTest(unittest.TestCase):
         self.assertTrue(uploads.needs_ocr(["", ""]))
 
     def test_page_chunks(self):
-        self.assertEqual(uploads.page_chunks("0" * 12, "Hilux.pdf", 3, "short", ""), [])
+        self.assertEqual(uploads.page_chunks("0" * 12, "Hilux", 1, "", 3, "short", ""), [])
         long = "\n".join(f"Step {i}: remove bolt {i} and keep it safe for later." for i in range(80))
-        cs = uploads.page_chunks("0" * 12, "Hilux Workshop.pdf", 12, long, "Brakes / Front")
+        cs = uploads.page_chunks("0" * 12, "Hilux Workshop", 1, "", 12, long, "Brakes / Front")
         self.assertGreater(len(cs), 1)
-        self.assertTrue(all(c["page_key"] == "up_000000000000_p0012" and c["kind"] == "upload" for c in cs))
+        self.assertTrue(all(c["page_key"] == "up_000000000000_01_p0012" and c["kind"] == "upload" for c in cs))
         self.assertEqual(cs[0]["section"], "Uploaded manuals / Hilux Workshop / Brakes / Front")
         self.assertEqual(cs[0]["title"], f"Page 12 (part 1 of {len(cs)})")
         self.assertTrue(cs[0]["embed_text"].startswith("Uploaded manuals / Hilux Workshop / Brakes / Front / Page 12"))
         self.assertTrue(all(len(c["text"]) <= 1800 for c in cs))
-        self.assertEqual(uploads.page_path("Hilux Workshop.pdf", 12), "Uploaded%20manuals/Hilux%20Workshop.pdf/Page%200012")
+        self.assertEqual(uploads.page_path("Hilux Workshop", "", 12), "Uploaded%20manuals/Hilux%20Workshop/Page%200012")
+        sec = uploads.page_chunks("0" * 12, "Hilux WSM", 2, "02 Brakes", 5, long, "Front")
+        self.assertEqual((sec[0]["page_key"], sec[0]["section"]), ("up_000000000000_02_p0005", "Uploaded manuals / Hilux WSM / 02 Brakes / Front"))
+        self.assertEqual(uploads.page_path("Hilux WSM", "02 Brakes", 5), "Uploaded%20manuals/Hilux%20WSM/02%20Brakes/Page%200005")
+
+    def test_manual_title_and_section_names(self):
+        self.assertEqual(uploads.manual_title(["Hilux.pdf"]), "Hilux")
+        self.assertEqual(uploads.manual_title(["Hilux WSM - 01 Engine.pdf", "Hilux WSM - 02 Brakes.pdf"]), "Hilux WSM")
+        self.assertEqual(uploads.manual_title(["engine.pdf", "brakes.pdf"]), "engine (+1 sections)")
+        meta = {"title": "Hilux WSM", "parts": [{"n": 1, "filename": "Hilux WSM - 01 Engine.pdf"}, {"n": 2, "filename": "brakes.pdf"}]}
+        self.assertEqual([uploads.part_label(meta, p) for p in meta["parts"]], ["01 01 Engine", "02 brakes"])
+        self.assertEqual(uploads.part_label({"parts": [{"n": 1, "filename": "a.pdf"}]}, {"n": 1, "filename": "a.pdf"}), "")
 
 
 class StartTest(unittest.TestCase):
@@ -180,15 +204,33 @@ class StartTest(unittest.TestCase):
         m = r["upload"]
         self.assertEqual((m["filename"], m["status"], m["vehicle_label"]), ("Hilux.PDF", "waiting", "2014 Toyota Hilux 2.8"))
         self.assertRegex(m["vehicle_id"], r"^[0-9a-f]{16}$")
-        self.assertEqual(r["post"]["fields"]["key"], f"uploads/{m['id']}/source.pdf")
-        self.assertEqual(store.get_json(f"uploads/{m['id']}/meta.json")["status"], "waiting")
+        self.assertEqual(r["posts"][0]["fields"]["key"], f"uploads/{m['id']}/source/01.pdf")
+        self.assertEqual(store.get_json(f"uploads/{m['id']}/manual.json")["status"], "waiting")
+
+    def test_a_manual_of_several_pdfs(self):
+        store = FakeStore()
+        parts = [{"filename": f"Hilux WSM - 0{i} {n}.pdf", "size": 10} for i, n in enumerate(["Engine", "Brakes"], 1)]
+        r = uploads.start(store, FakeEngine(), {"parts": parts})
+        m = r["upload"]
+        self.assertEqual((m["title"], [p["n"] for p in m["parts"]], m["vehicle_id"]), ("Hilux WSM", [1, 2], ""))
+        self.assertEqual([p["fields"]["key"] for p in r["posts"]], [f"uploads/{m['id']}/source/01.pdf", f"uploads/{m['id']}/source/02.pdf"])
+        with self.assertRaisesRegex(ValueError, "at most"):
+            uploads.start(store, FakeEngine(), {"parts": [{"filename": "a.pdf", "size": 1}] * (uploads.MAX_PARTS + 1)})
+        with self.assertRaisesRegex(ValueError, "at least one"):
+            uploads.start(store, FakeEngine(), {"parts": []})
+        more = uploads.add_parts(store, m["id"], {"parts": [{"filename": "Hilux WSM - 03 Wiring.pdf", "size": 5}]})
+        self.assertEqual([p["n"] for p in more["upload"]["parts"]], [1, 2, 3])
+        self.assertEqual(more["posts"][0]["fields"]["key"], f"uploads/{m['id']}/source/03.pdf")
+        store.objects[uploads.source_key(m["id"], 1)] = b"%PDF"
+        with self.assertRaisesRegex(ValueError, "2 file"):
+            uploads.queue_job(store, FakeSQS(), "q", m["id"], "process")
 
     def test_queue_needs_the_file_and_sends_one_group(self):
         store, sqs = FakeStore(), FakeSQS()
         m = uploads.start(store, FakeEngine(), {"filename": "m.pdf", "size": 10, "vehicle_id": V1})["upload"]
         with self.assertRaisesRegex(ValueError, "not reached"):
             uploads.queue_job(store, sqs, "q", m["id"], "process")
-        store.objects[uploads.source_key(m["id"])] = b"%PDF"
+        store.objects[uploads.source_key(m["id"], 1)] = b"%PDF"
         self.assertEqual(uploads.queue_job(store, sqs, "q", m["id"], "process")["status"], "queued")
         with self.assertRaisesRegex(ValueError, "already"):
             uploads.queue_job(store, sqs, "q", m["id"], "process")
@@ -221,10 +263,15 @@ class IndexFixture(unittest.TestCase):
         self.tmp.cleanup()
 
     def upload(self, pages, body, outline=()):
-        m = uploads.start(self.store, FakeEngine(), body)["upload"]
-        make_pdf(self.dir / "in.pdf", pages, outline)
-        self.store.objects[uploads.source_key(m["id"])] = (self.dir / "in.pdf").read_bytes()
-        return m
+        return self.upload_parts([(pages, outline)], body)
+
+    def upload_parts(self, pdfs, body, upload_id=None):
+        """pdfs: [(pages, outline)], one per PDF; with upload_id, they are added to that manual."""
+        r = uploads.add_parts(self.store, upload_id, body) if upload_id else uploads.start(self.store, FakeEngine(), body)
+        for (pages, outline), post in zip(pdfs, r["posts"]):
+            make_pdf(self.dir / "in.pdf", pages, outline)
+            self.store.objects[post["fields"]["key"]] = (self.dir / "in.pdf").read_bytes()
+        return r["upload"]
 
     def search(self, vid, question, like_text):
         engine = ask.Engine(self.db)
@@ -241,16 +288,16 @@ class ProcessTest(IndexFixture):
                         {"filename": "Hilux.pdf", "size": 10, "new_vehicle": {"make": "Toyota", "model": "Hilux", "year": "2014"}},
                         outline=[("Axles", 0, None)])
         embed = FakeEmbed()
-        done = uploads.process(self.store, m["id"], self.db, embed_client=embed, workdir=self.dir, log=lambda s: None)
+        done = uploads.process(self.store, m["id"], self.db, embed=as_embed(embed), workdir=self.dir, log=lambda s: None)
         self.assertEqual((done["status"], done["pages"], done["chunks"], done["ocr_pages"]), ("ready", 2, 2, 0))
         self.assertEqual(embed.calls, 1)
-        target = uploads.page_chunks(m["id"], "Hilux.pdf", 2, "Rear diff oil capacity 2.5 L\nUse 85W-90", "Axles")[0]
+        target = uploads.page_chunks(m["id"], "Hilux", 1, "", 2, "Rear diff oil capacity 2.5 L\nUse 85W-90", "Axles")[0]
         engine, hits = self.search(m["vehicle_id"], "rear diff oil capacity", target["embed_text"])
-        self.assertEqual(hits[0].page_key, f"up_{m['id']}_p0002")
+        self.assertEqual(hits[0].page_key, f"up_{m['id']}_01_p0002")
         self.assertEqual(hits[0].section, "Uploaded manuals / Hilux / Axles")
         self.assertEqual(engine.vehicle(m["vehicle_id"])["label"], "2014 Toyota Hilux")
         self.assertEqual(engine.vehicle(m["vehicle_id"])["chunks_indexed"], 2)
-        toc = engine.toc(m["vehicle_id"], "Uploaded%20manuals/Hilux.pdf/")
+        toc = engine.toc(m["vehicle_id"], "Uploaded%20manuals/Hilux/")
         self.assertEqual([p["title"] for p in toc["pages"]], ["Page 0001", "Page 0002"])
         # the other vehicle never sees it
         _, other = self.search(V1, "rear diff oil capacity", target["embed_text"])
@@ -258,7 +305,7 @@ class ProcessTest(IndexFixture):
         # replay after a rebuild adds it back without re-embedding
         index.build(self.dir, self.dir / "vectors.npz", self.db)
         self.assertEqual(uploads.replay(self.store, self.db, log=lambda s: None), 1)
-        self.assertEqual(self.search(m["vehicle_id"], "rear diff", target["embed_text"])[1][0].page_key, f"up_{m['id']}_p0002")
+        self.assertEqual(self.search(m["vehicle_id"], "rear diff", target["embed_text"])[1][0].page_key, f"up_{m['id']}_01_p0002")
         # delete: rows and the vehicle it created are gone
         self.assertEqual(uploads.delete(self.store, m["id"], self.db)["status"], "deleted")
         engine = ask.Engine(self.db)
@@ -269,10 +316,10 @@ class ProcessTest(IndexFixture):
     def test_existing_vehicle_upload_adds_to_its_manual(self):
         m = self.upload(["Cabin filter part number 87139-02020 replace every 15000 km"],
                         {"filename": "extra.pdf", "size": 10, "vehicle_id": V1})
-        uploads.process(self.store, m["id"], self.db, embed_client=FakeEmbed(), workdir=self.dir, log=lambda s: None)
-        target = uploads.page_chunks(m["id"], "extra.pdf", 1, "Cabin filter part number 87139-02020 replace every 15000 km", "")[0]
+        uploads.process(self.store, m["id"], self.db, embed=as_embed(FakeEmbed()), workdir=self.dir, log=lambda s: None)
+        target = uploads.page_chunks(m["id"], "extra", 1, "", 1, "Cabin filter part number 87139-02020 replace every 15000 km", "")[0]
         engine, hits = self.search(V1, "87139-02020", target["embed_text"])
-        self.assertEqual(hits[0].page_key, f"up_{m['id']}_p0001")
+        self.assertEqual(hits[0].page_key, f"up_{m['id']}_01_p0001")
         self.assertIn("k1", [x.page_key for x in hits])  # the LEMON page is still there
         self.assertEqual(engine.vehicle(V1)["chunks_indexed"], 2)
         uploads.delete(self.store, m["id"], self.db)
@@ -280,29 +327,60 @@ class ProcessTest(IndexFixture):
         self.assertIsNotNone(engine.vehicle(V1))  # a catalogue vehicle is never deleted
         self.assertEqual(engine.vehicle(V1)["chunks_indexed"], 1)
 
+    def test_manual_in_sections_then_one_more(self):
+        vs = str(self.dir / "vectorstore")
+        m = self.upload_parts([(["Engine oil 5.2 L with filter, 0W-20 grade only"], ()),
+                               (["Front caliper bracket bolts 107 Nm", "Rear drum adjuster: back off 5 clicks"], [("Rear", 1, None)])],
+                              {"parts": [{"filename": "RAV4 WSM - Engine.pdf", "size": 10}, {"filename": "RAV4 WSM - Brakes.pdf", "size": 10}],
+                               "vehicle_id": V1})
+        embed = FakeEmbed()
+        done = uploads.process(self.store, m["id"], self.db, embed=as_embed(embed), workdir=self.dir, log=lambda s: None,
+                               vector_store=vs)
+        self.assertEqual((done["status"], done["pages"], done["chunks"]), ("ready", 3, 3))
+        engine = ask.Engine(self.db)
+        self.assertEqual([f["title"] for f in engine.toc(V1, "Uploaded%20manuals/RAV4%20WSM/")["folders"]], ["01 Engine", "02 Brakes"])
+        self.assertEqual([p["title"] for p in engine.toc(V1, "Uploaded%20manuals/RAV4%20WSM/02%20Brakes/")["pages"]], ["Page 0001", "Page 0002"])
+        target = uploads.page_chunks(m["id"], "RAV4 WSM", 2, "02 Brakes", 2, "Rear drum adjuster: back off 5 clicks", "Rear")[0]
+        self.assertEqual(self.search(V1, "drum adjuster", target["embed_text"])[1][0].page_key, f"up_{m['id']}_02_p0002")
+        # a third section later: only its text is embedded; the rest comes from the vector store
+        self.upload_parts([(["Wiring: fuse 15 A for the horn relay circuit"], ())],
+                          {"parts": [{"filename": "RAV4 WSM - Wiring.pdf", "size": 10}]}, upload_id=m["id"])
+        uploads.queue_job(self.store, FakeSQS(), "q", m["id"], "process")
+        before = embed.calls
+        done = uploads.process(self.store, m["id"], self.db, embed=as_embed(embed), workdir=self.dir, log=lambda s: None,
+                               vector_store=vs)
+        self.assertEqual((done["status"], done["pages"], embed.calls - before), ("ready", 4, 1))
+        engine = ask.Engine(self.db)
+        self.assertEqual(engine.chunks.count_rows(f"page_key LIKE 'up_{m['id']}_%'"), 4)  # not duplicated
+        self.assertEqual([f["title"] for f in engine.toc(V1, "Uploaded%20manuals/RAV4%20WSM/")["folders"]], ["01 Engine", "02 Brakes", "03 Wiring"])
+        # rebuilt index: put back from saved rows and section texts
+        index.build(self.dir, self.dir / "vectors.npz", self.db)
+        self.assertEqual(uploads.replay(self.store, self.db, log=lambda s: None), 1)
+        self.assertEqual(ask.Engine(self.db).chunks.count_rows(f"page_key LIKE 'up_{m['id']}_%'"), 4)
+
     def test_scanned_pdf_goes_through_ocr(self):
         m = self.upload([None, None, "Typed page with a text layer and enough words"],
                         {"filename": "scan.pdf", "size": 10, "vehicle_id": V1})
         ocr = FakeTextract({1: ["Spark plug gap 1.1 mm", "Torque 18 Nm"], 2: ["Coolant 6.2 L"]})
-        done = uploads.process(self.store, m["id"], self.db, embed_client=FakeEmbed(), textract=ocr,
+        done = uploads.process(self.store, m["id"], self.db, embed=as_embed(FakeEmbed()), textract=ocr,
                                workdir=self.dir, log=lambda s: None)
         self.assertEqual((done["status"], done["ocr_pages"], done["pages_indexed"]), ("ready", 1, 2))  # "Coolant 6.2 L" is too short
-        texts = json.loads(gzip.decompress(self.store.objects[uploads.pages_key(m["id"])]))
+        texts = json.loads(gzip.decompress(self.store.objects[uploads.text_key(m["id"], 1)]))["texts"]
         self.assertEqual(texts[0], "Spark plug gap 1.1 mm\nTorque 18 Nm")
 
     def test_long_ocr_resumes_and_scan_without_ocr_fails_cleanly(self):
         m = self.upload([None, None], {"filename": "scan.pdf", "size": 10, "vehicle_id": V1})
         ocr = FakeTextract({}, status="IN_PROGRESS")
         with self.assertRaises(uploads.Resume):
-            uploads.process(self.store, m["id"], self.db, embed_client=FakeEmbed(), textract=ocr, workdir=self.dir,
+            uploads.process(self.store, m["id"], self.db, embed=as_embed(FakeEmbed()), textract=ocr, workdir=self.dir,
                             time_left=lambda: 30)
         meta = self.store.get_json(uploads.meta_key(m["id"]))
-        self.assertEqual((meta["status"], meta["ocr_job"]), ("queued", "job1"))
+        self.assertEqual((meta["status"], meta["parts"][0]["ocr_job"]), ("queued", "job1"))
         with self.assertRaises(uploads.Resume):  # resumes the same job rather than starting another
-            uploads.process(self.store, m["id"], self.db, embed_client=FakeEmbed(), textract=ocr, workdir=self.dir,
+            uploads.process(self.store, m["id"], self.db, embed=as_embed(FakeEmbed()), textract=ocr, workdir=self.dir,
                             time_left=lambda: 30)
         self.assertEqual(ocr.started, 1)
-        failed = uploads.process(self.store, m["id"], self.db, embed_client=FakeEmbed(), textract=None, workdir=self.dir)
+        failed = uploads.process(self.store, m["id"], self.db, embed=as_embed(FakeEmbed()), textract=None, workdir=self.dir)
         self.assertEqual(failed["status"], "failed")
         self.assertIn("scan", failed["error"])
 
@@ -332,7 +410,7 @@ class HandlerUploadTest(unittest.TestCase):
         self.assertEqual(code, 200)
         uid = r["upload"]["id"]
         self.assertEqual(self.call("POST", f"/api/uploads/{uid}/process")[0], 400)  # file not in S3 yet
-        self.store.objects[uploads.source_key(uid)] = b"%PDF"
+        self.store.objects[uploads.source_key(uid, 1)] = b"%PDF"
         self.assertEqual(self.call("POST", f"/api/uploads/{uid}/process")[1]["status"], "queued")
         code, listing = self.call("GET", "/api/uploads")
         self.assertEqual([u["id"] for u in listing["uploads"]], [uid])
@@ -341,13 +419,13 @@ class HandlerUploadTest(unittest.TestCase):
 
     def test_upload_page_is_scoped_to_the_vehicle(self):
         uid = "0123456789ab"
-        self.store.put_json(uploads.meta_key(uid), {"id": uid, "filename": "m.pdf"})
-        self.store.put_bytes(uploads.pages_key(uid), gzip.compress(json.dumps(["Line one\n<b>two</b>"]).encode()))
-        key = f"up_{uid}_p0001"
+        self.store.put_json(uploads.meta_key(uid), {"id": uid, "parts": [{"n": 1, "filename": "m.pdf"}]})
+        self.store.put_bytes(uploads.text_key(uid, 1), gzip.compress(json.dumps({"texts": ["Line one\n<b>two</b>"]}).encode()))
+        key = f"up_{uid}_01_p0001"
 
         class Eng(FakeEngine):
             def page_info(self, vid, keys):
-                return {key: {"path": uploads.page_path("m.pdf", 1)}} if vid == V1 else {}
+                return {key: {"path": uploads.page_path("m", "", 1)}} if vid == V1 else {}
 
         with mock.patch.object(h, "engine", lambda: Eng()):
             res = h.route("GET", "/api/article", {"vehicle_id": V1, "key": key}, {})

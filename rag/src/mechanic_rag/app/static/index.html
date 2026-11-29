@@ -137,6 +137,25 @@
   @media (prefers-reduced-motion: reduce) { .step, .pchip, .step.run .node, .step.run .lbl, .caret { animation: none !important; }
     .step.run .lbl { color: var(--blue); background: none; } }
   .find { padding: 4px 24px 24px; overflow: auto; flex: 1; }
+  .find .q1 { font-size: 17px; margin: 0; }
+  .recent { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+  .recent button, .vres button.pick { border: 1px solid var(--line); background: #fff; padding: 5px 10px; cursor: pointer; font-size: 13px; text-align: left; }
+  .recent button:hover, .vres button.pick:hover { border-color: var(--blue); color: var(--blue); }
+  .recent button b { font-weight: 600; color: var(--blue); margin-right: 4px; }
+  .vres { margin-top: 10px; } .vres h3 { margin: 12px 0 6px; }
+  .vres .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line-soft); padding: 5px 0; font-size: 13px; }
+  .vres button.pick { border: 0; padding: 4px 0; flex: 1; }
+  .mic { border: 1px solid var(--line); background: #fff; color: var(--muted); width: 38px; min-height: 36px; cursor: pointer;
+         display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .mic:hover { color: var(--blue); border-color: var(--blue); }
+  .mic.on { color: #fff; background: var(--err); border-color: var(--err); animation: micPulse 1.2s ease-out infinite; }
+  @keyframes micPulse { 0% { box-shadow: 0 0 0 0 rgba(197, 15, 31, .45); } 70%, 100% { box-shadow: 0 0 0 8px rgba(197, 15, 31, 0); } }
+  .choices, .follow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+  .choice { border: 1px solid var(--blue); background: #fff; color: var(--blue); padding: 5px 12px; cursor: pointer; font-size: 13px; font-weight: 600; }
+  .choice:hover { background: var(--blue); color: #fff; }
+  .fchip { border: 1px solid var(--line); background: #fafafa; padding: 3px 9px; cursor: pointer; font-size: 12px; color: var(--text); }
+  .fchip:hover { border-color: var(--blue); color: var(--blue); }
+  .follow > span { margin-right: 2px; }
   .find #plate { flex: 1 1 160px; text-transform: uppercase; letter-spacing: .08em; }
   .regcard { border: 1px solid var(--line); background: #fff; margin: 14px 0 4px; }
   .regcard .facts { border-left: 0; border-top: 0; }
@@ -179,6 +198,9 @@
   .doc a { color: var(--blue); }
   .doc table { border-collapse: collapse; margin: 8px 0; max-width: 100%; display: block; overflow-x: auto; }
   .doc td, .doc th { border: 1px solid var(--line); padding: 4px 6px; vertical-align: top; }
+  /* Cells keep whole words (the table scrolls sideways instead): with the page's break-anywhere
+     rule a narrow screen squeezed a column down to one letter per line. */
+  .doc td, .doc th { overflow-wrap: normal; word-break: normal; min-width: 4.5em; }
   .doc .fig { display: block; margin: 8px 0; padding: 6px; border: 1px solid var(--line); background: #fff; text-align: center; }
   .doc .fig img { max-width: 100%; height: auto; }
   mark.hl { background: var(--mark); color: inherit; padding: 0; }
@@ -212,6 +234,12 @@
   #cmd button:hover { background: #333; }
   #cmd button:disabled { color: #6b6b6b; cursor: default; background: none; }
 
+  /* add vehicles */
+  .cbar { position: sticky; top: -20px; z-index: 1; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+          background: var(--row-hover); border: 1px solid #b9d7f0; padding: 8px 12px; margin-top: 12px; }
+  th.ck, td.ck { width: 30px; text-align: center; }
+  #crows tr.picked { background: var(--row-on); }
+
   /* upload */
   .upform { max-width: 640px; display: grid; gap: 12px; }
   .upform label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
@@ -223,9 +251,21 @@
   .drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
   .drop-g { font-size: 26px; color: var(--blue); line-height: 1; }
   .upveh .tag { margin-left: 4px; }
+  .stage { border: 1px solid #b9d7f0; background: var(--row-hover); padding: 10px 14px; display: grid; gap: 8px; }
+  .stage .opt { display: inline-flex !important; gap: 4px; align-items: center; color: var(--text) !important; font-size: 13px !important; margin-left: 12px; }
+  #upList { margin: 0; padding-left: 22px; font-size: 13px; }
+  #upList li { padding: 2px 0; } #upList li span { color: var(--muted); margin-left: 6px; }
+  #upList button { border: 0; background: none; color: var(--blue); cursor: pointer; padding: 0 4px; }
   .progress { height: 6px; background: var(--line-soft); }
   .progress i { display: block; height: 100%; width: 0; background: var(--blue); transition: width .2s; }
   .upl-src { background: var(--warn-bg); padding: 6px 10px; font-size: 13px; }
+
+  /* embedded reader (phone app) */
+  body.embed { display: block; }
+  body.embed > *:not(main), body.embed main > *:not(#embedDoc) { display: none !important; }
+  body.embed main { height: 100%; }
+  body.embed #embedDoc { display: block !important; height: 100%; padding: 16px; background: #fafafa; }
+  body.embed .doc-head { margin: -16px -16px 12px; padding: 12px 16px 8px; top: -16px; }
 
   dialog { border: 1px solid var(--line); padding: 20px 24px; }
   dialog::backdrop { background: rgba(0,0,0,.45); }
@@ -256,6 +296,7 @@
 
 <nav id="nav">
   <a href="#vehicles" data-view="vehicles"><span class="g">▦</span>Vehicles</a>
+  <a href="#add" data-view="add" id="navAdd" hidden><span class="g">+</span>Add vehicles</a>
   <a href="#ask" data-view="ask"><span class="g">?</span>Ask</a>
   <a href="#manual" data-view="manual"><span class="g">▤</span>Manual</a>
   <a href="#index" data-view="index"><span class="g">⌕</span>Index</a>
@@ -266,7 +307,8 @@
   <!-- VEHICLES -->
   <section class="view" id="v-vehicles" hidden>
     <h1>vehicles</h1>
-    <p class="sub">Pick a vehicle to ask about it or browse its manual.</p>
+    <p class="sub">Pick a vehicle to ask about it or browse its manual.<span id="vAddHint" hidden> Not listed?
+      <a href="#add">Add it from the LEMON catalogue</a>.</span></p>
     <div class="bar"><input type="search" id="vq" placeholder="Search by year, make, model or engine, e.g. 2012 rav4" autocomplete="off"></div>
     <table class="grid">
       <thead><tr><th>Name</th><th class="hide-sm">Year</th><th class="hide-sm">Make</th><th class="hide-sm">Model</th><th>Search index</th></tr></thead>
@@ -274,6 +316,8 @@
     </table>
     <div class="count" id="vcount"></div>
   </section>
+
+  <div class="pane" id="embedDoc" hidden></div>
 
   <!-- ASK -->
   <section class="view split" id="v-ask" hidden>
@@ -283,7 +327,12 @@
         <div class="sub" id="askVeh"></div>
       </div>
       <div class="find" id="find" hidden>
-        <h3>Which vehicle?</h3>
+        <div class="msg bot"><div class="who">Assistant</div><div class="body"><p class="q1">What vehicle are you working on?</p></div></div>
+        <div class="recent" id="vRecent"></div>
+        <div class="bar"><input type="search" id="vpick" placeholder="Year, make and model, e.g. 2017 CR-V" autocomplete="off" aria-label="Vehicle">
+          <button class="mic" id="vpickMic" type="button" title="Say the vehicle" aria-label="Say the vehicle"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12z"/></svg></button></div>
+        <div id="vpickOut"></div>
+        <h3 id="plateHead" hidden>Or look up a registration</h3>
         <form class="bar" id="plateForm" hidden>
           <input type="text" id="plate" placeholder="Registration, e.g. ABC123" maxlength="10" autocomplete="off" aria-label="Registration">
           <select id="state" aria-label="State">
@@ -292,12 +341,13 @@
           </select>
           <button class="btn" id="plateBtn">Look up</button>
         </form>
-        <div class="small muted" style="margin-top:8px"><span id="plateOr" hidden>Or </span><a href="#vehicles">Pick from the vehicle catalogue</a>.</div>
+        <div class="small muted" style="margin-top:8px"><span id="plateOr" hidden></span>Or browse <a href="#vehicles">all vehicles in the app</a>.</div>
         <div id="plateOut"></div>
       </div>
       <div class="log" id="log"></div>
       <div class="compose" id="compose">
         <textarea id="q" placeholder="Ask about this vehicle, e.g. front brake caliper bolt torque" rows="2"></textarea>
+        <button class="mic" id="qMic" type="button" title="Speak your question" aria-label="Speak your question"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12z"/></svg></button>
         <button class="btn" id="askBtn">Ask</button>
       </div>
     </div>
@@ -316,6 +366,27 @@
     <div class="pane" id="manDoc"><div class="empty">Pick a page on the left.</div></div>
   </section>
 
+  <!-- ADD VEHICLES -->
+  <section class="view" id="v-add" hidden>
+    <h1>add vehicles</h1>
+    <p class="sub">Every vehicle in the LEMON manuals: <span id="csize">about 280,000</span> US-market vehicles from 1960 to 2025.
+      Tick the ones you need and press Index: each is read, made searchable and added in the background, usually in a few
+      minutes. Models sold only outside the US (Holden, Prado, Navara, Triton, BT-50…) are not in LEMON; upload their manuals instead.</p>
+    <div class="bar"><input type="search" id="cq" placeholder="Year, make, model or trim, e.g. 2017 cr-v or ford ranger 2019-2021" autocomplete="off"></div>
+    <div class="cbar" id="cbar" hidden><b id="csel"></b><button class="btn" id="cgo">Index selected</button>
+      <button class="btn ghost" id="cclear">Clear</button><span class="small muted" id="cmsg"></span></div>
+    <table class="grid">
+      <thead><tr><th class="ck"></th><th>Vehicle</th><th>Status</th></tr></thead>
+      <tbody id="crows"><tr><td colspan="3" class="muted">Search for a vehicle above.</td></tr></tbody>
+    </table>
+    <div class="count" id="ccount"></div>
+    <h3>Indexing</h3>
+    <table class="grid">
+      <thead><tr><th>Vehicle</th><th>Status</th><th class="hide-sm">Updated</th></tr></thead>
+      <tbody id="cjobs"></tbody>
+    </table>
+  </section>
+
   <!-- UPLOAD -->
   <section class="view" id="v-upload" hidden>
     <h1>upload</h1>
@@ -323,9 +394,20 @@
       page becomes searchable in Ask and browsable in Manual (under "Uploaded manuals"). Scanned PDFs are read with
       text recognition. Everyone using this app can see uploaded manuals.</p>
     <form class="upform" id="upForm">
-      <label class="drop" id="upDrop"><input type="file" id="upFile" accept=".pdf,application/pdf">
-        <span class="drop-g">⇪</span><span>Drop a PDF manual here, or <u>choose a file</u></span>
-        <span class="small muted">That is all: the vehicle is read from the manual itself.</span></label>
+      <label class="drop" id="upDrop"><input type="file" id="upFile" accept=".pdf,application/pdf" multiple>
+        <span class="drop-g">⇪</span><span>Drop PDF manuals here, or <u>choose files</u></span>
+        <span class="small muted">That is all: the vehicle is read from the manual itself. A manual in several PDFs
+          (one per section) can be dropped together.</span></label>
+      <div class="stage" id="upStage" hidden>
+        <div class="bar"><b id="upStageN"></b>
+          <label class="opt"><input type="radio" name="upAs" value="one" checked> Sections of one manual</label>
+          <label class="opt"><input type="radio" name="upAs" value="each"> Separate manuals</label></div>
+        <ol id="upList"></ol>
+        <div class="bar"><button class="btn" id="upGo" type="button">Upload</button>
+          <button class="btn ghost" id="upCancel" type="button">Cancel</button>
+          <span class="small muted">Sections are kept in this order (sorted by name; use the arrows to change it).</span></div>
+      </div>
+      <input type="file" id="upMore" accept=".pdf,application/pdf" multiple hidden>
       <div class="small muted" id="upMsg"></div>
       <div class="progress" id="upProg" hidden><i></i></div>
     </form>
@@ -410,16 +492,22 @@ async function api(path, opts = {}) {
 let vehicle = JSON.parse(store.get("vehicle") || "null");
 let view = "vehicles";
 let regoOn = false;  // paid plate lookup: the server says whether it is switched on (/api/config)
-const VIEWS = ["vehicles", "ask", "manual", "index", "upload"];
+const VIEWS = ["vehicles", "add", "ask", "manual", "index", "upload"];
 let uploadsOn = false;  // the server says whether uploads are switched on (/api/config)
 
-function setVehicle(v) {
-  vehicle = v; store.set("vehicle", JSON.stringify(v));
+// Ask starts every new chat with "What vehicle are you working on?"; askReady once one is chosen.
+let askReady = false;
+function setVehicle(v, ready = true) {
+  vehicle = v; store.set("vehicle", JSON.stringify(v)); askReady = !!v && ready;
+  if (v && ready) {   // remembered for one-tap picks next time
+    const recent = JSON.parse(store.get("recent") || "[]").filter(r => r.vehicle_id !== v.vehicle_id);
+    store.set("recent", JSON.stringify([{ vehicle_id: v.vehicle_id, label: v.label }, ...recent].slice(0, 5)));
+  }
   $("topVeh").innerHTML = v ? `Vehicle: <b>${esc(v.label)}</b>` : "No vehicle selected";
-  $("askVeh").textContent = v ? (v.rego ? `${v.rego.plate} ${v.rego.state} · manual: ${v.label}` : v.label) : (regoOn ? "Look up a registration, or pick a vehicle from the catalogue." : "Pick a vehicle from the catalogue to ask about it.");
+  $("askVeh").textContent = v && askReady ? (v.rego ? `${v.rego.plate} ${v.rego.state} · manual: ${v.label}` : v.label) : "";
   $("manVeh").textContent = v ? v.label : "";
-  $("find").hidden = !!v; $("log").hidden = !v; $("compose").hidden = !v;
   chat = []; renderLog(); $("toc").innerHTML = ""; tocLoadedFor = null;
+  showAskStep();
   $("askDoc").innerHTML = '<div class="empty">Sources open here, with the passage the answer used highlighted.</div>';
   $("manDoc").innerHTML = '<div class="empty">Pick a page on the left.</div>';
 }
@@ -432,10 +520,11 @@ function route() {
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.view === view));
   renderCommands();
   if (view === "vehicles" && !vehiclesLoaded) loadVehicles("");
-  if (view === "ask" && (vehicle || regoOn)) setTimeout(() => (vehicle ? $("q") : $("plate")).focus(), 0);
+  if (view === "ask") { showAskStep(); setTimeout(() => (askReady ? $("q") : $("vpick")).focus(), 0); }
   if (view === "manual" && tocLoadedFor !== vehicle.vehicle_id) loadToc("");
   if (view === "index") loadIndex();
   if (view === "upload") loadUploads();
+  if (view === "add") { loadJobs(); setTimeout(() => $("cq").focus(), 0); }
 }
 window.addEventListener("hashchange", route);
 
@@ -443,11 +532,12 @@ window.addEventListener("hashchange", route);
 function renderCommands() {
   const cmds = {
     vehicles: [["▶", "Ask", () => go("ask"), !vehicle], ["▤", "Browse manual", () => go("manual"), !vehicle], ["↻", "Refresh", () => loadVehicles($("vq").value)]],
-    ask: [["+", "New chat", () => { chat = []; renderLog(); $("q").focus(); }, !vehicle], ["▦", "Change vehicle", () => { setVehicle(null); renderCommands(); if (regoOn) $("plate").focus(); }, !vehicle],
+    ask: [["+", "New chat", newChat, !askReady], ["▦", "Change vehicle", newChat, !askReady],
           ["▤", "Browse manual", () => go("manual"), !vehicle]],
     manual: [["⌂", "Manual home", () => { $("tocq").value = ""; loadToc(""); }], ["?", "Ask", () => go("ask")], ["▦", "Change vehicle", () => go("vehicles")]],
     index: [["↻", "Refresh", () => loadIndex(true)], ["▶", "Run query", runSearch]],
     upload: [["↻", "Refresh", loadUploads], ["▦", "Vehicles", () => go("vehicles")]],
+    add: [["↻", "Refresh", () => { if ($("cq").value.trim()) loadCatalogue($("cq").value.trim()); loadJobs(); }], ["▦", "Vehicles", () => go("vehicles")]],
   }[view];
   $("cmd").innerHTML = "";
   cmds.forEach(([g, label, fn, disabled]) => {
@@ -695,11 +785,100 @@ document.addEventListener("click", (e) => {   // links inside a manual page open
   e.preventDefault(); openDoc(a.closest(".pane") || a.closest("#sdoc"), { path: a.getAttribute("href").slice(7) });
 });
 
+// --- ask: the vehicle first -----------------------------------------------------------
+function showAskStep() {
+  const ready = askReady && !!vehicle;
+  $("find").hidden = ready; $("log").hidden = !ready; $("compose").hidden = !ready;
+  if (!ready) {
+    const recent = JSON.parse(store.get("recent") || "[]");
+    if (vehicle && !recent.some(r => r.vehicle_id === vehicle.vehicle_id)) recent.unshift(vehicle);
+    $("vRecent").innerHTML = recent.slice(0, 5).map((r, i) => `<button type="button" data-vid="${esc(r.vehicle_id)}">` +
+      (i === 0 ? "<b>Continue:</b>" : "") + `${esc(r.label)}</button>`).join("");
+    $("vRecent").querySelectorAll("button").forEach(b => b.onclick = () => {
+      const r = recent.find(x => x.vehicle_id === b.dataset.vid);
+      startWith(vehicle && vehicle.vehicle_id === r.vehicle_id ? vehicle : { vehicle_id: r.vehicle_id, label: r.label });
+    });
+  }
+  if (typeof renderCommands === "function" && view === "ask") renderCommands();
+}
+function startWith(v) {
+  setVehicle(v, true); go("ask"); renderCommands();
+  chat = [{ role: "note", text: `Working on: ${v.label}. Ask anything about it.` }]; renderLog();
+  if (v.fit === "engine-differs" && v.note) { chat.push({ role: "note", text: v.note }); renderLog(); }
+  setTimeout(() => $("q").focus(), 0);
+}
+function newChat() {
+  askReady = false; chat = []; renderLog(); showAskStep(); $("vpick").value = ""; $("vpickOut").innerHTML = "";
+  setTimeout(() => $("vpick").focus(), 0);
+}
+let vpTimer = null, vpWatch = null;
+$("vpick").addEventListener("input", () => { clearTimeout(vpTimer); vpTimer = setTimeout(findVehicle, 250); });
+async function findVehicle() {
+  const q = $("vpick").value.trim(); clearTimeout(vpWatch);
+  if (!q) { $("vpickOut").innerHTML = ""; return; }
+  try {
+    const [have, can] = await Promise.all([
+      api("/api/vehicles?" + new URLSearchParams({ q, limit: 8 })),
+      catalogueOn ? api("/api/catalogue?" + new URLSearchParams({ q, limit: 8 })).catch(() => ({ vehicles: [] })) : { vehicles: [] }]);
+    if ($("vpick").value.trim() !== q) return;
+    const ids = new Set(have.vehicles.map(v => v.vehicle_id));
+    const more = can.vehicles.filter(v => !ids.has(v.vehicle_id) && v.status !== "indexed");
+    let html = '<div class="vres">';
+    if (have.vehicles.length) html += "<h3>In the app</h3>" + have.vehicles.map(v =>
+      `<div class="row"><button class="pick" data-vid="${esc(v.vehicle_id)}">${esc(v.label)}</button></div>`).join("");
+    if (more.length) html += "<h3>Can be added from the LEMON manuals</h3>" + more.map(v => {
+      const busy = v.status === "queued" || v.status === "indexing";
+      return `<div class="row"><span>${esc(v.label)}</span>` + (busy ? `<span class="status-part">${esc(v.stage || "Indexing")}</span>`
+        : `<button class="btn ghost" data-add="${esc(v.vehicle_id)}" title="Index this vehicle's manual (a few minutes)">Add</button>`) + "</div>"; }).join("");
+    if (!have.vehicles.length && !more.length) html += `<p class="muted">No vehicle matches "${esc(q)}". LEMON has US-market models; for others, <a href="#upload">upload the manual</a>.</p>`;
+    $("vpickOut").innerHTML = html + "</div>";
+    $("vpickOut").querySelectorAll("[data-vid]").forEach(b => b.onclick = () =>
+      startWith(have.vehicles.find(v => v.vehicle_id === b.dataset.vid)));
+    $("vpickOut").querySelectorAll("[data-add]").forEach(b => b.onclick = async () => {
+      b.disabled = true; b.textContent = "Queuing…";
+      try { await api("/api/catalogue/index", { method: "POST", body: JSON.stringify({ vehicle_ids: [b.dataset.add] }) }); findVehicle(); }
+      catch (e) { b.textContent = e.message; }
+    });
+    // Something being added: check back, and start the chat with it once it is ready.
+    if (more.some(v => v.status === "queued" || v.status === "indexing")) vpWatch = setTimeout(findVehicle, 5000);
+  } catch (e) { $("vpickOut").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+
+// --- voice: the browser's own speech recognition (Chrome sends audio to Google, Safari to Apple) ---
+const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+function micFor(btn, input, onDone) {
+  if (!Speech) { btn.hidden = true; return; }
+  let rec = null;
+  btn.onclick = () => {
+    if (rec) { rec.stop(); return; }
+    rec = new Speech(); rec.lang = "en-AU"; rec.interimResults = true; rec.continuous = false;
+    const base = input.value.trim() ? input.value.trim() + " " : "";
+    let heard = false;
+    rec.onresult = (e) => {
+      let t = ""; for (const r of e.results) t += r[0].transcript;
+      input.value = base + t; heard = true; input.dispatchEvent(new Event("input"));
+    };
+    rec.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed") alertNote("Microphone access is blocked for this page."); };
+    rec.onend = () => { btn.classList.remove("on"); rec = null; if (heard && onDone) onDone(); };
+    btn.classList.add("on"); rec.start();
+  };
+}
+function alertNote(text) { chat.push({ role: "note", text }); renderLog(); }
+micFor($("qMic"), $("q"), () => ask());          // hands busy: a spoken question is sent when you stop talking
+micFor($("vpickMic"), $("vpick"), null);
+
 // --- ask (chat) ------------------------------------------------------------------
 // A bot message: {role: "bot", live, steps: [...], text, hits, cited, searches, secs, error}. While live, the
 // server streams what it is doing (searches, pages found, Claude's notes between searches, the answer as it
 // is written) and the message is patched in place, so finished steps keep still while new ones animate in.
 let chat = [];
+// The answer streams with its <followups> block at the end: never show that block (or the start of it).
+function visible(text) {
+  let t = text.replace(/\s*<followups>[\s\S]*$/, "");
+  const i = t.lastIndexOf("<");
+  if (i >= 0 && "<followups>".startsWith(t.slice(i))) t = t.slice(0, i);
+  return t;
+}
 function renderAnswer(text) {
   // Minimal Markdown (headings, bullet/numbered lists, bold) plus [n] citation buttons.
   const inline = (s) => s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
@@ -758,7 +937,7 @@ function workHtml(m) {
 function botHtml(m, i) {
   const who = `<div class="who">Assistant${m.model ? " · " + esc(m.model.replace(/^.*anthropic\./, "")) : ""}</div>`;
   if (m.error) return `<div class="msg bot" data-i="${i}">${who}${workHtml({ ...m, live: false })}<div class="err">${esc(m.error)}</div></div>`;
-  if (m.live) return `<div class="msg bot" data-i="${i}">${who}${workHtml(m)}<div class="body">${renderAnswer(m.text)}${m.text ? '<span class="caret"></span>' : ""}</div></div>`;
+  if (m.live) return `<div class="msg bot" data-i="${i}">${who}${workHtml(m)}<div class="body">${renderAnswer(visible(m.text))}${m.text ? '<span class="caret"></span>' : ""}</div></div>`;
   const cited = new Set(m.cited || []);
   const row = (h) => `<div class="${cited.has(h.n) ? "cited" : ""}"><button class="cite" data-n="${h.n}">${h.n}</button> ` +
     `${esc(h.section.split(" / ").slice(-1)[0])} / <b>${esc(h.title)}</b>` +
@@ -766,8 +945,13 @@ function botHtml(m, i) {
     (h.image_ids.length ? `<span class="tag">${h.image_ids.length} figure${h.image_ids.length > 1 ? "s" : ""}</span>` : "") + "</div>";
   const main = cited.size ? m.hits.filter(h => cited.has(h.n)) : m.hits;
   const rest = cited.size ? m.hits.filter(h => !cited.has(h.n)) : [];
+  const latest = i === chat.length - 1;   // choices and follow-ups only on the newest answer
   return `<div class="msg bot static" data-i="${i}">${who}${workHtml(m)}` +
     `<div class="body">${renderAnswer(m.text)}</div>` +
+    (latest && m.ask && m.ask.options.length ? `<div class="choices">` + m.ask.options.map(o =>
+      `<button class="choice" data-say="${esc(o)}">${esc(o)}</button>`).join("") + '<span class="small muted">or type your answer</span></div>' : "") +
+    (latest && m.followups && m.followups.length ? '<div class="follow"><span class="small muted">Ask next:</span>' + m.followups.map(q =>
+      `<button class="fchip" data-say="${esc(q)}">${esc(q)}</button>`).join("") + "</div>" : "") +
     (m.hits.length ? `<div class="sources"><div class="who">${cited.size ? "Cited" : "Searched"}</div>` + main.map(row).join("") +
       (rest.length ? `<details><summary class="small muted">${rest.length} more searched, not cited</summary>${rest.map(row).join("")}</details>` : "") +
       "</div>" : "") +
@@ -802,7 +986,7 @@ function patchLive(i) {   // update a live message in place, at most once per fr
     const label = nowStep(m); let now = ol.querySelector(".now");
     if (label && !now) { now = document.createElement("li"); now.className = "step run now"; now.innerHTML = '<span class="node"></span><div class="lbl"></div>'; ol.appendChild(now); }
     if (now) { if (label) now.querySelector(".lbl").textContent = label; else now.remove(); }
-    el.querySelector(".body").innerHTML = renderAnswer(m.text) + (m.text ? '<span class="caret"></span>' : "");
+    el.querySelector(".body").innerHTML = renderAnswer(visible(m.text)) + (m.text ? '<span class="caret"></span>' : "");
     if (pinned) log.scrollTop = log.scrollHeight;
   });
 }
@@ -818,6 +1002,8 @@ function openHit(msgIndex, n) {
   openDoc($("askDoc"), { key: h.page_key }, h.text, `Source [${n}]`, sources);
 }
 $("log").addEventListener("click", (e) => {
+  const say = e.target.closest("[data-say]");
+  if (say) { $("q").value = say.dataset.say; ask(); return; }
   const c = e.target.closest(".cite, .pchip[data-n]"); const msg = c && c.closest(".msg[data-i]"); if (!msg) return;
   openHit(Number(msg.dataset.i), Number(c.dataset.n));
 });
@@ -857,11 +1043,13 @@ async function ask() {
       else if (ev.type === "skip") slot.steps.push({ kind: "skip", query: ev.query, reason: ev.reason });
       else if (ev.type === "text") slot.text += ev.delta;
       else if (ev.type === "thought") { slot.steps.push({ kind: "thought", text: slot.text.trim() }); slot.text = ""; }
+      else if (ev.type === "ask") slot.ask = { question: ev.question, options: ev.options };
       else if (ev.type === "error") throw new Error(ev.error);
       else if (ev.type === "done") {
         const a = ev.answer;
         Object.assign(slot, { live: false, text: a.answer, hits: a.hits || [], cited: a.cited || [], model: a.model,
-                              searches: a.searches || [], secs: (performance.now() - t0) / 1000 });
+                              searches: a.searches || [], secs: (performance.now() - t0) / 1000,
+                              followups: a.followups || [], ask: a.ask || null });
         return;
       }
       patchLive(i);
@@ -991,13 +1179,16 @@ async function loadUploads() {
     if (changed) { vehiclesLoaded = false; indexInfo = null; tocLoadedFor = null; }
     $("uprows").innerHTML = uploads.map(u => {
       const cls = u.status === "ready" ? "status-ok" : u.status === "failed" ? "err" : "status-part";
-      return `<tr><td>${esc(u.filename)}<div class="small muted">${esc(new Date(u.created).toLocaleString())} · ${(u.size / 1048576).toFixed(1)} MB</div></td>` +
+      const n = (u.parts || []).length;
+      return `<tr><td>${esc(u.title || u.filename)}<div class="small muted">${n > 1 ? `${n} PDFs · ` : ""}${esc(new Date(u.created).toLocaleString())} · ${(u.size / 1048576).toFixed(1)} MB</div></td>` +
         `<td class="hide-sm">${upVehicle(u)}</td><td class="num hide-sm">${u.pages ? fmt(u.pages) : ""}</td>` +
         `<td><span class="${cls}">${esc(UP_STATUS[u.status] || u.status)}</span><div class="small muted">${esc(upDetail(u))}</div></td><td class="nw">` +
         (u.status === "ready" ? `<button class="btn ghost" data-open="${esc(u.id)}">Open</button>` : "") +
+        (["ready", "failed"].includes(u.status) ? `<button class="btn ghost" data-more="${esc(u.id)}" title="Add more section PDFs to this manual">Add sections</button>` : "") +
         (["ready", "failed", "waiting"].includes(u.status) ? `<button class="btn ghost" data-del="${esc(u.id)}">Delete</button>` : "") +
         `</td></tr>`;
     }).join("") || '<tr><td colspan="5" class="muted">No uploaded manuals yet.</td></tr>';
+    $("uprows").querySelectorAll("[data-more]").forEach(b => b.onclick = () => { upMoreFor = b.dataset.more; $("upMore").click(); });
     $("uprows").querySelectorAll("[data-open]").forEach(b => b.onclick = () => {
       const u = uploads.find(x => x.id === b.dataset.open);
       setVehicle({ vehicle_id: u.vehicle_id, label: u.vehicle_label }); go("manual");
@@ -1012,44 +1203,169 @@ async function loadUploads() {
     if (uploads.some(u => UP_BUSY.includes(u.status)) && view === "upload") upTimer = setTimeout(loadUploads, 4000);
   } catch (e) { $("uprows").innerHTML = `<tr><td colspan="5" class="err">${esc(e.message)}</td></tr>`; }
 }
-function sendToStorage(post, file) {
-  // The PDF goes from the browser straight to S3 with a short-lived signed form (no size limit from the API).
+function sendToStorage(post, file, onProgress) {
+  // Each PDF goes from the browser straight to S3 with a short-lived signed form (no size limit from the API).
   return new Promise((resolve, reject) => {
     const fd = new FormData();
     Object.entries(post.fields).forEach(([k, v]) => fd.append(k, v));
     fd.append("file", file);  // must come last
     const x = new XMLHttpRequest();
     x.open("POST", post.url);
-    x.upload.onprogress = (ev) => {
-      if (!ev.lengthComputable) return;
-      const pct = Math.round(100 * ev.loaded / ev.total);
-      $("upProg").hidden = false; $("upProg").firstElementChild.style.width = pct + "%"; upMsg(`Uploading… ${pct}%`);
-    };
+    x.upload.onprogress = (ev) => { if (ev.lengthComputable) onProgress(ev.loaded); };
     x.onload = () => x.status >= 200 && x.status < 300 ? resolve() :
-      reject(new Error(`Upload to storage failed (${x.status}). ${(x.responseText.match(/<Message>(.*?)<\/Message>/) || [])[1] || ""}`));
-    x.onerror = () => reject(new Error("Upload to storage failed: network error, or the browser blocked it."));
+      reject(new Error(`Upload of ${file.name} failed (${x.status}). ${(x.responseText.match(/<Message>(.*?)<\/Message>/) || [])[1] || ""}`));
+    x.onerror = () => reject(new Error(`Upload of ${file.name} failed: network error, or the browser blocked it.`));
     x.send(fd);
   });
 }
-async function uploadFile(file) {   // the file is the only input: the worker reads the vehicle from it
-  if (!file) return;
-  if (!/\.pdf$/i.test(file.name)) { upMsg("Only PDF files can be uploaded.", true); return; }
-  $("upDrop").classList.add("busy");
-  try {
-    const r = await api("/api/uploads", { method: "POST", body: JSON.stringify({ filename: file.name, size: file.size }) });
-    await sendToStorage(r.post, file);
-    upMsg("Queuing for indexing…");
-    await api(`/api/uploads/${r.upload.id}/process`, { method: "POST" });
-    upMsg(`Uploaded ${file.name}. It is read in the background: the vehicle and progress appear below.`);
-    loadUploads();
-  } catch (err) { upMsg(err.message, true); }
-  finally { $("upDrop").classList.remove("busy"); $("upProg").hidden = true; $("upFile").value = ""; }
+async function sendAll(posts, files) {   // one after another, with one progress bar for the lot
+  const total = files.reduce((a, f) => a + f.size, 0); let before = 0;
+  for (let i = 0; i < files.length; i++) {
+    await sendToStorage(posts[i], files[i], (loaded) => {
+      const pct = Math.round(100 * (before + loaded) / total);
+      $("upProg").hidden = false; $("upProg").firstElementChild.style.width = pct + "%";
+      upMsg(`Uploading${files.length > 1 ? ` ${i + 1} of ${files.length}` : ""}… ${pct}%`);
+    });
+    before += files[i].size;
+  }
 }
+// Natural order ("Section 2" before "Section 10"), the order manufacturers number their section PDFs.
+const natural = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+let upFiles = [], upMoreFor = null;
+async function uploadManual(files) {   // the files are the only input: the worker reads the vehicle from them
+  const r = await api("/api/uploads", { method: "POST", body: JSON.stringify({ parts: files.map(f => ({ filename: f.name, size: f.size })) }) });
+  await sendAll(r.posts, files);
+  upMsg("Queuing for indexing…");
+  await api(`/api/uploads/${r.upload.id}/process`, { method: "POST" });
+  return r.upload;
+}
+async function runUpload(fn) {
+  $("upDrop").classList.add("busy"); $("upStage").hidden = true;
+  try { await fn(); loadUploads(); }
+  catch (err) { upMsg(err.message, true); }
+  finally { $("upDrop").classList.remove("busy"); $("upProg").hidden = true; $("upFile").value = ""; $("upMore").value = ""; upFiles = []; }
+}
+function pickFiles(list) {
+  const files = [...list].filter(f => /\.pdf$/i.test(f.name)).sort(natural);
+  if (!files.length) { upMsg("Only PDF files can be uploaded.", true); return; }
+  if (files.length < list.length) upMsg(`${list.length - files.length} file(s) skipped: not PDFs.`, true);
+  if (files.length === 1) return runUpload(async () => { const u = await uploadManual(files);
+    upMsg(`Uploaded ${u.filename}. It is read in the background: the vehicle and progress appear below.`); });
+  upFiles = files; renderStage();
+}
+function renderStage() {
+  $("upStage").hidden = !upFiles.length;
+  $("upStageN").textContent = `${upFiles.length} PDFs`;
+  $("upList").innerHTML = upFiles.map((f, i) => `<li>${esc(f.name)}<span>${(f.size / 1048576).toFixed(1)} MB</span>` +
+    `<button type="button" data-mv="${i}" data-d="-1" aria-label="Move up"${i ? "" : " disabled"}>▲</button>` +
+    `<button type="button" data-mv="${i}" data-d="1" aria-label="Move down"${i < upFiles.length - 1 ? "" : " disabled"}>▼</button>` +
+    `<button type="button" data-rm="${i}" aria-label="Remove">✕</button></li>`).join("");
+}
+$("upList").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.rm) upFiles.splice(Number(b.dataset.rm), 1);
+  else { const i = Number(b.dataset.mv), j = i + Number(b.dataset.d); [upFiles[i], upFiles[j]] = [upFiles[j], upFiles[i]]; }
+  renderStage();
+});
+$("upCancel").onclick = () => { upFiles = []; renderStage(); $("upFile").value = ""; };
+$("upGo").onclick = () => {
+  const files = [...upFiles], one = document.querySelector('input[name="upAs"]:checked').value === "one";
+  runUpload(async () => {
+    if (one) { const u = await uploadManual(files); upMsg(`Uploaded "${u.title}" (${files.length} sections). It is read in the background.`); }
+    else { for (const f of files) await uploadManual([f]); upMsg(`Uploaded ${files.length} manuals. They are read in the background, one at a time.`); }
+  });
+};
+$("upMore").addEventListener("change", () => {   // more sections for a manual already uploaded
+  const files = [...$("upMore").files].filter(f => /\.pdf$/i.test(f.name)).sort(natural), id = upMoreFor;
+  if (!files.length || !id) return;
+  runUpload(async () => {
+    const r = await api(`/api/uploads/${id}/parts`, { method: "POST", body: JSON.stringify({ parts: files.map(f => ({ filename: f.name, size: f.size })) }) });
+    await sendAll(r.posts, files);
+    await api(`/api/uploads/${id}/process`, { method: "POST" });
+    upMsg(`Added ${files.length} section(s) to "${r.upload.title}". It is read again in the background (pages already read are reused).`);
+  });
+});
 $("upForm").addEventListener("submit", (e) => e.preventDefault());
-$("upFile").addEventListener("change", () => uploadFile($("upFile").files[0]));
+$("upFile").addEventListener("change", () => pickFiles($("upFile").files));
 ["dragenter", "dragover"].forEach(t => $("upDrop").addEventListener(t, (e) => { e.preventDefault(); $("upDrop").classList.add("over"); }));
 ["dragleave", "drop"].forEach(t => $("upDrop").addEventListener(t, () => $("upDrop").classList.remove("over")));
-$("upDrop").addEventListener("drop", (e) => { e.preventDefault(); uploadFile(e.dataTransfer.files[0]); });
+$("upDrop").addEventListener("drop", (e) => { e.preventDefault(); pickFiles(e.dataTransfer.files); });
+
+// --- add vehicles: the whole LEMON catalogue, indexed on request ---------------------------
+const C_STATUS = { indexed: ["Indexed", "status-ok"], ready: ["Indexed", "status-ok"], queued: ["Queued", "status-part"],
+                   indexing: ["Indexing", "status-part"], failed: ["Failed", "err"], available: ["Not indexed", "status-none"] };
+const C_MAX = 20;   // the server's limit per request
+let catalogueOn = false, cRows = [], cTimer = null, cJobTimer = null, cDone = new Set();
+const cSel = new Map();
+async function loadCatalogue(q) {
+  if (!q) { cRows = []; $("crows").innerHTML = '<tr><td colspan="3" class="muted">Search for a vehicle above.</td></tr>'; $("ccount").textContent = ""; return; }
+  try {
+    const r = await api("/api/catalogue?" + new URLSearchParams({ q, limit: 200 }));
+    if ($("cq").value.trim() !== q) return;   // a newer search is on its way
+    cRows = r.vehicles; $("csize").textContent = fmt(r.size);
+    renderCatalogue();
+    $("ccount").textContent = r.total > r.vehicles.length
+      ? `Showing ${fmt(r.vehicles.length)} of ${fmt(r.total)}: add a year, model or trim to narrow it down.`
+      : `${fmt(r.total)} vehicle${r.total === 1 ? "" : "s"}`;
+  } catch (e) { $("crows").innerHTML = `<tr><td colspan="3" class="err">${esc(e.message)}</td></tr>`; }
+}
+function renderCatalogue() {
+  $("crows").innerHTML = cRows.map(v => {
+    const [label, cls] = C_STATUS[v.status] || [v.status, ""];
+    const can = v.status === "available" || v.status === "failed";
+    return `<tr data-id="${esc(v.vehicle_id)}" class="${cSel.has(v.vehicle_id) ? "picked" : ""}">` +
+      `<td class="ck">${can ? `<input type="checkbox" data-pick="1" aria-label="Pick ${esc(v.label)}"${cSel.has(v.vehicle_id) ? " checked" : ""}>` : ""}</td>` +
+      `<td>${esc(v.label)}</td><td class="nw"><span class="${cls}">${label}</span>` +
+      (v.status === "indexed" ? ' <button class="btn ghost" data-ask="1">Ask ▸</button>' : "") +
+      (v.status !== "indexed" && (v.error || v.stage) ? `<div class="small muted">${esc(v.error || v.stage)}</div>` : "") + "</td></tr>";
+  }).join("") || '<tr><td colspan="3" class="muted">No vehicles match. LEMON has US-market models only.</td></tr>';
+  updateSel();
+}
+function updateSel() {
+  $("cbar").hidden = !cSel.size;
+  $("csel").textContent = `${cSel.size} selected`;
+  $("cgo").disabled = cSel.size > C_MAX;
+  $("cmsg").textContent = cSel.size > C_MAX ? `Pick at most ${C_MAX} at a time.` : [...cSel.values()].slice(0, 3).map(v => v.label).join(" · ") + (cSel.size > 3 ? " …" : "");
+}
+$("crows").addEventListener("change", (e) => {
+  if (!e.target.dataset.pick) return;
+  const tr = e.target.closest("tr"), v = cRows.find(x => x.vehicle_id === tr.dataset.id);
+  if (e.target.checked) cSel.set(v.vehicle_id, v); else cSel.delete(v.vehicle_id);
+  tr.classList.toggle("picked", e.target.checked); updateSel();
+});
+$("crows").addEventListener("click", (e) => {
+  if (!e.target.closest("[data-ask]")) return;
+  const v = cRows.find(x => x.vehicle_id === e.target.closest("tr").dataset.id);
+  startWith({ vehicle_id: v.vehicle_id, label: v.label });
+});
+$("cq").addEventListener("input", () => { clearTimeout(cTimer); cTimer = setTimeout(() => loadCatalogue($("cq").value.trim()), 250); });
+$("cclear").onclick = () => { cSel.clear(); renderCatalogue(); };
+$("cgo").onclick = async () => {
+  $("cgo").disabled = true; $("cmsg").textContent = "Queuing…";
+  try {
+    const { jobs } = await api("/api/catalogue/index", { method: "POST", body: JSON.stringify({ vehicle_ids: [...cSel.keys()] }) });
+    cSel.clear(); updateSel();
+    upToast(`Queued ${jobs.filter(j => j.status === "queued").length} vehicle(s). They are indexed one at a time; progress is below.`);
+    loadCatalogue($("cq").value.trim()); loadJobs();
+  } catch (e) { $("cmsg").textContent = e.message; $("cgo").disabled = false; }
+};
+function upToast(text) { $("ccount").textContent = text; }
+async function loadJobs() {
+  clearTimeout(cJobTimer);
+  try {
+    const { jobs } = await api("/api/catalogue/jobs");
+    $("cjobs").innerHTML = jobs.map(j => {
+      const [label, cls] = C_STATUS[j.status] || [j.status, ""];
+      const detail = j.status === "ready" ? (j.reused != null ? `${fmt((j.reused || 0) + (j.embedded || 0))} passages, ${fmt(j.reused || 0)} reused` : j.stage) : (j.error || j.stage || "");
+      return `<tr><td>${esc(j.label || j.vehicle_id)}</td><td><span class="${cls}">${label}</span><div class="small muted">${esc(detail)}</div></td>` +
+        `<td class="hide-sm small muted">${esc(new Date(j.updated).toLocaleString())}</td></tr>`;
+    }).join("") || '<tr><td colspan="3" class="muted">Nothing indexed from the catalogue yet.</td></tr>';
+    const ready = jobs.filter(j => j.status === "ready" && !cDone.has(j.vehicle_id));
+    if (cDone.size && ready.length) { vehiclesLoaded = false; indexInfo = null; if ($("cq").value.trim()) loadCatalogue($("cq").value.trim()); }
+    jobs.filter(j => j.status === "ready").forEach(j => cDone.add(j.vehicle_id)); if (!cDone.size) cDone.add("");
+    if (jobs.some(j => j.status === "queued" || j.status === "indexing") && view === "add") cJobTimer = setTimeout(loadJobs, 5000);
+  } catch (e) { $("cjobs").innerHTML = `<tr><td colspan="3" class="err">${esc(e.message)}</td></tr>`; }
+}
 
 // --- registration lookup (Ask tab, no vehicle yet) ---------------------------------------
 const FIT = { "same": "Same engine", "engine-unknown": "Check engine", "engine-differs": "Different engine" };
@@ -1080,10 +1396,8 @@ $("plateForm").addEventListener("submit", async (e) => {
     $("plateOut").innerHTML = html;
     $("plateOut").querySelectorAll("tr[data-i]").forEach(tr => tr.onclick = () => {
       const m = r.manuals[Number(tr.dataset.i)];
-      setVehicle({ vehicle_id: m.vehicle_id, label: m.label, fit: m.fit, rego: { plate: v.plate, state: v.state, engine: v.engine, year: v.year, make: v.make, model: v.model } });
-      renderCommands(); $("plateOut").innerHTML = ""; $("plate").value = "";
-      if (m.fit === "engine-differs") { chat = [{ role: "note", text: m.note }]; renderLog(); }
-      $("q").focus();
+      $("plateOut").innerHTML = ""; $("plate").value = "";
+      startWith({ vehicle_id: m.vehicle_id, label: m.label, fit: m.fit, note: m.note, rego: { plate: v.plate, state: v.state, engine: v.engine, year: v.year, make: v.make, model: v.model } });
     });
   } catch (err) {
     $("plateOut").innerHTML = `<div class="err">${esc(err.message)}</div>`;
@@ -1091,17 +1405,28 @@ $("plateForm").addEventListener("submit", async (e) => {
 });
 
 // --- start ---------------------------------------------------------------------------
-setVehicle(vehicle);
+// Embedded reader (the phone app shows manual pages through this page): the app sets
+// window.__READER__ = {password, vehicle, ref, passage, label, sources} before the page loads,
+// and the page shows only the continuous reader.
+if (window.__READER__) {
+  const r = window.__READER__;
+  document.body.classList.add("embed");
+  password = r.password || ""; setPwCookie(); vehicle = r.vehicle;
+  openDoc($("embedDoc"), r.ref, r.passage || "", r.label || "", r.sources || []);
+} else {
+setVehicle(vehicle, false);   // a stored vehicle is offered first, not assumed
 route();
 api("/api/config").then(c => {
-  regoOn = !!c.rego_lookup; $("plateForm").hidden = $("plateOr").hidden = !regoOn;
+  regoOn = !!c.rego_lookup; $("plateForm").hidden = $("plateOr").hidden = $("plateHead").hidden = !regoOn;
   uploadsOn = !!c.uploads; $("navUpload").hidden = !uploadsOn;
+  catalogueOn = !!c.catalogue; $("navAdd").hidden = $("vAddHint").hidden = !catalogueOn;
   if (!vehicle) setVehicle(null);
 }).catch(() => {});
 // A vehicle saved in this browser may not be in the current index (e.g. after a rebuild): drop it.
 if (vehicle) api("/api/vehicles?" + new URLSearchParams({ id: vehicle.vehicle_id })).then(({ vehicles }) => {
   if (!vehicles.length) { setVehicle(null); route(); }
 }).catch(() => {});
+}
 </script>
 </body>
 </html>
