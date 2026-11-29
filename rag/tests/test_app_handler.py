@@ -128,7 +128,7 @@ class HandlerTest(unittest.TestCase):
 
     def test_bedrock_refusal_is_reported(self):
         class Boom(FakeEngine):
-            def answer(self, vid, q, registered=""):
+            def chat(self, vid, q, history=None, registered=""):
                 raise RuntimeError("ThrottlingException: Too many tokens per day")
         with mock.patch.object(h, "engine", return_value=Boom()):
             r = h.handler(event("POST", "/api/ask", body={"vehicle_id": V, "question": "q"}))

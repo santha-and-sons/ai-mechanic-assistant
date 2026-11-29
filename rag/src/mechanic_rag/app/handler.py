@@ -2,7 +2,7 @@
 
     GET  /                               the web page
     GET  /api/vehicles?q=mazda 2012&limit=500   vehicles in the index matching all words (empty q: all)
-    POST /api/ask      {vehicle_id, question}
+    POST /api/ask      {vehicle_id, question, history?: [{role, text}], registered?}
     POST /api/rego     {plate, state}    registration lookup (paid, cached) + matching manuals; off unless REGO_LOOKUP=on
     GET  /api/config                     which optional features are on: {rego_lookup}
     GET  /api/index                      what the index holds (build details, per-vehicle coverage)
@@ -273,7 +273,9 @@ def route(method: str, path: str, params: dict, event: dict) -> dict:
             if not question:
                 return respond(400, {"error": "empty question"})
             registered = str(body.get("registered") or "")[:300]
-            return respond(200, engine().answer(body.get("vehicle_id", ""), question, registered=registered).to_json())
+            history = body.get("history") if isinstance(body.get("history"), list) else []
+            return respond(200, engine().chat(body.get("vehicle_id", ""), question, history=history[-20:],
+                                              registered=registered).to_json())
         if path.startswith("/api/uploads"):
             return upload_route(method, path, event)
         if path == "/api/toc" and method == "GET":

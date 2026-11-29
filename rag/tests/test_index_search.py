@@ -98,7 +98,7 @@ class IndexSearchTest(unittest.TestCase):
         self.assertNotIn("p/v2/", [p["path"] for p in self.engine.toc(V1, "p/")["pages"]])
 
     def test_claude_refusal_still_returns_sources(self):
-        def refuse(_prompt):
+        def refuse(_messages):
             raise RuntimeError("AccessDeniedException: anthropic.claude-haiku-5-5 is not available for this account")
         with mock.patch.object(ask, "embed_query", return_value=self.vecs["c4"].tolist()), \
                 mock.patch.object(self.engine, "_converse", side_effect=refuse):
@@ -176,7 +176,7 @@ class IndexSearchTest(unittest.TestCase):
     def test_prompt_marks_figures_and_variants(self):
         hits = self.search(V1, "P0325 knock sensor", like_chunk="c4")
         hits[0].image_ids = ["G9"]
-        p = ask._user_prompt(self.engine.vehicle(V1), "q", hits)
+        p = ask._sources_text(hits)
         self.assertIn("from another trim of this model", p)
         self.assertIn("has 1 figure(s)", p)
 

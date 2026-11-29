@@ -11,6 +11,14 @@ Tokyo): the question and the candidate passages leave Australia. If the reranker
 the fused order is used. Answer: Claude on Bedrock (Converse API) sees numbered
 sources and must cite them as [n]; it is told to point to figures rather than describe
 them, and to say when something does not apply or is not in the sources.
+
+Chat (Engine.chat): Claude has one tool, search_manual(query), and may search again when the
+sources lack what the question needs (the exact value, step or labour hours), up to
+CHAT_MAX_SEARCHES per question. On a first question the app runs the first search itself with
+the question as typed, so a question the first search answers costs one Claude call, as before.
+On a follow-up Claude writes the query, since "what about the rear?" is not a search. Sources
+from all searches are numbered together. Earlier turns come from the browser (the server keeps
+no chat state): their text only, without old sources, so a follow-up searches afresh.
 """
 
 from __future__ import annotations
@@ -42,6 +50,14 @@ RERANK_CANDIDATES = 30   # fused results the reranker re-orders
 RERANK_DOC_CHARS = 4000  # per passage sent to the reranker
 LABOUR_SLOTS = 3  # labour-time pages put first for labour-time questions
 LABOUR_KEEP = 2   # ...and kept first after reranking
+CHAT_MAX_SEARCHES = int(os.environ.get("CHAT_MAX_SEARCHES", "4"))  # searches per question
+# Reranked searches per question: the reranker quota is a few calls a minute, so later searches
+# in the same question use the fused order.
+CHAT_RERANKED_SEARCHES = int(os.environ.get("CHAT_RERANKED_SEARCHES", "1"))
+CHAT_SECONDS = 35          # no new searches after this (the Lambda times out at 60 s)
+CHAT_HISTORY_MESSAGES = 6  # earlier messages sent back to Claude (3 exchanges)
+CHAT_HISTORY_CHARS = 1500  # per earlier message
+REPEAT_OVERLAP = 0.8       # a query sharing this much of its words with an earlier one is a repeat
 LABOUR_QUESTION = re.compile(
     # "how long" only when it asks about the job ("how long should I wait" / "how long does the fan run" are not)
     r"\b(how long (does|did|will|would|should|might|is) (it|the job|that|this) (take|run)|how long to\b"
@@ -79,7 +95,30 @@ name the others.
 this vehicle, say it does not apply. Sources marked "from another trim" are shared model-level \
 pages; mention that.
 - Safety: keep warnings and required waiting times, voltages and torque values from the sources.
-- Be brief: short paragraphs or numbered steps. No preamble."""
+- Be brief: short paragraphs or numbered steps. No preamble.
+
+Searching:
+- search_manual searches this vehicle's manual. Sources from every search in this turn are \
+numbered together; cite them by those numbers.
+- If the sources do not contain what the question needs (the exact value, procedure step or \
+labour hours), search again with a different, specific query in service-manual wording: the \
+component and the job ("front brake caliper bracket bolt torque", "thermostat removal and \
+installation"). For labour times put "labor time" and the job in the query. Do not repeat a \
+query you already ran.
+- A follow-up question ("what about the rear?", "and the torque?") depends on the earlier turns: \
+search with a query that names the component and job in full.
+- Earlier turns are context only; their source numbers no longer apply. Cite only sources from \
+this turn.
+- Stop when you have the answer, or after a few searches say what the manual does not cover."""
+
+SEARCH_TOOL = {"toolSpec": {
+    "name": "search_manual",
+    "description": "Search this vehicle's service manual (procedures, specifications, wiring, bulletins, "
+                   "labour times). Returns numbered passages.",
+    "inputSchema": {"json": {"type": "object", "properties": {"query": {
+        "type": "string", "description": "What to look for, in service-manual wording: component and job, "
+                                         "e.g. 'rear wheel bearing hub nut torque'."}},
+        "required": ["query"]}}}}
 
 
 @dataclass
@@ -107,6 +146,7 @@ class Answer:
     citations: list[dict] = field(default_factory=list)
     model: str = CHAT_MODEL_ID
     usage: dict = field(default_factory=dict)
+    searches: list[dict] = field(default_factory=list)  # [{query, new}]: what was searched, in order
 
     def to_json(self) -> dict:
         d = asdict(self)
@@ -252,9 +292,10 @@ class Engine:
         raise ValueError(f"unknown search mode {mode!r}")
 
     def search(self, vehicle_id: str, question: str, k: int = TOP_K, mode: str = "hybrid",
-               rerank: bool | None = None) -> list[Hit]:
+               rerank: bool | None = None, labour: bool | None = None) -> list[Hit]:
         """Top chunks for one vehicle. mode: hybrid (vector + full-text, fused), vector or text.
         rerank: re-order the top RERANK_CANDIDATES with the reranker (default: RERANK env).
+        labour: treat as a labour-time question (default: judged from the question's wording).
 
         Labour-time questions ("how long", "book time", "quote") also search the vehicle's
         labour-time pages on their own and put the best LABOUR_SLOTS of those first: in the
@@ -268,7 +309,7 @@ class Engine:
         where = f"array_has_any(vehicle_ids, ['{vehicle_id}'])"
         vector = embed_query(question) if mode != "text" else None
         rows = self._query(mode, question, vector, where).limit(want * 2).to_list()
-        labour_q = is_labour_question(question)
+        labour_q = is_labour_question(question) if labour is None else labour
         if labour_q:
             labour = self._query(mode, question, vector, f"{where} AND kind = 'labor'").limit(LABOUR_SLOTS).to_list()
             rows = labour + rows
@@ -320,39 +361,101 @@ class Engine:
 
     # -- answer ----------------------------------------------------------------
     def answer(self, vehicle_id: str, question: str, k: int = TOP_K, registered: str = "") -> Answer:
-        """registered: the user's actual vehicle when it differs from the manual's (e.g. an
+        """A single question with no earlier turns (see chat)."""
+        return self.chat(vehicle_id, question, k=k, registered=registered)
+
+    def chat(self, vehicle_id: str, question: str, history: list[dict] | None = None, k: int = TOP_K,
+             registered: str = "", max_searches: int = CHAT_MAX_SEARCHES) -> Answer:
+        """Answer one turn of a conversation, searching the manual as many times as Claude needs
+        (up to max_searches). history: earlier turns as [{role: user|assistant, text}], oldest
+        first. registered: the user's actual vehicle when it differs from the manual's (e.g. an
         Australian registration matched to a US manual with another engine)."""
         vehicle = self.vehicle(vehicle_id)
         if vehicle is None:
             raise ValueError(f"unknown vehicle {vehicle_id}")
-        hits = self.search(vehicle_id, question, k)
-        if not hits:
-            return Answer(question, vehicle, "Nothing in this vehicle's manual matched the question.", [])
+        start = time.monotonic()
+        hits: list[Hit] = []
+        searches: list[dict] = []
+        usage: dict = {}
+        labour = is_labour_question(question)
+
+        def run_search(query: str) -> str:
+            found = self.search(vehicle_id, query, k, rerank=None if len(searches) < CHAT_RERANKED_SEARCHES else False,
+                                labour=labour or is_labour_question(query))
+            have = {h.chunk_id for h in hits}
+            new = [h for h in found if h.chunk_id not in have]
+            for h in new:
+                h.n = len(hits) + 1
+                hits.append(h)
+            searches.append({"query": query, "new": len(new)})
+            if not new:
+                return "No new passages: everything this search found is already in the sources above."
+            return _sources_text(new)
+
+        msgs = _history_messages(history or [])
+        msgs.append({"role": "user", "content": [{"text": _turn_text(vehicle, question, registered)}]})
+        if len(msgs) == 1:  # a first question is its own best query: search before calling Claude
+            msgs += [{"role": "assistant", "content": [{"toolUse": {"toolUseId": "s0", "name": "search_manual",
+                                                                    "input": {"query": question}}}]},
+                     {"role": "user", "content": [{"toolResult": {"toolUseId": "s0",
+                                                                  "content": [{"text": run_search(question)}]}}]}]
+            if not hits:
+                return Answer(question, vehicle, "Nothing in this vehicle's manual matched the question.", [],
+                              searches=searches)
+        text = ""
         try:
-            text, usage = self._converse(_user_prompt(vehicle, question, hits, registered))
+            for _ in range(max_searches + 2):  # each round may search; the last rounds can only answer
+                resp = self._converse(msgs)
+                for key, v in resp.get("usage", {}).items():
+                    if isinstance(v, int):
+                        usage[key] = usage.get(key, 0) + v
+                usage["calls"] = usage.get("calls", 0) + 1
+                out = resp["output"]["message"]
+                msgs.append(out)
+                uses = [b["toolUse"] for b in out["content"] if "toolUse" in b]
+                if not uses:
+                    text = "".join(b.get("text", "") for b in out["content"]).strip()
+                    break
+                results = []
+                for u in uses:
+                    query = " ".join(str((u.get("input") or {}).get("query", "")).split())[:300]
+                    if len(searches) >= max_searches or time.monotonic() - start > CHAT_SECONDS:
+                        reply = ("Search limit reached. Answer now from the sources you have, and say what "
+                                 "the manual excerpts do not cover.")
+                    elif not query:
+                        reply = "Empty query: say what to look for."
+                    elif any(_overlap(query, s["query"]) >= REPEAT_OVERLAP for s in searches):
+                        reply = "You already ran that search. Use different terms, or answer from the sources you have."
+                    else:
+                        reply = run_search(query)
+                    results.append({"toolResult": {"toolUseId": u["toolUseId"], "content": [{"text": reply}]}})
+                msgs.append({"role": "user", "content": results})
         except Exception as e:  # Claude refused (account not enabled yet): still show what search found
             if not _is_refusal(e):
                 raise
             note = ("Written answers are not switched on yet (Bedrock refused the Claude call), "
                     "so here are the manual sections that best match your question. Click one to open it.")
-            return Answer(question, vehicle, note, hits, model="", usage={"refused": f"{type(e).__name__}: {str(e)[:200]}"})
+            return Answer(question, vehicle, note, hits, model="", searches=searches,
+                          usage={"refused": f"{type(e).__name__}: {str(e)[:200]}"})
+        if not text:
+            text = ("I could not settle on an answer from the manual. These are the sections the searches found; "
+                    "click one to open it.")
         cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text) if 0 < int(n) <= len(hits)})
         citations = [asdict(_citation(hits[n - 1])) | {"n": n, "title": hits[n - 1].title} for n in cited]
-        return Answer(question, vehicle, text, hits, cited, citations, CHAT_MODEL_ID, usage)
+        return Answer(question, vehicle, text, hits, cited, citations, CHAT_MODEL_ID, usage, searches)
 
-    def _converse(self, prompt: str) -> tuple[str, dict]:
+    def _converse(self, messages: list[dict]) -> dict:
         if self._bedrock is None:
             import boto3
 
             self._bedrock = boto3.client("bedrock-runtime", region_name=CHAT_REGION)
-        resp = self._bedrock.converse(
+        return self._bedrock.converse(
             modelId=CHAT_MODEL_ID,
             system=[{"text": SYSTEM_PROMPT}],
-            messages=[{"role": "user", "content": [{"text": prompt}]}],
+            messages=messages,
+            toolConfig={"tools": [SEARCH_TOOL]},
             inferenceConfig={"maxTokens": 900, "temperature": 0.1},
         )
-        text = "".join(b.get("text", "") for b in resp["output"]["message"]["content"])
-        return text.strip(), resp.get("usage", {})
 
 
 def _is_refusal(e: Exception) -> bool:
@@ -380,13 +483,18 @@ def _check_id(vehicle_id: str) -> None:
         raise ValueError("bad vehicle id")
 
 
-def _user_prompt(vehicle: dict, question: str, hits: list[Hit], registered: str = "") -> str:
+def _turn_text(vehicle: dict, question: str, registered: str = "") -> str:
     parts = [f"Vehicle: {vehicle['label']}"]
     if registered:
         parts.append(f"The user's actual vehicle: {registered}. The sources are the manual for the vehicle above. "
                      "Where an answer depends on the engine and the engines differ, say plainly that the "
                      "figure is for the manual's engine and may not apply to theirs.")
-    parts += [f"Question: {question}", "", "Sources:"]
+    parts.append(f"Question: {question}")
+    return "\n".join(parts)
+
+
+def _sources_text(hits: list[Hit]) -> str:
+    parts = []
     for h in hits:
         flags = []
         if h.from_other_variant:
@@ -395,7 +503,39 @@ def _user_prompt(vehicle: dict, question: str, hits: list[Hit], registered: str 
             flags.append(f"has {len(h.image_ids)} figure(s)")
         head = f"[{h.n}] {h.section} / {h.title}" + (f" ({'; '.join(flags)})" if flags else "")
         parts += [head, h.text, ""]
-    return "\n".join(parts)
+    return "\n".join(parts).strip()
+
+
+def _history_messages(history: list[dict]) -> list[dict]:
+    """Earlier turns as Converse messages: the last CHAT_HISTORY_MESSAGES, text only, old [n]
+    markers removed (they pointed at that turn's sources), roles alternating, starting with the
+    user and ending with an answer (a question left unanswered, e.g. after an error, is dropped)."""
+    out: list[dict] = []
+    for m in history[-CHAT_HISTORY_MESSAGES:]:
+        role = m.get("role") if isinstance(m, dict) else None
+        if role not in ("user", "assistant"):
+            continue
+        text = str(m.get("text") or "")
+        if role == "assistant":
+            text = re.sub(r"\s*\[\d+\]", "", text)
+        text = text.strip()[:CHAT_HISTORY_CHARS]
+        if not text:
+            continue
+        if out and out[-1]["role"] == role:
+            out[-1] = {"role": role, "content": [{"text": text}]}  # keep the later of two in a row
+        else:
+            out.append({"role": role, "content": [{"text": text}]})
+    while out and out[0]["role"] != "user":
+        out.pop(0)
+    while out and out[-1]["role"] != "assistant":
+        out.pop()
+    return out
+
+
+def _overlap(a: str, b: str) -> float:
+    """Share of the words two queries have in common (Jaccard)."""
+    wa, wb = set(re.findall(r"\w+", a.lower())), set(re.findall(r"\w+", b.lower()))
+    return len(wa & wb) / len(wa | wb) if wa and wb else 0.0
 
 
 def _score(r: dict) -> float:
@@ -417,6 +557,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--db", required=True)
     ap.add_argument("--vehicle", required=True)
     ap.add_argument("--search-only", action="store_true")
+    ap.add_argument("--max-searches", type=int, default=CHAT_MAX_SEARCHES)
     ap.add_argument("question")
     args = ap.parse_args(argv)
     eng = Engine(args.db)
@@ -424,7 +565,9 @@ def main(argv: list[str] | None = None) -> None:
         for h in eng.search(args.vehicle, args.question):
             print(f"[{h.n}] {h.score:.3f} {h.section} / {h.title}")
         return
-    a = eng.answer(args.vehicle, args.question)
+    a = eng.chat(args.vehicle, args.question, max_searches=args.max_searches)
+    for s in a.searches:
+        print(f"searched: {s['query']!r} ({s['new']} new)")
     print(a.answer, "\n")
     for c in a.citations:
         print(f"[{c['n']}] {c['locator']}")

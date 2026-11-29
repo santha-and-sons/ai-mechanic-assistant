@@ -90,6 +90,7 @@
   .cite { display: inline-block; min-width: 20px; padding: 0 5px; margin: 0 1px; border: 1px solid var(--blue); background: #fff;
           color: var(--blue); font-size: 11px; font-weight: 600; line-height: 16px; cursor: pointer; text-align: center; }
   .cite:hover, .cite.on { background: var(--blue); color: #fff; }
+  .searched { margin-top: 6px; }
   .sources { margin-top: 6px; border-top: 1px solid var(--line-soft); padding-top: 6px; }
   .sources div { font-size: 12px; margin: 3px 0; color: var(--muted); }
   .sources div.cited { color: var(--text); }
@@ -565,6 +566,7 @@ function renderLog() {
     const rest = cited.size ? m.hits.filter(h => !cited.has(h.n)) : [];
     return `<div class="msg bot" data-i="${i}"><div class="who">Assistant${m.model ? " · " + esc(m.model.replace(/^.*anthropic\./, "")) : ""}</div>` +
       `<div class="body">${renderAnswer(m.text)}</div>` +
+      (m.searches && m.searches.length ? `<div class="searched small muted">Searched: ${m.searches.map(s => "“" + esc(s.query) + "”").join(" · ")}</div>` : "") +
       (m.hits.length ? `<div class="sources"><div class="who">${cited.size ? "Cited" : "Searched"}</div>` + main.map(row).join("") +
         (rest.length ? `<details><summary class="small muted">${rest.length} more searched, not cited</summary>${rest.map(row).join("")}</details>` : "") +
         "</div>" : "") +
@@ -588,11 +590,18 @@ $("log").addEventListener("click", (e) => {
 async function ask() {
   const question = $("q").value.trim(); if (!question || !vehicle) return;
   $("q").value = ""; $("askBtn").disabled = true;
+  // Earlier turns go back to the server (it keeps no chat state): answered exchanges only, text only.
+  const history = [];
+  chat.forEach((m, i) => {
+    const next = chat[i + 1];
+    if (m.role === "user" && next && next.role === "bot" && !next.error && !next.pending && next.text)
+      history.push({ role: "user", text: m.text }, { role: "assistant", text: next.text });
+  });
   chat.push({ role: "user", text: question }); const slot = { role: "bot", pending: true }; chat.push(slot); renderLog();
   try {
-    const a = await api("/api/ask", { method: "POST", body: JSON.stringify({ vehicle_id: vehicle.vehicle_id, question,
+    const a = await api("/api/ask", { method: "POST", body: JSON.stringify({ vehicle_id: vehicle.vehicle_id, question, history: history.slice(-6),
       registered: vehicle.rego && vehicle.fit !== "same" ? `${vehicle.rego.year || ""} ${vehicle.rego.make || ""} ${vehicle.rego.model || ""}, engine ${vehicle.rego.engine || "unknown"} (Australian registration)`.trim() : "" }) });
-    Object.assign(slot, { pending: false, text: a.answer, hits: a.hits || [], cited: a.cited || [], model: a.model });
+    Object.assign(slot, { pending: false, text: a.answer, hits: a.hits || [], cited: a.cited || [], model: a.model, searches: a.searches || [] });
     renderLog();
     const first = (a.cited && a.cited[0]) || (a.hits[0] && a.hits[0].n);   // every answer opens its first source, highlighted
     if (first) openHit(chat.indexOf(slot), first);
