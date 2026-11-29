@@ -198,8 +198,8 @@ class StartTest(unittest.TestCase):
             uploads.queue_job(store, sqs, "q", "nothex", "delete")
 
 
-class ProcessTest(unittest.TestCase):
-    """End to end on a small local index built the same way as the real one."""
+class IndexFixture(unittest.TestCase):
+    """A small local index built the same way as the real one, and helpers to upload into it."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -230,6 +230,11 @@ class ProcessTest(unittest.TestCase):
         engine = ask.Engine(self.db)
         with mock.patch.object(ask, "embed_query", return_value=fake_vector(like_text)):
             return engine, engine.search(vid, question, k=5, rerank=False)
+
+
+
+class ProcessTest(IndexFixture):
+    """End to end on a small local index built the same way as the real one."""
 
     def test_new_vehicle_upload_is_searchable_browsable_then_deletable(self):
         m = self.upload(["Hilux front hub nut torque 260 Nm", "Rear diff oil capacity 2.5 L\nUse 85W-90"],

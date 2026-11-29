@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import json
 import unittest
 from unittest import mock
 
@@ -37,13 +38,33 @@ def say(text: str) -> dict:
             "stopReason": "end_turn", "usage": {"inputTokens": 200, "outputTokens": 50, "totalTokens": 250}}
 
 
+def as_stream(resp: dict) -> list[dict]:
+    """A scripted reply as ConverseStream events (text in two deltas, tool input in two pieces)."""
+    events = [{"messageStart": {"role": "assistant"}}]
+    for i, block in enumerate(resp["output"]["message"]["content"]):
+        if "text" in block:
+            half = len(block["text"]) // 2
+            for part in (block["text"][:half], block["text"][half:]):
+                events.append({"contentBlockDelta": {"contentBlockIndex": i, "delta": {"text": part}}})
+        else:
+            tu = block["toolUse"]
+            raw = json.dumps(tu["input"])
+            events.append({"contentBlockStart": {"contentBlockIndex": i,
+                                                 "start": {"toolUse": {"toolUseId": tu["toolUseId"], "name": tu["name"]}}}})
+            for part in (raw[:5], raw[5:]):
+                events.append({"contentBlockDelta": {"contentBlockIndex": i, "delta": {"toolUse": {"input": part}}}})
+        events.append({"contentBlockStop": {"contentBlockIndex": i}})
+    events += [{"messageStop": {"stopReason": resp["stopReason"]}}, {"metadata": {"usage": resp["usage"]}}]
+    return events
+
+
 class FakeBedrock:
     def __init__(self, *script):
         self.script, self.calls = list(script), []
 
-    def converse(self, **kw):
+    def converse_stream(self, **kw):
         self.calls.append(copy.deepcopy(kw))
-        return self.script.pop(0) if self.script else tool("again and again")
+        return {"stream": as_stream(self.script.pop(0) if self.script else tool("again and again"))}
 
 
 class ChatTest(unittest.TestCase):
@@ -146,9 +167,37 @@ class ChatTest(unittest.TestCase):
             a = eng.chat(V, "front caliper torque")
         self.assertEqual(len(a.searches), 1)
 
+    def test_events_show_the_work_as_it_happens(self):
+        def note_then_search(text, query):
+            r = tool(query)
+            r["output"]["message"]["content"].insert(0, {"text": text})
+            return r
+        q2 = "front brake caliper bracket bolt torque specification"
+        eng = self.engine(note_then_search("No bracket bolt value yet; searching the spec table.", q2),
+                          say("Bracket bolts 107 N·m [3]."))
+        events = list(eng.chat_stream(V, "front caliper torque"))
+        kinds = [e["type"] for e in events]
+        self.assertEqual(kinds, ["search", "found", "text", "text", "thought", "search", "found", "text", "text", "done"])
+        self.assertEqual(events[1]["pages"], [{"n": 1, "title": "C1", "section": "Brakes", "kind": "article"},
+                                              {"n": 2, "title": "C2", "section": "Brakes", "kind": "article"}])
+        self.assertEqual("".join(e["delta"] for e in events[2:4]), "No bracket bolt value yet; searching the spec table.")
+        self.assertEqual((events[5]["query"], events[6]["new"]), (q2, 1))
+        self.assertEqual("".join(e["delta"] for e in events[7:9]), "Bracket bolts 107 N·m [3].")
+        a = events[-1]["result"]
+        self.assertEqual((a.answer, a.cited), ("Bracket bolts 107 N·m [3].", [3]))
+        # the note is kept in the conversation sent back to Claude, with the parsed tool input
+        sent = eng._bedrock.calls[1]["messages"][-2]["content"]
+        self.assertEqual(sent[0]["text"], "No bracket bolt value yet; searching the spec table.")
+        self.assertEqual(sent[1]["toolUse"]["input"], {"query": q2})
+
+    def test_skipped_searches_are_reported(self):
+        eng = self.engine(tool("Front caliper torque?"), say("ok"))
+        events = list(eng.chat_stream(V, "front caliper torque"))
+        self.assertIn({"type": "skip", "query": "Front caliper torque?", "reason": "repeat"}, events)
+
     def test_refusal_returns_sources(self):
         eng = self.engine()
-        eng._converse = mock.Mock(side_effect=RuntimeError("AccessDeniedException: not available for this account"))
+        eng._converse_stream = mock.Mock(side_effect=RuntimeError("AccessDeniedException: not available for this account"))
         a = eng.chat(V, "front caliper torque")
         self.assertIn("not switched on yet", a.answer)
         self.assertEqual(len(a.hits), 2)

@@ -126,6 +126,46 @@ class HandlerTest(unittest.TestCase):
             r = h.handler(event("GET", "/api/vehicles", {"q": "test"}, password=None))
         self.assertEqual(r["statusCode"], 200)
 
+    def test_ask_stream_sends_events_as_json_lines(self):
+        from mechanic_rag import ask
+
+        class Streamer(FakeEngine):
+            def chat_stream(self, vid, q, history=None, registered=""):
+                self.args = (vid, q, history, registered)
+                yield {"type": "search", "i": 1, "query": q}
+                yield {"type": "text", "delta": "Torque 9 N·m [1]"}
+                yield {"type": "done", "result": ask.Answer(q, {"label": "x"}, "Torque 9 N·m [1]", [], [1])}
+
+        eng = Streamer()
+        hist = [{"role": "user", "text": "a"}, {"role": "assistant", "text": "b"}]
+        with mock.patch.object(h, "engine", return_value=eng):
+            res = h.stream_handler(event("POST", "/api/ask/stream", body={"vehicle_id": V, "question": "torque?",
+                                                                          "history": hist}))
+            self.assertEqual(res["headers"]["content-type"], "application/x-ndjson")
+            lines = [json.loads(line) for line in res["stream"]]
+            self.assertEqual(eng.args, (V, "torque?", hist, ""))
+            self.assertEqual([e["type"] for e in lines], ["search", "text", "done"])
+            self.assertEqual((lines[-1]["answer"]["answer"], lines[-1]["answer"]["cited"]), ("Torque 9 N·m [1]", [1]))
+            # the buffered entry point collects the same lines into one body
+            r = h.handler(event("POST", "/api/ask/stream", body={"vehicle_id": V, "question": "torque?"}))
+            self.assertEqual(len(r["body"].splitlines()), 3)
+            self.assertNotIn("stream", r)
+            self.assertEqual(h.handler(event("POST", "/api/ask/stream", body={"vehicle_id": V}))["statusCode"], 400)
+            # a wrong password never starts a stream
+            self.assertEqual(h.stream_handler(event("POST", "/api/ask/stream", body={"vehicle_id": V, "question": "q"},
+                                                    password="nope"))["statusCode"], 401)
+
+    def test_ask_stream_error_part_way_is_the_last_event(self):
+        class Breaks(FakeEngine):
+            def chat_stream(self, vid, q, history=None, registered=""):
+                yield {"type": "search", "i": 1, "query": q}
+                raise RuntimeError("ThrottlingException: slow down")
+        with mock.patch.object(h, "engine", return_value=Breaks()):
+            res = h.stream_handler(event("POST", "/api/ask/stream", body={"vehicle_id": V, "question": "q"}))
+            lines = [json.loads(line) for line in res["stream"]]
+        self.assertEqual(lines[-1]["type"], "error")
+        self.assertEqual(lines[-1]["status"], 503)
+
     def test_bedrock_refusal_is_reported(self):
         class Boom(FakeEngine):
             def chat(self, vid, q, history=None, registered=""):

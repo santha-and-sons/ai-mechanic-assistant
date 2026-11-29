@@ -90,7 +90,6 @@
   .cite { display: inline-block; min-width: 20px; padding: 0 5px; margin: 0 1px; border: 1px solid var(--blue); background: #fff;
           color: var(--blue); font-size: 11px; font-weight: 600; line-height: 16px; cursor: pointer; text-align: center; }
   .cite:hover, .cite.on { background: var(--blue); color: #fff; }
-  .searched { margin-top: 6px; }
   .sources { margin-top: 6px; border-top: 1px solid var(--line-soft); padding-top: 6px; }
   .sources div { font-size: 12px; margin: 3px 0; color: var(--muted); }
   .sources div.cited { color: var(--text); }
@@ -98,6 +97,45 @@
   .err { color: var(--err); margin: 8px 0; }
   .note { background: var(--warn-bg); color: var(--warn); padding: 6px 10px; font-size: 13px; margin: 8px 0; }
   .typing { color: var(--muted); font-style: italic; }
+  /* agent work timeline: what the assistant is doing, live */
+  .work { margin: 4px 0 10px; }
+  .steps { list-style: none; margin: 0; padding: 2px 0 0 22px; position: relative; }
+  .steps::before { content: ""; position: absolute; left: 5px; top: 8px; bottom: 8px; width: 1px; background: var(--line); }
+  .step { position: relative; margin: 0 0 9px; animation: stepIn .28s ease-out both; }
+  .step .node { position: absolute; left: -22px; top: 4px; width: 11px; height: 11px; background: var(--blue); border: 2px solid var(--blue); }
+  .step.run .node { background: #fff; animation: pulse 1.4s ease-out infinite; }
+  .step.thought .node { width: 9px; height: 9px; left: -21px; top: 5px; background: #fff; border: 1px solid var(--muted); transform: rotate(45deg); }
+  .step.skip .node { background: #fff; border-color: var(--line); }
+  .step .lbl { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .step .lbl b { font-weight: 600; color: var(--text); letter-spacing: 0; text-transform: none; font-size: 12px; margin-left: 4px; }
+  .step.run .lbl { background: linear-gradient(90deg, var(--muted) 0%, var(--muted) 35%, var(--blue) 50%, var(--muted) 65%, var(--muted) 100%);
+                   background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 1.8s linear infinite; }
+  .step .q { font-size: 13px; color: var(--text); margin-top: 1px; }
+  .step .q::before { content: "⌕ "; color: var(--blue); }
+  .step .t { font-size: 13px; color: #555; font-style: italic; margin-top: 1px; }
+  .chips { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .pchip { border: 1px solid var(--line); background: #fff; font-size: 11px; line-height: 18px; padding: 0 6px; max-width: 260px;
+           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; animation: chipIn .3s ease-out both;
+           animation-delay: calc(var(--d, 0) * 70ms); }
+  .pchip:hover { border-color: var(--blue); color: var(--blue); }
+  .pchip.lab { border-left: 3px solid var(--blue); }
+  .pchip.more { color: var(--muted); cursor: default; border-style: dashed; }
+  .work > summary { cursor: pointer; list-style: none; font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px;
+                    padding: 2px 8px 2px 6px; border: 1px solid var(--line-soft); background: #fafafa; }
+  .work > summary::-webkit-details-marker { display: none; }
+  .work > summary::before { content: "▸"; color: var(--blue); transition: transform .15s; }
+  .work[open] > summary::before { transform: rotate(90deg); }
+  .work > summary:hover { border-color: var(--line); color: var(--text); }
+  .work[open] > summary { margin-bottom: 8px; }
+  .caret { display: inline-block; width: 7px; height: 14px; margin-left: 2px; vertical-align: -2px; background: var(--blue); animation: blink 1s steps(1) infinite; }
+  .msg.static .step, .msg.static .pchip { animation: none; }
+  @keyframes stepIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  @keyframes chipIn { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(0, 114, 198, .45); } 70%, 100% { box-shadow: 0 0 0 7px rgba(0, 114, 198, 0); } }
+  @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+  @keyframes blink { 50% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .step, .pchip, .step.run .node, .step.run .lbl, .caret { animation: none !important; }
+    .step.run .lbl { color: var(--blue); background: none; } }
   .find { padding: 4px 24px 24px; overflow: auto; flex: 1; }
   .find #plate { flex: 1 1 160px; text-transform: uppercase; letter-spacing: .08em; }
   .regcard { border: 1px solid var(--line); background: #fff; margin: 14px 0 4px; }
@@ -112,6 +150,31 @@
               border-bottom: 1px solid var(--line); z-index: 1; }
   .doc-head .trail { font-size: 12px; color: var(--muted); }
   .doc-head .hlnav { font-size: 12px; color: var(--muted); margin-top: 4px; display: flex; gap: 6px; align-items: center; }
+  /* continuous reader */
+  .rhead .rbar { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
+  .rhead .rbar .trail { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rhead h2 { margin: 2px 0 0; }
+  .rhead .rpos { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .rhead .rpos .btn { font-size: 11px; padding: 0 0 0 6px; text-transform: none; letter-spacing: 0; }
+  .rsrc { display: flex; gap: 4px; align-items: center; margin-top: 6px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+  .rsrc > span { margin-right: 4px; white-space: nowrap; }
+  .rchip { flex: none; }
+  .rchip { border: 1px solid var(--line); background: #fff; font-size: 11px; line-height: 18px; padding: 0 6px; cursor: pointer;
+           display: inline-flex; gap: 5px; max-width: 220px; color: var(--blue); font-weight: 600; }
+  .rchip i { font-style: normal; font-weight: 400; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rchip:not(.cited) { color: var(--muted); }
+  .rchip.on { border-color: var(--blue); background: var(--row-hover); }
+  .reader { overflow-anchor: none; }
+  .rsent { min-height: 1px; text-align: center; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); padding: 6px 0; }
+  .rpage { margin: 0 0 18px; padding-left: 10px; border-left: 3px solid transparent; }
+  .rpage.source { border-left-color: #9fc5e8; }
+  .rpage.target { border-left-color: var(--blue); }
+  .rp-head { margin: 0 0 6px; padding-top: 10px; border-top: 1px dashed var(--line); }
+  .rpage:first-child .rp-head { border-top: 0; padding-top: 0; }
+  .rp-head .trail { font-size: 11px; color: var(--muted); }
+  .rp-title { font-size: 15px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .srcbadge { font-size: 10px; letter-spacing: .05em; text-transform: uppercase; background: var(--blue); color: #fff; padding: 0 5px; }
+  .rpage.source:not(.target) .srcbadge { background: #6fa8dc; }
   .doc { overflow-wrap: anywhere; background: #fff; border: 1px solid var(--line-soft); padding: 14px 16px; }
   .doc a { color: var(--blue); }
   .doc table { border-collapse: collapse; margin: 8px 0; max-width: 100%; display: block; overflow-x: auto; }
@@ -152,8 +215,14 @@
   /* upload */
   .upform { max-width: 640px; display: grid; gap: 12px; }
   .upform label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
-  .upform select, .upform input[type=file] { color: var(--text); font-size: 14px; }
-  .upform .bar input[type=text] { flex: 1 1 140px; }
+  .drop { display: grid !important; justify-items: center; gap: 4px; padding: 26px 16px; border: 2px dashed var(--line);
+          background: #fafafa; cursor: pointer; text-align: center; color: var(--text) !important; font-size: 14px !important;
+          transition: border-color .15s, background .15s; }
+  .drop:hover, .drop.over { border-color: var(--blue); background: var(--row-hover); }
+  .drop.busy { pointer-events: none; opacity: .6; }
+  .drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .drop-g { font-size: 26px; color: var(--blue); line-height: 1; }
+  .upveh .tag { margin-left: 4px; }
   .progress { height: 6px; background: var(--line-soft); }
   .progress i { display: block; height: 100%; width: 0; background: var(--blue); transition: width .2s; }
   .upl-src { background: var(--warn-bg); padding: 6px 10px; font-size: 13px; }
@@ -250,19 +319,14 @@
   <!-- UPLOAD -->
   <section class="view" id="v-upload" hidden>
     <h1>upload</h1>
-    <p class="sub">Add your own PDF manuals. Every page becomes searchable in Ask and browsable in Manual
-      (under "Uploaded manuals") for the vehicle you choose. Scanned PDFs are read with text recognition.
-      Everyone using this app can see uploaded manuals.</p>
+    <p class="sub">Add your own PDF manuals. The app reads each one to work out which vehicle it is for, then every
+      page becomes searchable in Ask and browsable in Manual (under "Uploaded manuals"). Scanned PDFs are read with
+      text recognition. Everyone using this app can see uploaded manuals.</p>
     <form class="upform" id="upForm">
-      <label>Vehicle the manual is for<select id="upVeh"><option value="">Loading…</option></select></label>
-      <div class="bar" id="upNew" hidden>
-        <input type="text" id="upYear" placeholder="Year" maxlength="4" inputmode="numeric" style="flex:0 0 80px">
-        <input type="text" id="upMake" placeholder="Make, e.g. Toyota" maxlength="40">
-        <input type="text" id="upModel" placeholder="Model, e.g. Hilux" maxlength="40">
-        <input type="text" id="upEngine" placeholder="Engine (optional), e.g. 2.8 diesel" maxlength="40">
-      </div>
-      <label>PDF file<input type="file" id="upFile" accept=".pdf,application/pdf"></label>
-      <div class="bar"><button class="btn" id="upBtn">Upload</button><span class="small muted" id="upMsg"></span></div>
+      <label class="drop" id="upDrop"><input type="file" id="upFile" accept=".pdf,application/pdf">
+        <span class="drop-g">⇪</span><span>Drop a PDF manual here, or <u>choose a file</u></span>
+        <span class="small muted">That is all: the vehicle is read from the manual itself.</span></label>
+      <div class="small muted" id="upMsg"></div>
       <div class="progress" id="upProg" hidden><i></i></div>
     </form>
     <h3>Uploaded manuals</h3>
@@ -371,7 +435,7 @@ function route() {
   if (view === "ask" && (vehicle || regoOn)) setTimeout(() => (vehicle ? $("q") : $("plate")).focus(), 0);
   if (view === "manual" && tocLoadedFor !== vehicle.vehicle_id) loadToc("");
   if (view === "index") loadIndex();
-  if (view === "upload") { loadUploadVehicles(); loadUploads(); }
+  if (view === "upload") loadUploads();
 }
 window.addEventListener("hashchange", route);
 
@@ -428,8 +492,8 @@ $("vrows").addEventListener("click", (e) => {
 // whitespace removed it is normally an exact substring of the page: match it whole first.
 // If the page differs (e.g. entities), fall back to its lines/sentences, kept near the
 // longest line so repeated phrases elsewhere on the page are not marked.
-function highlightPassage(root, text) {
-  root.querySelectorAll("mark.hl").forEach(m => m.replaceWith(...m.childNodes)); root.normalize();
+function highlightPassage(root, text, keep = false) {   // keep: add to marks already there
+  if (!keep) { root.querySelectorAll("mark.hl").forEach(m => m.replaceWith(...m.childNodes)); root.normalize(); }
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let full = ""; const map = [];
   for (let n; (n = walker.nextNode());) {
@@ -495,41 +559,147 @@ function sanitize(html) {
   }));
   return doc.body.innerHTML;
 }
-async function openDoc(pane, ref, passage, label) {
-  pane.innerHTML = '<div class="empty">Loading…</div>';
+// A continuous reader: the page asked for, then the manual's pages before and after it (in the Manual tab's
+// order) load as you scroll. Opened from an answer, the answer's other source pages are marked where they
+// appear, with their passages highlighted, and the header lists them to jump between.
+const READ_BATCH = 3, READ_AHEAD = 700;   // pages per fetch; px from the edge at which the next batch loads
+function scrollerOf(el) {
+  for (let p = el; p; p = p.parentElement) { const o = getComputedStyle(p).overflowY; if (o === "auto" || o === "scroll") return p; }
+  return document.scrollingElement;
+}
+function pageSection(a, p, srcs, target) {
+  const s = document.createElement("section");
+  s.className = "rpage" + (target ? " target" : "") + (srcs ? " source" : "");
+  s.dataset.key = a.key || p.key; if (p && p.pos != null) s.dataset.pos = p.pos;
+  const crumbs = dec(a.path || p.path || "").replace(/\/$/, "").split("/").slice(1);
+  s.dataset.trail = crumbs.slice(0, -1).join(" / "); s.dataset.title = crumbs[crumbs.length - 1] || "";
+  const badge = srcs ? srcs.map(x => `<span class="srcbadge">Source ${x.n}</span>`).join("") : "";
+  s.innerHTML = `<div class="rp-head"><div class="trail">${esc(s.dataset.trail)}</div><div class="rp-title">${esc(s.dataset.title)}${badge}</div></div>` +
+    (a.from_other_variant ? '<div class="note">Shared page from another trim of this model.</div>' : "") +
+    (a.error ? `<div class="err">${esc(a.error)}</div>` : `<div class="doc">${sanitize(a.html)}</div>`);
+  if (srcs && !target && !a.error) { const d = s.querySelector(".doc"); srcs.forEach((x, j) => highlightPassage(d, x.text, j > 0)); }
+  return s;
+}
+async function openDoc(pane, ref, passage, label, sources = []) {
+  const token = (pane._reader = {}), live = () => pane._reader === token, vid = vehicle.vehicle_id;
+  if (pane._readerObs) pane._readerObs.forEach(o => o.disconnect());
+  const bySrc = new Map(); sources.forEach(s => { if (!bySrc.has(s.key)) bySrc.set(s.key, []); bySrc.get(s.key).push(s); });
+  const strip = bySrc.size ? `<div class="rsrc"><span class="small muted">Pages this answer used</span>` +
+    [...bySrc.entries()].map(([k, l]) => `<button class="rchip${l.some(x => x.cited) ? " cited" : ""}" data-key="${esc(k)}" title="${esc(l[0].title)}">` +
+      `${l.map(x => x.n).join(",")}<i>${esc(l[0].name || l[0].title)}</i></button>`).join("") + "</div>" : "";
+  pane.innerHTML = `<div class="doc-head rhead"><div class="rbar"><span class="trail"></span><span class="rpos"></span></div>` +
+    `<h2></h2><div class="hlnav"></div>${strip}</div>` +
+    `<div class="reader"><div class="rsent" data-dir="up"></div><div class="rpages"><div class="empty">Loading…</div></div><div class="rsent" data-dir="down"></div></div>`;
+  const head = pane.querySelector(".rhead"), rpages = pane.querySelector(".rpages"), nav = head.querySelector(".hlnav");
   try {
-    const a = await api("/api/article?" + new URLSearchParams({ vehicle_id: vehicle.vehicle_id, ...ref }));
-    const crumbs = dec(a.path).replace(/\/$/, "").split("/").slice(1);
-    pane.innerHTML = `<div class="doc-head"><div class="trail">${esc(crumbs.slice(0, -1).join(" / "))}</div>` +
-      `<h2>${esc(crumbs[crumbs.length - 1] || "")}</h2><div class="hlnav"></div></div>` +
-      (a.from_other_variant ? '<div class="note">Shared page from another trim of this model.</div>' : "") +
-      `<div class="doc">${sanitize(a.html)}</div>`;
-    const docEl = pane.querySelector(".doc"), nav = pane.querySelector(".hlnav");
+    const a = await api("/api/article?" + new URLSearchParams({ vehicle_id: vid, ...ref }));
+    if (!live()) return;
+    const key = a.key, target = pageSection(a, { key, path: a.path }, bySrc.get(key), true);
+    rpages.innerHTML = ""; rpages.appendChild(target);
+    const sc = scrollerOf(pane); sc.style.overflowAnchor = "none";
+    // Keep what you are reading still while pages load above it and their diagrams arrive (they start at
+    // no height): remember an element near the top of the view and undo any shift of it after layout.
+    const viewTop = () => (sc === document.scrollingElement ? 0 : sc.getBoundingClientRect().top) + head.offsetHeight;
+    let anchor = null, anchorAt = 0;
+    const pin = (el) => { anchor = el; anchorAt = el.getBoundingClientRect().top; };
+    const pickAnchor = () => {
+      const top = viewTop();
+      const sec = [...rpages.children].find(x => x.getBoundingClientRect().bottom > top + 4);
+      if (sec) pin(sec.getBoundingClientRect().top >= top - 4 ? sec : ([...sec.querySelectorAll(".doc > *, .doc p, .doc li, .doc tr, mark.hl")]
+        .find(x => x.getBoundingClientRect().top >= top - 4) || sec));
+    };
+    sc.addEventListener("scroll", () => { if (live()) pickAnchor(); }, { passive: true });
+    const keep = new ResizeObserver(() => {
+      if (!anchor || !live() || !anchor.isConnected) return;
+      const d = anchor.getBoundingClientRect().top - anchorAt;
+      if (Math.abs(d) > 1) sc.scrollTop += d;
+    });
+    keep.observe(rpages);
+    let total = 0;
+    const setHead = (sec) => {
+      const segs = sec.dataset.trail.split(" / ");
+      head.querySelector(".trail").textContent = (segs.length > 3 ? "… / " : "") + segs.slice(-3).join(" / ");
+      head.querySelector(".trail").title = sec.dataset.trail; head.querySelector("h2").textContent = sec.dataset.title;
+      const pos = sec.dataset.pos != null ? Number(sec.dataset.pos) + 1 : null;
+      head.querySelector(".rpos").innerHTML = (pos && total ? `page ${fmt(pos)} of ${fmt(total)}` : "") +
+        (sec !== target ? ' <button class="btn ghost back">⌖ Back to the cited page</button>' : "");
+      const b = head.querySelector(".back"); if (b) b.onclick = () => (target.querySelector("mark.hl.on") || target).scrollIntoView({ block: "center" });
+      head.querySelectorAll(".rchip").forEach(c => c.classList.toggle("on", c.dataset.key === sec.dataset.key));
+    };
+    setHead(target);
+    head.querySelectorAll(".rchip").forEach(c => c.onclick = () => {
+      const sec = rpages.querySelector(`.rpage[data-key="${CSS.escape(c.dataset.key)}"]`);
+      if (sec) { (sec.querySelector("mark.hl") || sec).scrollIntoView({ block: "center" }); return; }
+      const s0 = bySrc.get(c.dataset.key)[0];
+      openDoc(pane, { key: c.dataset.key }, s0.text, `Source [${s0.n}]`, sources);
+    });
     if (passage) {
-      const r = highlightPassage(docEl, passage);
-      if (!r.groups) { nav.textContent = `${label || ""}: the cited passage could not be located on this page.`; return; }
-      let at = 0;
-      const show = () => {
-        docEl.querySelectorAll("mark.hl").forEach(m => m.classList.toggle("on", Number(m.dataset.g) === at));
-        docEl.querySelector(`mark.hl[data-g="${at}"]`).scrollIntoView({ block: "center" });
-      };
-      nav.innerHTML = `<span>${esc(label || "Cited passage")} highlighted</span>` +
-        (r.groups > 1 ? `<button class="btn ghost" data-d="-1">◀</button><span class="pos"></span><button class="btn ghost" data-d="1">▶</button>` : "") +
-        (r.exact ? "" : '<span class="tag">approximate</span>');
-      const pos = nav.querySelector(".pos");
-      const upd = () => { if (pos) pos.textContent = `part ${at + 1} of ${r.groups}`; show(); };
-      nav.querySelectorAll("button").forEach(b => b.onclick = () => { at = (at + Number(b.dataset.d) + r.groups) % r.groups; upd(); });
-      upd();
-    }
-  } catch (e) { pane.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+      const docEl = target.querySelector(".doc"), r = highlightPassage(docEl, passage);
+      if (!r.groups) nav.textContent = `${label || ""}: the cited passage could not be located on this page.`;
+      else {
+        let at = 0;
+        const show = () => {
+          docEl.querySelectorAll("mark.hl").forEach(m => m.classList.toggle("on", Number(m.dataset.g) === at));
+          const mk = docEl.querySelector(`mark.hl[data-g="${at}"]`); mk.scrollIntoView({ block: "center" }); pin(mk);
+        };
+        nav.innerHTML = `<span>${esc(label || "Cited passage")} highlighted</span>` +
+          (r.groups > 1 ? `<button class="btn ghost" data-d="-1">◀</button><span class="pos"></span><button class="btn ghost" data-d="1">▶</button>` : "") +
+          (r.exact ? "" : '<span class="tag">approximate</span>');
+        const pos = nav.querySelector(".pos");
+        const upd = () => { if (pos) pos.textContent = `part ${at + 1} of ${r.groups}`; show(); };
+        nav.querySelectorAll("button").forEach(b => b.onclick = () => { at = (at + Number(b.dataset.d) + r.groups) % r.groups; upd(); });
+        upd();
+      }
+    } else { target.scrollIntoView({ block: "start" }); sc.scrollTop -= head.offsetHeight + 8; pin(target); }
+
+    // Which page is under the header: the one crossing a line just below it.
+    const current = new IntersectionObserver((es) => es.forEach(e => { if (e.isIntersecting && live()) setHead(e.target); }),
+      { root: sc === document.scrollingElement ? null : sc, rootMargin: "-30% 0px -65% 0px" });
+    current.observe(target);
+    // Neighbouring pages, loaded as the reader nears either end.
+    const ends = { up: { edge: null, busy: false, done: false }, down: { edge: null, busy: false, done: false } };
+    const near = (el) => { const r = el.getBoundingClientRect(), b = sc === document.scrollingElement ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect();
+                           return r.bottom > b.top - READ_AHEAD && r.top < b.bottom + READ_AHEAD; };
+    const sent = { up: pane.querySelector('.rsent[data-dir="up"]'), down: pane.querySelector('.rsent[data-dir="down"]') };
+    const more = async (dir) => {
+      const end = ends[dir]; if (end.busy || end.done || !end.edge || !live()) return;
+      end.busy = true;
+      try {
+        const r = await api("/api/around?" + new URLSearchParams({ vehicle_id: vid, key: end.edge.key,
+          before: dir === "up" ? READ_BATCH : 0, after: dir === "down" ? READ_BATCH : 0 }));
+        const list = r.pages.filter(p => dir === "up" ? p.pos < end.edge.pos : p.pos > end.edge.pos);
+        if (!list.length) { end.done = true; sent[dir].textContent = dir === "up" ? "Start of the manual" : "End of the manual"; return; }
+        const arts = await Promise.all(list.map(p => api("/api/article?" + new URLSearchParams({ vehicle_id: vid, key: p.key }))
+          .catch(e => ({ key: p.key, path: p.path, error: e.message }))));
+        if (!live()) return;
+        const secs = arts.map((x, j) => pageSection(x, list[j], bySrc.get(list[j].key), false));
+        if (dir === "down") { rpages.append(...secs); end.edge = list[list.length - 1]; }
+        else { rpages.prepend(...secs); end.edge = list[0]; }   // the anchor keeps the view still
+        secs.forEach(s => current.observe(s));
+      } catch (e) { sent[dir].textContent = e.message; end.done = true; }
+      finally { end.busy = false; }
+      if (live() && near(sent[dir])) more(dir);   // short pages: keep going while the end is still close
+    };
+    const edges = new IntersectionObserver((es) => es.forEach(e => { if (e.isIntersecting) more(e.target.dataset.dir); }),
+      { root: sc === document.scrollingElement ? null : sc, rootMargin: `${READ_AHEAD}px 0px` });
+    pane._readerObs = [current, edges, keep];
+    const r = await api("/api/around?" + new URLSearchParams({ vehicle_id: vid, key, before: 0, after: 0 }));
+    if (!live()) return;
+    total = r.total; target.dataset.pos = r.at; ends.up.edge = ends.down.edge = r.pages.find(p => p.pos === r.at) || r.pages[0];
+    setHead(target);
+    edges.observe(sent.up); edges.observe(sent.down);
+  } catch (e) { if (live()) rpages.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
 document.addEventListener("click", (e) => {   // links inside a manual page open the linked page in the same pane
   const a = e.target.closest('.doc a[href^="#lemon:"]'); if (!a) return;
-  e.preventDefault(); openDoc(a.closest(".pane"), { path: a.getAttribute("href").slice(7) });
+  e.preventDefault(); openDoc(a.closest(".pane") || a.closest("#sdoc"), { path: a.getAttribute("href").slice(7) });
 });
 
 // --- ask (chat) ------------------------------------------------------------------
-let chat = [];   // [{role, text, hits?, cited?, error?, note?}]
+// A bot message: {role: "bot", live, steps: [...], text, hits, cited, searches, secs, error}. While live, the
+// server streams what it is doing (searches, pages found, Claude's notes between searches, the answer as it
+// is written) and the message is patched in place, so finished steps keep still while new ones animate in.
+let chat = [];
 function renderAnswer(text) {
   // Minimal Markdown (headings, bullet/numbered lists, bold) plus [n] citation buttons.
   const inline = (s) => s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
@@ -551,42 +721,121 @@ function renderAnswer(text) {
   flushPara(); flushList();
   return out.join("");
 }
+// Labour pages are all titled "Remove & Replace" etc.: the section (the component) says which job.
+const pageName = (p) => (p.section && (p.kind === "labor" || p.title.length < 18) ? p.section + " · " : "") + p.title;
+function stepHtml(s) {
+  if (s.kind === "search") {
+    const shown = (s.pages || []).slice(0, 5);
+    const chips = s.state === "done" ? `<div class="chips">` + shown.map((p, j) =>
+        `<button class="pchip${p.kind === "labor" ? " lab" : ""}" data-n="${p.n}" style="--d:${j}" title="${esc(p.section + " / " + p.title)}">${esc(pageName(p))}</button>`).join("") +
+      (s.pages.length > shown.length ? `<span class="pchip more" style="--d:${shown.length}">+${s.pages.length - shown.length} more</span>` : "") + "</div>" : "";
+    const lbl = s.state === "done" ? `Searched the manual<b>${s.new ? s.new + " new passage" + (s.new > 1 ? "s" : "") : "nothing new"}</b>` : "Searching the manual";
+    return `<span class="node"></span><div class="lbl">${lbl}</div><div class="q">${esc(s.query)}</div>${chips}`;
+  }
+  if (s.kind === "thought") return `<span class="node"></span><div class="lbl">Thinking</div><div class="t">${esc(s.text)}</div>`;
+  if (s.kind === "skip") return `<span class="node"></span><div class="lbl">${s.reason === "limit" ? "Search limit reached" : "Skipped a repeat search"}</div><div class="q">${esc(s.query)}</div>`;
+  return "";
+}
+function nowStep(m) {   // the step in progress that no event names: waiting, reading, writing
+  if (!m.live) return "";
+  const last = m.steps[m.steps.length - 1];
+  if (m.text) return "Writing the answer";
+  if (last && last.kind === "search" && last.state === "run") return "";
+  if (last && (last.kind === "search" || last.kind === "skip")) { const n = m.steps.reduce((a, s) => a + (s.new || 0), 0); return `Reading ${n} passage${n === 1 ? "" : "s"}`; }
+  if (last && last.kind === "thought") return "Deciding what to look for";
+  return "Reading the question";
+}
+function workHtml(m) {
+  const steps = m.steps.map((s, j) => `<li class="step ${s.kind}${s.state === "run" ? " run" : ""}" data-k="${j}">${stepHtml(s)}</li>`).join("");
+  const now = nowStep(m);
+  const list = `<ol class="steps">${steps}${now ? `<li class="step run now"><span class="node"></span><div class="lbl">${esc(now)}</div></li>` : ""}</ol>`;
+  if (m.live) return `<div class="work">${list}</div>`;
+  if (!m.steps.length) return "";
+  const n = m.searches ? m.searches.length : m.steps.filter(s => s.kind === "search").length;
+  const read = (m.hits || []).length;
+  return `<details class="work"><summary>Searched ${n}× · read ${read} passage${read === 1 ? "" : "s"}${m.secs ? " · " + m.secs.toFixed(1) + " s" : ""}</summary>${list}</details>`;
+}
+function botHtml(m, i) {
+  const who = `<div class="who">Assistant${m.model ? " · " + esc(m.model.replace(/^.*anthropic\./, "")) : ""}</div>`;
+  if (m.error) return `<div class="msg bot" data-i="${i}">${who}${workHtml({ ...m, live: false })}<div class="err">${esc(m.error)}</div></div>`;
+  if (m.live) return `<div class="msg bot" data-i="${i}">${who}${workHtml(m)}<div class="body">${renderAnswer(m.text)}${m.text ? '<span class="caret"></span>' : ""}</div></div>`;
+  const cited = new Set(m.cited || []);
+  const row = (h) => `<div class="${cited.has(h.n) ? "cited" : ""}"><button class="cite" data-n="${h.n}">${h.n}</button> ` +
+    `${esc(h.section.split(" / ").slice(-1)[0])} / <b>${esc(h.title)}</b>` +
+    (h.from_other_variant ? '<span class="tag">other trim</span>' : "") +
+    (h.image_ids.length ? `<span class="tag">${h.image_ids.length} figure${h.image_ids.length > 1 ? "s" : ""}</span>` : "") + "</div>";
+  const main = cited.size ? m.hits.filter(h => cited.has(h.n)) : m.hits;
+  const rest = cited.size ? m.hits.filter(h => !cited.has(h.n)) : [];
+  return `<div class="msg bot static" data-i="${i}">${who}${workHtml(m)}` +
+    `<div class="body">${renderAnswer(m.text)}</div>` +
+    (m.hits.length ? `<div class="sources"><div class="who">${cited.size ? "Cited" : "Searched"}</div>` + main.map(row).join("") +
+      (rest.length ? `<details><summary class="small muted">${rest.length} more searched, not cited</summary>${rest.map(row).join("")}</details>` : "") +
+      "</div>" : "") +
+    "</div>";
+}
 function renderLog() {
   $("log").innerHTML = chat.length ? chat.map((m, i) => {
     if (m.role === "note") return `<div class="note">${esc(m.text)}</div>`;
     if (m.role === "user") return `<div class="msg user"><div class="who">You</div><div class="body">${esc(m.text)}</div></div>`;
-    if (m.pending) return `<div class="msg bot"><div class="who">Assistant</div><div class="body typing">Searching the manual…</div></div>`;
-    if (m.error) return `<div class="msg bot"><div class="who">Assistant</div><div class="err">${esc(m.error)}</div></div>`;
-    const cited = new Set(m.cited || []);
-    const row = (h) => `<div class="${cited.has(h.n) ? "cited" : ""}"><button class="cite" data-n="${h.n}">${h.n}</button> ` +
-      `${esc(h.section.split(" / ").slice(-1)[0])} / <b>${esc(h.title)}</b>` +
-      (h.from_other_variant ? '<span class="tag">other trim</span>' : "") +
-      (h.image_ids.length ? `<span class="tag">${h.image_ids.length} figure${h.image_ids.length > 1 ? "s" : ""}</span>` : "") + "</div>";
-    const main = cited.size ? m.hits.filter(h => cited.has(h.n)) : m.hits;
-    const rest = cited.size ? m.hits.filter(h => !cited.has(h.n)) : [];
-    return `<div class="msg bot" data-i="${i}"><div class="who">Assistant${m.model ? " · " + esc(m.model.replace(/^.*anthropic\./, "")) : ""}</div>` +
-      `<div class="body">${renderAnswer(m.text)}</div>` +
-      (m.searches && m.searches.length ? `<div class="searched small muted">Searched: ${m.searches.map(s => "“" + esc(s.query) + "”").join(" · ")}</div>` : "") +
-      (m.hits.length ? `<div class="sources"><div class="who">${cited.size ? "Cited" : "Searched"}</div>` + main.map(row).join("") +
-        (rest.length ? `<details><summary class="small muted">${rest.length} more searched, not cited</summary>${rest.map(row).join("")}</details>` : "") +
-        "</div>" : "") +
-      "</div>";
+    return botHtml(m, i);
   }).join("") : '<div class="empty">Ask a question about this vehicle. Every answer cites the manual pages it used.</div>';
   // Keep the newest answer's start in view (its source list can be long).
   const last = $("log").lastElementChild;
-  if (last && last.classList.contains("bot") && !last.querySelector(".typing")) $("log").scrollTop = last.offsetTop - $("log").offsetTop - 8;
+  if (last && last.classList.contains("bot") && last.classList.contains("static")) $("log").scrollTop = last.offsetTop - $("log").offsetTop - 8;
   else $("log").scrollTop = $("log").scrollHeight;
 }
+let patchQueued = false;
+function patchLive(i) {   // update a live message in place, at most once per frame
+  if (patchQueued) return; patchQueued = true;
+  requestAnimationFrame(() => {
+    patchQueued = false;
+    const m = chat[i], el = document.querySelector(`#log .msg[data-i="${i}"]`); if (!m || !el || !m.live) return;
+    const log = $("log"), pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    const ol = el.querySelector(".steps");
+    m.steps.forEach((s, j) => {
+      let li = ol.querySelector(`li[data-k="${j}"]`);
+      const cls = `step ${s.kind}${s.state === "run" ? " run" : ""}`, html = stepHtml(s);
+      if (!li) { li = document.createElement("li"); li.dataset.k = j; li.className = cls; li.innerHTML = html; ol.insertBefore(li, ol.querySelector(".now")); }
+      else if (li.dataset.v !== html) { li.className = cls; li.innerHTML = html; }
+      li.dataset.v = html;
+    });
+    const label = nowStep(m); let now = ol.querySelector(".now");
+    if (label && !now) { now = document.createElement("li"); now.className = "step run now"; now.innerHTML = '<span class="node"></span><div class="lbl"></div>'; ol.appendChild(now); }
+    if (now) { if (label) now.querySelector(".lbl").textContent = label; else now.remove(); }
+    el.querySelector(".body").innerHTML = renderAnswer(m.text) + (m.text ? '<span class="caret"></span>' : "");
+    if (pinned) log.scrollTop = log.scrollHeight;
+  });
+}
 function openHit(msgIndex, n) {
-  const m = chat[msgIndex]; const h = m && m.hits.find(x => x.n === n); if (!h) return;
+  const m = chat[msgIndex]; const h = m && (m.hits || []).find(x => x.n === n); if (!h) return;
   document.querySelectorAll("#log .cite.on").forEach(c => c.classList.remove("on"));
   document.querySelectorAll(`#log .msg[data-i="${msgIndex}"] .cite[data-n="${n}"]`).forEach(c => c.classList.add("on"));
-  openDoc($("askDoc"), { key: h.page_key }, h.text, `Source [${n}]`);
+  // The answer's sources, cited first, so the reader can mark them as you scroll past.
+  const cited = new Set(m.cited || []);
+  const sources = [...m.hits].sort((a, b) => cited.has(b.n) - cited.has(a.n) || a.n - b.n)
+    .map(x => ({ n: x.n, key: x.page_key, text: x.text, title: x.section + " / " + x.title, cited: cited.has(x.n),
+                 name: x.section.split(" / ").slice(-2).join(" / ") + (x.kind === "labor" ? " · " + x.title : "") }));
+  openDoc($("askDoc"), { key: h.page_key }, h.text, `Source [${n}]`, sources);
 }
 $("log").addEventListener("click", (e) => {
-  const c = e.target.closest(".cite"); const msg = c && c.closest(".msg[data-i]"); if (!msg) return;
+  const c = e.target.closest(".cite, .pchip[data-n]"); const msg = c && c.closest(".msg[data-i]"); if (!msg) return;
   openHit(Number(msg.dataset.i), Number(c.dataset.n));
 });
+async function streamAsk(body, onEvent) {
+  const res = await fetch("/api/ask/stream", { method: "POST", body: JSON.stringify(body),
+    headers: { "content-type": "application/json", "x-app-password": password } });
+  if (res.status === 401) { await askPassword(); return streamAsk(body, onEvent); }
+  if (!res.ok || !res.body) { const d = await res.json().catch(() => ({ error: res.statusText })); throw new Error(d.error || res.statusText); }
+  const reader = res.body.getReader(), td = new TextDecoder(); let buf = "", ended = false;
+  const take = (line) => { if (!line.trim()) return; const ev = JSON.parse(line); if (ev.type === "done" || ev.type === "error") ended = true; onEvent(ev); };
+  for (;;) {
+    const { value, done } = await reader.read(); if (done) break;
+    buf += td.decode(value, { stream: true }); let k;
+    while ((k = buf.indexOf("\n")) >= 0) { take(buf.slice(0, k)); buf = buf.slice(k + 1); }
+  }
+  take(buf);
+  if (!ended) throw new Error("The connection closed before the answer finished. Try again.");
+}
 async function ask() {
   const question = $("q").value.trim(); if (!question || !vehicle) return;
   $("q").value = ""; $("askBtn").disabled = true;
@@ -594,18 +843,33 @@ async function ask() {
   const history = [];
   chat.forEach((m, i) => {
     const next = chat[i + 1];
-    if (m.role === "user" && next && next.role === "bot" && !next.error && !next.pending && next.text)
+    if (m.role === "user" && next && next.role === "bot" && !next.error && !next.live && next.text)
       history.push({ role: "user", text: m.text }, { role: "assistant", text: next.text });
   });
-  chat.push({ role: "user", text: question }); const slot = { role: "bot", pending: true }; chat.push(slot); renderLog();
+  chat.push({ role: "user", text: question });
+  const slot = { role: "bot", live: true, steps: [], text: "" }; chat.push(slot); renderLog();
+  const i = chat.indexOf(slot), t0 = performance.now();
+  const registered = vehicle.rego && vehicle.fit !== "same" ? `${vehicle.rego.year || ""} ${vehicle.rego.make || ""} ${vehicle.rego.model || ""}, engine ${vehicle.rego.engine || "unknown"} (Australian registration)`.trim() : "";
   try {
-    const a = await api("/api/ask", { method: "POST", body: JSON.stringify({ vehicle_id: vehicle.vehicle_id, question, history: history.slice(-6),
-      registered: vehicle.rego && vehicle.fit !== "same" ? `${vehicle.rego.year || ""} ${vehicle.rego.make || ""} ${vehicle.rego.model || ""}, engine ${vehicle.rego.engine || "unknown"} (Australian registration)`.trim() : "" }) });
-    Object.assign(slot, { pending: false, text: a.answer, hits: a.hits || [], cited: a.cited || [], model: a.model, searches: a.searches || [] });
+    await streamAsk({ vehicle_id: vehicle.vehicle_id, question, history: history.slice(-6), registered }, (ev) => {
+      if (ev.type === "search") slot.steps.push({ kind: "search", i: ev.i, query: ev.query, state: "run" });
+      else if (ev.type === "found") Object.assign(slot.steps.find(s => s.kind === "search" && s.i === ev.i) || {}, { state: "done", new: ev.new, pages: ev.pages });
+      else if (ev.type === "skip") slot.steps.push({ kind: "skip", query: ev.query, reason: ev.reason });
+      else if (ev.type === "text") slot.text += ev.delta;
+      else if (ev.type === "thought") { slot.steps.push({ kind: "thought", text: slot.text.trim() }); slot.text = ""; }
+      else if (ev.type === "error") throw new Error(ev.error);
+      else if (ev.type === "done") {
+        const a = ev.answer;
+        Object.assign(slot, { live: false, text: a.answer, hits: a.hits || [], cited: a.cited || [], model: a.model,
+                              searches: a.searches || [], secs: (performance.now() - t0) / 1000 });
+        return;
+      }
+      patchLive(i);
+    });
     renderLog();
-    const first = (a.cited && a.cited[0]) || (a.hits[0] && a.hits[0].n);   // every answer opens its first source, highlighted
-    if (first) openHit(chat.indexOf(slot), first);
-  } catch (e) { Object.assign(slot, { pending: false, error: e.message }); renderLog(); }
+    const first = (slot.cited && slot.cited[0]) || (slot.hits[0] && slot.hits[0].n);   // every answer opens its first source, highlighted
+    if (first) openHit(i, first);
+  } catch (e) { Object.assign(slot, { live: false, error: e.message }); renderLog(); }
   $("askBtn").disabled = false; $("q").focus();
 }
 $("askBtn").onclick = ask;
@@ -703,18 +967,13 @@ const UP_STATUS = { waiting: "Not uploaded", queued: "Queued", processing: "Proc
 const UP_BUSY = ["queued", "processing", "deleting"];
 let upTimer = null, upSeen = {};
 const upMsg = (text, bad) => { $("upMsg").textContent = text; $("upMsg").className = bad ? "small err" : "small muted"; };
-async function loadUploadVehicles() {
-  try {
-    const { vehicles } = await api("/api/vehicles?" + new URLSearchParams({ q: "", limit: 1000 }));
-    const keep = $("upVeh").value || (vehicle && vehicle.vehicle_id) || "";
-    $("upVeh").innerHTML = '<option value="">Choose a vehicle…</option>' +
-      vehicles.map(v => `<option value="${esc(v.vehicle_id)}">${esc(v.label)}</option>`).join("") +
-      '<option value="new">+ A vehicle not in this list…</option>';
-    if ([...$("upVeh").options].some(o => o.value === keep)) $("upVeh").value = keep;
-    $("upNew").hidden = $("upVeh").value !== "new";
-  } catch (e) { upMsg(e.message, true); }
+function upVehicle(u) {   // the vehicle the worker read from the PDF, and what it went on
+  if (!u.vehicle_label) return UP_BUSY.includes(u.status) || u.status === "waiting" ? '<span class="muted">Read from the PDF…</span>' : "";
+  const d = u.detected || {};
+  const how = { catalogue: "matched to the catalogue", new: "added as a new vehicle", filename: "named after the file" }[d.matched] || "";
+  return `<span class="upveh">${esc(u.vehicle_label)}${d.confidence === "low" || d.matched === "filename" ? '<span class="tag">check</span>' : ""}</span>` +
+    (how || d.evidence ? `<div class="small muted">${how}${how && d.evidence ? " · " : ""}${d.evidence ? "“" + esc(d.evidence) + "”" : ""}</div>` : "");
 }
-$("upVeh").onchange = () => { $("upNew").hidden = $("upVeh").value !== "new"; if ($("upVeh").value === "new") $("upYear").focus(); };
 function upDetail(u) {
   if (u.status === "failed") return u.error || "";
   if (UP_BUSY.includes(u.status)) return u.stage || "";
@@ -729,11 +988,11 @@ async function loadUploads() {
     $("upFile").title = `PDF, up to ${max_mb} MB`;
     let changed = false;
     uploads.forEach(u => { if (upSeen[u.id] && upSeen[u.id] !== u.status) changed = true; upSeen[u.id] = u.status; });
-    if (changed) { vehiclesLoaded = false; indexInfo = null; tocLoadedFor = null; loadUploadVehicles(); }
+    if (changed) { vehiclesLoaded = false; indexInfo = null; tocLoadedFor = null; }
     $("uprows").innerHTML = uploads.map(u => {
       const cls = u.status === "ready" ? "status-ok" : u.status === "failed" ? "err" : "status-part";
       return `<tr><td>${esc(u.filename)}<div class="small muted">${esc(new Date(u.created).toLocaleString())} · ${(u.size / 1048576).toFixed(1)} MB</div></td>` +
-        `<td class="hide-sm">${esc(u.vehicle_label)}</td><td class="num hide-sm">${u.pages ? fmt(u.pages) : ""}</td>` +
+        `<td class="hide-sm">${upVehicle(u)}</td><td class="num hide-sm">${u.pages ? fmt(u.pages) : ""}</td>` +
         `<td><span class="${cls}">${esc(UP_STATUS[u.status] || u.status)}</span><div class="small muted">${esc(upDetail(u))}</div></td><td class="nw">` +
         (u.status === "ready" ? `<button class="btn ghost" data-open="${esc(u.id)}">Open</button>` : "") +
         (["ready", "failed", "waiting"].includes(u.status) ? `<button class="btn ghost" data-del="${esc(u.id)}">Delete</button>` : "") +
@@ -772,28 +1031,25 @@ function sendToStorage(post, file) {
     x.send(fd);
   });
 }
-$("upForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const file = $("upFile").files[0], sel = $("upVeh").value;
-  if (!sel) { upMsg("Choose the vehicle this manual is for.", true); return; }
-  if (!file) { upMsg("Choose a PDF file.", true); return; }
+async function uploadFile(file) {   // the file is the only input: the worker reads the vehicle from it
+  if (!file) return;
   if (!/\.pdf$/i.test(file.name)) { upMsg("Only PDF files can be uploaded.", true); return; }
-  const body = { filename: file.name, size: file.size };
-  if (sel === "new") body.new_vehicle = { year: $("upYear").value.trim(), make: $("upMake").value.trim(),
-                                          model: $("upModel").value.trim(), engine: $("upEngine").value.trim() };
-  else body.vehicle_id = sel;
-  $("upBtn").disabled = true;
+  $("upDrop").classList.add("busy");
   try {
-    const r = await api("/api/uploads", { method: "POST", body: JSON.stringify(body) });
+    const r = await api("/api/uploads", { method: "POST", body: JSON.stringify({ filename: file.name, size: file.size }) });
     await sendToStorage(r.post, file);
     upMsg("Queuing for indexing…");
     await api(`/api/uploads/${r.upload.id}/process`, { method: "POST" });
-    $("upFile").value = ""; ["upYear", "upMake", "upModel", "upEngine"].forEach(id => { $(id).value = ""; });
-    upMsg("Uploaded. Indexing runs in the background; the status below updates on its own.");
+    upMsg(`Uploaded ${file.name}. It is read in the background: the vehicle and progress appear below.`);
     loadUploads();
   } catch (err) { upMsg(err.message, true); }
-  finally { $("upBtn").disabled = false; $("upProg").hidden = true; }
-});
+  finally { $("upDrop").classList.remove("busy"); $("upProg").hidden = true; $("upFile").value = ""; }
+}
+$("upForm").addEventListener("submit", (e) => e.preventDefault());
+$("upFile").addEventListener("change", () => uploadFile($("upFile").files[0]));
+["dragenter", "dragover"].forEach(t => $("upDrop").addEventListener(t, (e) => { e.preventDefault(); $("upDrop").classList.add("over"); }));
+["dragleave", "drop"].forEach(t => $("upDrop").addEventListener(t, () => $("upDrop").classList.remove("over")));
+$("upDrop").addEventListener("drop", (e) => { e.preventDefault(); uploadFile(e.dataTransfer.files[0]); });
 
 // --- registration lookup (Ask tab, no vehicle yet) ---------------------------------------
 const FIT = { "same": "Same engine", "engine-unknown": "Check engine", "engine-differs": "Different engine" };

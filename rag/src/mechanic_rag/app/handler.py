@@ -3,6 +3,8 @@
     GET  /                               the web page
     GET  /api/vehicles?q=mazda 2012&limit=500   vehicles in the index matching all words (empty q: all)
     POST /api/ask      {vehicle_id, question, history?: [{role, text}], registered?}
+    POST /api/ask/stream   the same, answered as it happens: one JSON event per line (see
+                           ask.Engine.chat_stream); the last is {"type": "done", "answer"} or {"type": "error"}
     POST /api/rego     {plate, state}    registration lookup (paid, cached) + matching manuals; off unless REGO_LOOKUP=on
     GET  /api/config                     which optional features are on: {rego_lookup}
     GET  /api/index                      what the index holds (build details, per-vehicle coverage)
@@ -10,6 +12,7 @@
     GET  /api/article?vehicle_id=..&key=..   one LEMON article as HTML, links resolved
     GET  /api/image?id=G123              one diagram from images.mtbl
     GET  /api/toc?vehicle_id=..&prefix=..&q=..   browse the manual's folders, or find pages by title
+    GET  /api/around?vehicle_id=..&key=..&before=3&after=3   pages either side of one, in manual order
     GET  /api/uploads                    uploaded manuals and their status
     POST /api/uploads  {filename, size, vehicle_id | new_vehicle{year, make, model, engine}}
                                          -> presigned S3 form for the browser to send the PDF to
@@ -187,12 +190,22 @@ if os.environ.get("AWS_LAMBDA_FUNCTION_NAME") and os.environ.get("DB_URI"):
 
 
 def handler(event, context=None):
+    """Buffered entry point (tests, the dev server, the AWS Python runtime): a streamed reply is
+    collected into one body."""
     t = time.perf_counter()
-    while _warming:  # first request on this container: let the warm-up finish
-        _warming.pop().join()
-    res = _handle(event)
+    res = stream_handler(event, context)
+    if "stream" in res:
+        res["body"] = "".join(res.pop("stream"))
     print(f"{event.get('rawPath', '/')} {res.get('statusCode')} {time.perf_counter() - t:.2f}s", flush=True)
     return res
+
+
+def stream_handler(event, context=None) -> dict:
+    """The response, with "stream" (an iterator of str) in place of "body" when it is streamed.
+    Used by the streaming runtime (runtime.py)."""
+    while _warming:  # first request on this container: let the warm-up finish
+        _warming.pop().join()
+    return _handle(event)
 
 
 def _handle(event):
@@ -266,21 +279,27 @@ def route(method: str, path: str, params: dict, event: dict) -> dict:
             hits = engine().search(params.get("vehicle_id", ""), q, k, params.get("mode") or "hybrid")
             from dataclasses import asdict
             return respond(200, {"hits": [asdict(h) for h in hits]})
-        if path == "/api/ask" and method == "POST":
+        if path in ("/api/ask", "/api/ask/stream") and method == "POST":
             raw = event.get("body") or "{}"
             body = json.loads(base64.b64decode(raw) if event.get("isBase64Encoded") else raw)
             question = (body.get("question") or "").strip()[:1000]
             if not question:
                 return respond(400, {"error": "empty question"})
-            registered = str(body.get("registered") or "")[:300]
-            history = body.get("history") if isinstance(body.get("history"), list) else []
-            return respond(200, engine().chat(body.get("vehicle_id", ""), question, history=history[-20:],
-                                              registered=registered).to_json())
+            args = dict(history=(body.get("history") if isinstance(body.get("history"), list) else [])[-20:],
+                        registered=str(body.get("registered") or "")[:300])
+            if path == "/api/ask":
+                return respond(200, engine().chat(body.get("vehicle_id", ""), question, **args).to_json())
+            events = engine().chat_stream(body.get("vehicle_id", ""), question, **args)
+            return {"statusCode": 200, "headers": {"content-type": "application/x-ndjson", "cache-control": "no-store"},
+                    "stream": _event_lines(events)}
         if path.startswith("/api/uploads"):
             return upload_route(method, path, event)
         if path == "/api/toc" and method == "GET":
             return respond(200, engine().toc(params.get("vehicle_id", ""), params.get("prefix", ""),
                                              (params.get("q") or "").strip()[:200]))
+        if path == "/api/around" and method == "GET":
+            n = lambda name: max(0, min(int(params.get(name) or 3), 10))  # noqa: E731
+            return respond(200, engine().around(params.get("vehicle_id", ""), params.get("key", ""), n("before"), n("after")))
         if path == "/api/image" and method == "GET":
             return image(params.get("id", ""))
         if path == "/api/article" and method == "GET":
@@ -298,11 +317,30 @@ def route(method: str, path: str, params: dict, event: dict) -> dict:
         return respond(400, {"error": str(e)})
     except Exception as e:  # surface Bedrock throttling etc. to the page
         traceback.print_exc()
-        name = type(e).__name__
-        msg = str(e)
-        if "Throttling" in name or "Throttling" in msg or "AccessDenied" in msg:
-            return respond(503, {"error": f"Bedrock refused the call ({msg[:200]}). Account limits may still be 0."})
-        return respond(500, {"error": f"{name}: {msg[:300]}"})
+        status, msg = _error(e)
+        return respond(status, {"error": msg})
+
+
+def _error(e: Exception) -> tuple[int, str]:
+    name, msg = type(e).__name__, str(e)
+    if isinstance(e, ValueError):
+        return 400, msg
+    if "Throttling" in name or "Throttling" in msg or "throttling" in msg or "AccessDenied" in msg:
+        return 503, f"Bedrock refused the call ({msg[:200]}). Account limits may still be 0."
+    return 500, f"{name}: {msg[:300]}"
+
+
+def _event_lines(events):
+    """Chat events as JSON lines; an error part-way becomes a final error event."""
+    try:
+        for ev in events:
+            if ev["type"] == "done":
+                ev = {"type": "done", "answer": ev["result"].to_json()}
+            yield json.dumps(ev) + "\n"
+    except Exception as e:
+        traceback.print_exc()
+        status, msg = _error(e)
+        yield json.dumps({"type": "error", "status": status, "error": msg}) + "\n"
 
 
 def upload_route(method: str, path: str, event: dict) -> dict:

@@ -50,6 +50,9 @@ RERANK_CANDIDATES = 30   # fused results the reranker re-orders
 RERANK_DOC_CHARS = 4000  # per passage sent to the reranker
 LABOUR_SLOTS = 3  # labour-time pages put first for labour-time questions
 LABOUR_KEEP = 2   # ...and kept first after reranking
+# "Labor Times (part N of M)" pages are the labour section's contents list: job names, no hours.
+# They match almost any labour question, so they are kept out of the labour slots.
+LABOUR_PAGES = "kind = 'labor' AND title NOT LIKE 'Labor Times%'"
 CHAT_MAX_SEARCHES = int(os.environ.get("CHAT_MAX_SEARCHES", "4"))  # searches per question
 # Reranked searches per question: the reranker quota is a few calls a minute, so later searches
 # in the same question use the fused order.
@@ -70,9 +73,14 @@ def is_labour_question(question: str) -> bool:
     return bool(LABOUR_QUESTION.search(question))
 
 
+def is_labour_page(h) -> bool:
+    """A labour-time page with hours (not one of the "Labor Times (part N)" contents pages)."""
+    return h.kind == "labor" and not h.title.startswith("Labor Times")
+
+
 def labour_first(hits: list, n: int) -> list:
     """The first n labour-time hits moved to the front (order otherwise kept), renumbered."""
-    labour = [h for h in hits if h.kind == "labor"][:n]
+    labour = [h for h in hits if is_labour_page(h)][:n]
     out = labour + [h for h in hits if all(h is not x for x in labour)]
     for i, h in enumerate(out, 1):
         h.n = i
@@ -109,6 +117,9 @@ query you already ran.
 search with a query that names the component and job in full.
 - Earlier turns are context only; their source numbers no longer apply. Cite only sources from \
 this turn.
+- Before each search, write one short sentence (under 15 words) on what is missing and what you \
+will look for, e.g. "These list job names but no hours; looking for the thermostat labour page." \
+The mechanic sees it as your working.
 - Stop when you have the answer, or after a few searches say what the manual does not cover."""
 
 SEARCH_TOOL = {"toolSpec": {
@@ -270,6 +281,18 @@ class Engine:
                 "folders": [{"path": f"{prefix}{seg}/", "title": unquote(seg), "count": n} for seg, n in sorted(folders.items())],
                 "pages": pages[:limit]}
 
+    def around(self, vehicle_id: str, key: str, before: int = 3, after: int = 3) -> dict:
+        """The pages before and after one page in manual order (the Manual tab's order), so a
+        reader can scroll on from a cited page. Includes the page itself."""
+        paths = self.vehicle_paths(vehicle_id)
+        at = next((i for i, (_p, k, _o) in enumerate(paths) if k == key), None)
+        if at is None:
+            raise ValueError("page not in this vehicle's manual")
+        lo, hi = max(0, at - before), min(len(paths), at + after + 1)
+        return {"total": len(paths), "at": at,
+                "pages": [{"key": k, "path": p, "pos": i, "title": _title(p), "trail": _trail(p), "other_trim": o}
+                          for i, (p, k, o) in enumerate(paths[lo:hi], lo)]}
+
     def page_by_path(self, vehicle_id: str, path: str) -> dict | None:
         _check_id(vehicle_id)
         p = path.replace("'", "''")
@@ -311,7 +334,7 @@ class Engine:
         rows = self._query(mode, question, vector, where).limit(want * 2).to_list()
         labour_q = is_labour_question(question) if labour is None else labour
         if labour_q:
-            labour = self._query(mode, question, vector, f"{where} AND kind = 'labor'").limit(LABOUR_SLOTS).to_list()
+            labour = self._query(mode, question, vector, f"{where} AND {LABOUR_PAGES}").limit(LABOUR_SLOTS).to_list()
             rows = labour + rows
         hits, seen = [], set()
         for r in rows:
@@ -369,7 +392,24 @@ class Engine:
         """Answer one turn of a conversation, searching the manual as many times as Claude needs
         (up to max_searches). history: earlier turns as [{role: user|assistant, text}], oldest
         first. registered: the user's actual vehicle when it differs from the manual's (e.g. an
-        Australian registration matched to a US manual with another engine)."""
+        Australian registration matched to a US manual with another engine). chat_stream gives
+        the same turn as live events."""
+        for ev in self.chat_stream(vehicle_id, question, history, k, registered, max_searches):
+            if ev["type"] == "done":
+                return ev["result"]
+        raise RuntimeError("chat ended without a result")
+
+    def chat_stream(self, vehicle_id: str, question: str, history: list[dict] | None = None, k: int = TOP_K,
+                    registered: str = "", max_searches: int = CHAT_MAX_SEARCHES):
+        """One turn as events, for a live view of the work:
+            {"type": "search", "i", "query"}                      a search starts
+            {"type": "found", "i", "new", "pages": [{n, title, section}]}   what it added
+            {"type": "skip", "query", "reason"}                   a search not run (repeat, limit, empty)
+            {"type": "text", "delta"}                             Claude's words as they are written
+            {"type": "thought"}                                   the words since the last event were its
+                                                                  note before a search, not the answer
+            {"type": "done", "result": Answer}
+        """
         vehicle = self.vehicle(vehicle_id)
         if vehicle is None:
             raise ValueError(f"unknown vehicle {vehicle_id}")
@@ -379,7 +419,10 @@ class Engine:
         usage: dict = {}
         labour = is_labour_question(question)
 
-        def run_search(query: str) -> str:
+        def run_search(query: str):
+            """Yields the search events; returns the tool result text."""
+            i = len(searches) + 1
+            yield {"type": "search", "i": i, "query": query}
             found = self.search(vehicle_id, query, k, rerank=None if len(searches) < CHAT_RERANKED_SEARCHES else False,
                                 labour=labour or is_labour_question(query))
             have = {h.chunk_id for h in hits}
@@ -388,29 +431,36 @@ class Engine:
                 h.n = len(hits) + 1
                 hits.append(h)
             searches.append({"query": query, "new": len(new)})
+            yield {"type": "found", "i": i, "new": len(new),
+                   "pages": [{"n": h.n, "title": h.title, "section": h.section.rsplit(" / ", 1)[-1], "kind": h.kind}
+                             for h in new]}
             if not new:
                 return "No new passages: everything this search found is already in the sources above."
             return _sources_text(new)
 
+        def result(text: str, refused: str = "") -> dict:
+            cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text) if 0 < int(n) <= len(hits)})
+            citations = [asdict(_citation(hits[n - 1])) | {"n": n, "title": hits[n - 1].title} for n in cited]
+            if refused:
+                return {"type": "done", "result": Answer(question, vehicle, text, hits, model="", searches=searches,
+                                                         usage={"refused": refused})}
+            return {"type": "done", "result": Answer(question, vehicle, text, hits, cited, citations, CHAT_MODEL_ID,
+                                                     usage, searches)}
+
         msgs = _history_messages(history or [])
         msgs.append({"role": "user", "content": [{"text": _turn_text(vehicle, question, registered)}]})
         if len(msgs) == 1:  # a first question is its own best query: search before calling Claude
+            sources = yield from run_search(question)
             msgs += [{"role": "assistant", "content": [{"toolUse": {"toolUseId": "s0", "name": "search_manual",
                                                                     "input": {"query": question}}}]},
-                     {"role": "user", "content": [{"toolResult": {"toolUseId": "s0",
-                                                                  "content": [{"text": run_search(question)}]}}]}]
+                     {"role": "user", "content": [{"toolResult": {"toolUseId": "s0", "content": [{"text": sources}]}}]}]
             if not hits:
-                return Answer(question, vehicle, "Nothing in this vehicle's manual matched the question.", [],
-                              searches=searches)
+                yield result("Nothing in this vehicle's manual matched the question.")
+                return
         text = ""
         try:
             for _ in range(max_searches + 2):  # each round may search; the last rounds can only answer
-                resp = self._converse(msgs)
-                for key, v in resp.get("usage", {}).items():
-                    if isinstance(v, int):
-                        usage[key] = usage.get(key, 0) + v
-                usage["calls"] = usage.get("calls", 0) + 1
-                out = resp["output"]["message"]
+                out = yield from self._model_turn(msgs, usage)
                 msgs.append(out)
                 uses = [b["toolUse"] for b in out["content"] if "toolUse" in b]
                 if not uses:
@@ -420,42 +470,85 @@ class Engine:
                 for u in uses:
                     query = " ".join(str((u.get("input") or {}).get("query", "")).split())[:300]
                     if len(searches) >= max_searches or time.monotonic() - start > CHAT_SECONDS:
+                        yield {"type": "skip", "query": query, "reason": "limit"}
                         reply = ("Search limit reached. Answer now from the sources you have, and say what "
                                  "the manual excerpts do not cover.")
                     elif not query:
                         reply = "Empty query: say what to look for."
                     elif any(_overlap(query, s["query"]) >= REPEAT_OVERLAP for s in searches):
+                        yield {"type": "skip", "query": query, "reason": "repeat"}
                         reply = "You already ran that search. Use different terms, or answer from the sources you have."
                     else:
-                        reply = run_search(query)
+                        reply = yield from run_search(query)
                     results.append({"toolResult": {"toolUseId": u["toolUseId"], "content": [{"text": reply}]}})
                 msgs.append({"role": "user", "content": results})
         except Exception as e:  # Claude refused (account not enabled yet): still show what search found
             if not _is_refusal(e):
                 raise
-            note = ("Written answers are not switched on yet (Bedrock refused the Claude call), "
-                    "so here are the manual sections that best match your question. Click one to open it.")
-            return Answer(question, vehicle, note, hits, model="", searches=searches,
-                          usage={"refused": f"{type(e).__name__}: {str(e)[:200]}"})
+            yield result("Written answers are not switched on yet (Bedrock refused the Claude call), "
+                         "so here are the manual sections that best match your question. Click one to open it.",
+                         refused=f"{type(e).__name__}: {str(e)[:200]}")
+            return
         if not text:
             text = ("I could not settle on an answer from the manual. These are the sections the searches found; "
                     "click one to open it.")
-        cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text) if 0 < int(n) <= len(hits)})
-        citations = [asdict(_citation(hits[n - 1])) | {"n": n, "title": hits[n - 1].title} for n in cited]
-        return Answer(question, vehicle, text, hits, cited, citations, CHAT_MODEL_ID, usage, searches)
+        yield result(text)
 
-    def _converse(self, messages: list[dict]) -> dict:
+    def _model_turn(self, msgs: list[dict], usage: dict):
+        """One streamed Claude reply: yields text/thought events, returns the assembled message."""
+        blocks: dict[int, dict] = {}
+        unspoken = False  # text written since the last thought event
+
+        for ev in self._converse_stream(msgs):
+            if "contentBlockStart" in ev:
+                start = ev["contentBlockStart"].get("start", {})
+                if "toolUse" in start:
+                    if unspoken:
+                        yield {"type": "thought"}
+                        unspoken = False
+                    tu = start["toolUse"]
+                    blocks[ev["contentBlockStart"]["contentBlockIndex"]] = {
+                        "toolUse": {"toolUseId": tu["toolUseId"], "name": tu["name"], "input": ""}}
+            elif "contentBlockDelta" in ev:
+                i, delta = ev["contentBlockDelta"]["contentBlockIndex"], ev["contentBlockDelta"]["delta"]
+                if "text" in delta:
+                    blocks.setdefault(i, {"text": ""})["text"] += delta["text"]
+                    unspoken = True
+                    yield {"type": "text", "delta": delta["text"]}
+                elif "toolUse" in delta and "toolUse" in blocks.get(i, {}):
+                    blocks[i]["toolUse"]["input"] += delta["toolUse"].get("input", "")
+            elif "metadata" in ev:
+                for key, v in ev["metadata"].get("usage", {}).items():
+                    if isinstance(v, int):
+                        usage[key] = usage.get(key, 0) + v
+        usage["calls"] = usage.get("calls", 0) + 1
+        content = []
+        for i in sorted(blocks):
+            b = blocks[i]
+            if "toolUse" in b:
+                try:
+                    b["toolUse"]["input"] = json.loads(b["toolUse"]["input"] or "{}")
+                except json.JSONDecodeError:
+                    b["toolUse"]["input"] = {}
+                content.append(b)
+            elif b["text"].strip():  # Bedrock rejects empty text blocks
+                content.append(b)
+        if unspoken and any("toolUse" in b for b in content):
+            yield {"type": "thought"}
+        return {"role": "assistant", "content": content or [{"text": "(no answer)"}]}
+
+    def _converse_stream(self, messages: list[dict]):
         if self._bedrock is None:
             import boto3
 
             self._bedrock = boto3.client("bedrock-runtime", region_name=CHAT_REGION)
-        return self._bedrock.converse(
+        return self._bedrock.converse_stream(
             modelId=CHAT_MODEL_ID,
             system=[{"text": SYSTEM_PROMPT}],
             messages=messages,
             toolConfig={"tools": [SEARCH_TOOL]},
             inferenceConfig={"maxTokens": 900, "temperature": 0.1},
-        )
+        )["stream"]
 
 
 def _is_refusal(e: Exception) -> bool:

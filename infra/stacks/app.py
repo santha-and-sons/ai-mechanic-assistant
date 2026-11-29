@@ -1,6 +1,8 @@
 """The web app + API: one arm64 Lambda (container image) behind a Function URL.
 
-Nothing runs between requests: no API Gateway, NAT, database or server. The Lambda reads
+Nothing runs between requests: no API Gateway, NAT, database or server. The Function URL streams
+responses (chat answers appear as they are written) through the image's own runtime loop,
+rag/src/mechanic_rag/app/runtime.py, as AWS's Python runtime cannot stream. The Lambda reads
 the LanceDB index and LEMON pages straight from S3 and calls Bedrock (Cohere Embed for query
 vectors, Claude for answers). The API sits behind a shared password stored as a
 SecureString in Parameter Store (on by default; -c appPassword=off removes it). Create it once:
@@ -14,7 +16,8 @@ default ap-northeast-1, as Bedrock has no reranker in ap-southeast-2), uploads (
 Uploads (rag/src/mechanic_rag/uploads.py): the browser posts PDFs straight to
 s3://<bucket>/uploads/ (the bucket's CORS rule is in data.py), the API queues a job on an SQS
 FIFO queue with one message group, and a worker Lambda (same image) indexes jobs one at a
-time, so the live index only ever has one writer. Scanned PDFs go through Amazon Textract.
+time, so the live index only ever has one writer. Scanned PDFs go through Amazon Textract, and
+Claude names the vehicle from the PDF's opening pages (the page asks only for the file).
 """
 
 from pathlib import Path
@@ -59,7 +62,9 @@ class AppStack(cdk.Stack):
         fn = lambda_.DockerImageFunction(
             self,
             "Api",
-            code=lambda_.DockerImageCode.from_image_asset(image_dir, platform=ecr_assets.Platform.LINUX_ARM64),
+            code=lambda_.DockerImageCode.from_image_asset(
+                image_dir, platform=ecr_assets.Platform.LINUX_ARM64,
+                entrypoint=["/var/lang/bin/python3", "-m", "mechanic_rag.app.runtime"]),
             architecture=lambda_.Architecture.ARM_64,
             memory_size=3008,
             ephemeral_storage_size=cdk.Size.gibibytes(2),
@@ -93,8 +98,9 @@ class AppStack(cdk.Stack):
             actions=["s3:ListBucket"], resources=[bucket_arn],
             conditions={"StringLike": {"s3:prefix": ["indexes/*"]}}))
         # Cross-region (au.) inference profiles need both the profile and the underlying models.
+        # The stream action is for chat answers written as they arrive (ConverseStream).
         fn.add_to_role_policy(iam.PolicyStatement(
-            actions=["bedrock:InvokeModel"],
+            actions=["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
             resources=[
                 "arn:aws:bedrock:*::foundation-model/amazon.titan-embed-text-v2*",
                 "arn:aws:bedrock:*::foundation-model/cohere.embed-*",
@@ -108,14 +114,15 @@ class AppStack(cdk.Stack):
 
         if uploads:
             self._uploads(fn, bucket_name=bucket_name, index_name=index_name, db_uri=db_uri, image_dir=image_dir,
-                          embed_model=embed_model)
+                          embed_model=embed_model, chat_model=chat_model)
 
-        url = fn.add_function_url(auth_type=lambda_.FunctionUrlAuthType.NONE)
+        url = fn.add_function_url(auth_type=lambda_.FunctionUrlAuthType.NONE,
+                                  invoke_mode=lambda_.InvokeMode.RESPONSE_STREAM)
         cdk.CfnOutput(self, "AppUrl", value=url.url)
         cdk.CfnOutput(self, "FunctionName", value=fn.function_name)
 
     def _uploads(self, api: lambda_.Function, *, bucket_name: str, index_name: str, db_uri: str, image_dir: str,
-                 embed_model: str) -> None:
+                 embed_model: str, chat_model: str) -> None:
         bucket_arn = f"arn:aws:s3:::{bucket_name}"
         dlq = sqs.Queue(self, "UploadJobsDlq", fifo=True, retention_period=cdk.Duration.days(14))
         # One message group: jobs run one at a time, so the index has a single writer.
@@ -139,6 +146,7 @@ class AppStack(cdk.Stack):
                 "UPLOAD_QUEUE_URL": queue.queue_url,
                 "EMBED_MODEL_ID": embed_model,
                 "EMBED_REGION": self.node.try_get_context("embedRegion") or self.region,
+                "CHAT_MODEL_ID": chat_model,  # reads the PDF's opening pages to name the vehicle
                 "AWS_EC2_METADATA_DISABLED": "true",
                 "MECHANIC_RAG_CACHE": "/tmp/mechanic-rag",
             },
@@ -155,7 +163,9 @@ class AppStack(cdk.Stack):
             conditions={"StringLike": {"s3:prefix": [f"indexes/{index_name}/*", "uploads/*"]}}))
         worker.add_to_role_policy(iam.PolicyStatement(
             actions=["bedrock:InvokeModel"], resources=["arn:aws:bedrock:*::foundation-model/cohere.embed-*",
-                                                        "arn:aws:bedrock:*::foundation-model/amazon.titan-embed-text-v2*"]))
+                                                        "arn:aws:bedrock:*::foundation-model/amazon.titan-embed-text-v2*",
+                                                        "arn:aws:bedrock:*::foundation-model/anthropic.claude-*",
+                                                        f"arn:aws:bedrock:{self.region}:{self.account}:inference-profile/*"]))
         worker.add_to_role_policy(iam.PolicyStatement(  # Textract has no resource-level permissions
             actions=["textract:StartDocumentTextDetection", "textract:GetDocumentTextDetection"], resources=["*"]))
 

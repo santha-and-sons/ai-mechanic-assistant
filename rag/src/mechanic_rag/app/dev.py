@@ -39,12 +39,18 @@ class Dev(BaseHTTPRequestHandler):
         event = {"rawPath": url.path, "requestContext": {"http": {"method": method}},
                  "queryStringParameters": dict(parse_qsl(url.query)) or None,
                  "headers": dict(self.headers.items()), "body": body}
-        r = h.handler(event)
-        data = r.get("body") or ""
-        data = base64.b64decode(data) if r.get("isBase64Encoded") else data.encode()
+        r = h.stream_handler(event)
         self.send_response(r.get("statusCode", 200))
         for k, v in (r.get("headers") or {}).items():
             self.send_header(k, v)
+        if "stream" in r:  # streamed like the Lambda runtime: each part as it comes, then close
+            self.end_headers()
+            for part in r["stream"]:
+                self.wfile.write(part.encode())
+                self.wfile.flush()
+            return
+        data = r.get("body") or ""
+        data = base64.b64decode(data) if r.get("isBase64Encoded") else data.encode()
         self.send_header("content-length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)

@@ -1,12 +1,14 @@
 """Manuals uploaded by users: PDF -> page text -> chunks -> vectors -> added to the live index.
 
 Flow (the app and the worker Lambda share this module):
-1. POST /api/uploads: the app writes uploads/<id>/meta.json and returns a presigned S3 POST;
-   the browser sends the PDF straight to S3 as uploads/<id>/source.pdf (up to MAX_BYTES).
+1. POST /api/uploads {filename, size}: the app writes uploads/<id>/meta.json and returns a
+   presigned S3 POST; the browser sends the PDF straight to S3 as uploads/<id>/source.pdf (up to
+   MAX_BYTES). Nothing else is asked: the worker works out which vehicle it is for (identify.py).
 2. POST /api/uploads/<id>/process: the app queues a job on an SQS FIFO queue with a single
    message group, so jobs run one at a time (the index must have a single writer).
 3. The worker (app/worker.py) runs `process`: text per page with pypdf; if many pages have no
    text (a scanned manual), Amazon Textract reads the PDF and fills those pages in. Pages are
+   given to Claude to name the vehicle (matched to the catalogue, or a new catalogue vehicle),
    chunked like LEMON articles, embedded with the index's Cohere model and appended to
    `chunks` and `vehicle_pages` (and `vehicles`, for a vehicle that is not in the catalogue).
    Uploaded pages appear in the Manual tab under "Uploaded manuals / <file>".
@@ -174,7 +176,8 @@ def new_vehicle(d: dict) -> dict:
 
 
 def start(store, engine, body: dict) -> dict:
-    """Record a new upload; returns {upload, post} where post is the browser's S3 form."""
+    """Record a new upload; returns {upload, post} where post is the browser's S3 form. With no
+    vehicle_id or new_vehicle (what the page sends), the worker identifies the vehicle."""
     filename = clean_filename(str(body.get("filename") or ""))
     size = int(body.get("size") or 0)
     if not 0 < size <= MAX_BYTES:
@@ -182,12 +185,14 @@ def start(store, engine, body: dict) -> dict:
     if body.get("new_vehicle"):
         vehicle = new_vehicle(body["new_vehicle"])
         vid, label, created = vehicle["vehicle_id"], vehicle["label"], vehicle
-    else:
+    elif body.get("vehicle_id"):
         vid = str(body.get("vehicle_id") or "")
         found = engine.vehicle(vid)
         if not found:
-            raise ValueError("pick a vehicle from the catalogue or add a new one")
+            raise ValueError("unknown vehicle")
         label, created = found["label"], None
+    else:  # the usual case: the worker reads the PDF to find out
+        vid, label, created = "", "", None
     upload_id = secrets.token_hex(6)
     meta = {"id": upload_id, "filename": filename, "size": size, "vehicle_id": vid, "vehicle_label": label,
             "new_vehicle": created, "status": "waiting", "stage": "Waiting for the file", "created": now(),
@@ -250,6 +255,24 @@ def read_pdf(path: Path) -> tuple[list[str], list[str]]:
         except Exception:  # one damaged page should not sink the manual
             texts.append("")
     return texts, outline_sections(reader, n)
+
+
+def pdf_title(path: Path) -> str:
+    """The title in the PDF's document info, if any (often names the vehicle)."""
+    try:
+        from pypdf import PdfReader
+
+        meta = PdfReader(str(path)).metadata or {}
+        return " ".join(str(meta.get("/Title") or meta.get("/Subject") or "").split())[:200]
+    except Exception:
+        return ""
+
+
+def catalogue(db_uri: str) -> list[dict]:
+    import lancedb
+
+    return lancedb.connect(db_uri).open_table("vehicles").search().select(
+        ["vehicle_id", "label", "make", "model", "years", "engine", "chunks_total"]).limit(100_000).to_list()
 
 
 def outline_sections(reader, n_pages: int) -> list[str]:
@@ -435,8 +458,10 @@ def remove_from_index(db_uri: str, meta: dict, drop_vehicle: bool = True) -> int
 
 # -- the worker's job ---------------------------------------------------------------------
 def process(store, upload_id: str, db_uri: str, *, embed_client, textract=None, workdir: Path = Path("/tmp"),
-            time_left=lambda: 1e9, log=print) -> dict:
-    """Read, chunk, embed and index one uploaded PDF. Returns the final meta."""
+            time_left=lambda: 1e9, log=print, chat_client=None, chat_model: str = "") -> dict:
+    """Read, identify (when no vehicle was given), chunk, embed and index one uploaded PDF.
+    chat_client: Bedrock runtime for naming the vehicle (None: the file name is used).
+    Returns the final meta."""
     check_id(upload_id)
     meta = store.get_json(meta_key(upload_id))
     if not meta or meta.get("status") in ("deleting", "deleted"):
@@ -459,6 +484,15 @@ def process(store, upload_id: str, db_uri: str, *, embed_client, textract=None, 
         chunks = [c for i, t in enumerate(texts) for c in page_chunks(upload_id, meta["filename"], i + 1, t, sections[i])]
         if not chunks:
             raise UploadError("no readable text was found in this PDF")
+        if not meta.get("vehicle_id"):
+            from . import identify
+
+            update(store, upload_id, stage="Working out which vehicle this manual is for")
+            who = identify.identify(chat_client, chat_model, meta["filename"], pdf_title(path), texts, sections,
+                                    catalogue(db_uri), log=log)
+            meta = update(store, upload_id, **who)
+            log(f"upload {upload_id}: {who['vehicle_label']!r} ({who['detected'].get('matched')}, "
+                f"{who['detected'].get('confidence')})")
         store.put_bytes(pages_key(upload_id), gzip.compress(json.dumps(texts).encode()))
 
         def progress(done, total):
