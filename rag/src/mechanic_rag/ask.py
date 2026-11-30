@@ -90,18 +90,22 @@ SYSTEM_PROMPT = """You are a workshop assistant for professional mechanics. You 
 service-manual excerpts provided for the mechanic's vehicle, and nothing else.
 
 Rules:
-- Use only the numbered sources. Cite every fact with its source number, like [2]. If the \
-sources do not answer the question, say so plainly and suggest what to look up; never fill \
-gaps from memory.
+- Use only the numbered sources. Cite every fact with its source number, like [2]; for two \
+sources write [2][5], never [2, 5]. If the sources do not answer the question, say so plainly and \
+suggest what to look up; never fill gaps from memory.
+- Never state facts about the vehicle (equipment, options, what is standard) that the sources do \
+not state. If a source applies only to some versions, say which, without guessing which this one is.
 - Figures: sources mark images as [image: ...]. You cannot see images. When the answer is in \
-a figure (wiring diagrams, firing orders, component locations, alignment marks), say which \
-figure in which source to look at. Never describe or guess what a figure shows.
+a figure (wiring diagrams, firing orders, component locations, alignment marks), say "see the \
+figure in source [n]". Never write the image code, and never describe or guess what a figure shows.
 - Specs: quote values exactly with units as written. If sources give different values for \
 different variants (2WD/4WD, engine, transmission), give the one that matches the vehicle and \
 name the others.
 - Applicability: if a bulletin or procedure lists applicable models/years/engines that exclude \
 this vehicle, say it does not apply. Sources marked "from another trim" are shared model-level \
-pages; mention that.
+pages; mention that. Page titles often carry production dates, e.g. [08/2013 - 04/2014]: when \
+sources for different date ranges differ, give each with its range (the model year alone does \
+not tell which applies) rather than presenting one as the answer.
 - Safety: keep warnings and required waiting times, voltages and torque values from the sources.
 - Be brief: short paragraphs or numbered steps. No preamble.
 
@@ -127,10 +131,13 @@ Asking the mechanic:
 matters (which engine, front or rear, manual or automatic, which symptom), and covering every case \
 would be long or risky, call ask_user with one short question and 2-4 options taken from the \
 sources. Do not ask when you can answer each case in a line or two; do not ask what they already said.
+- When you call ask_user, write nothing else: the question is shown with its options.
 
 Follow-ups:
 - After a full answer, add 2-3 short questions the mechanic is likely to ask next about this job, \
-each under 60 characters, that the manual can answer, in this block at the very end:
+each under 60 characters, that the manual can answer. Write them as the mechanic asking the manual \
+("Rear caliper bolt torque?"), never as questions to the mechanic ("What symptoms do you have?"). \
+Put them in this block at the very end:
 <followups>
 first question
 second question
@@ -230,10 +237,12 @@ class Engine:
         return rows[0] if rows else None
 
     def find_vehicles(self, text: str, limit: int = 25) -> list[dict]:
-        """Vehicles whose label contains every word (any order); empty text lists them all."""
+        """Vehicles whose label contains every word (any order), ignoring punctuation ("crv" finds
+        "CR-V"); empty text lists them all."""
         words = [w.lower() for w in re.findall(r"[\w-]+", text)][:6]
         rows = self.vehicles.search().limit(100_000).to_list()
-        hits = [r for r in rows if all(w in r["label"].lower() for w in words)]
+        flat = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())  # noqa: E731
+        hits = [r for r in rows if all(w in r["label"].lower() or flat(w) in flat(r["label"]) for w in words)]
         return sorted(hits, key=lambda r: r["label"])[:limit]
 
     def vehicles_for(self, makes: list[str], year: str) -> list[dict]:
@@ -289,6 +298,7 @@ class Engine:
         if query:
             words = [w.lower() for w in query.split()][:8]
             hits = [(p, k, o) for p, k, o in paths if all(w in unquote(p).lower() for w in words)]
+            hits.sort(key=lambda h: _find_rank(h[0], h[2], words))
             return {"prefix": prefix, "query": query, "total": len(hits),
                     "pages": [{"path": p, "key": k, "title": _title(p), "trail": _trail(p), "other_trim": o}
                               for p, k, o in hits[:limit]], "folders": []}
@@ -470,6 +480,7 @@ class Engine:
 
         def result(text: str, refused: str = "", ask: dict | None = None) -> dict:
             text, followups = split_followups(text)
+            text = tidy_answer(text)
             cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text) if 0 < int(n) <= len(hits)})
             citations = [asdict(_citation(hits[n - 1])) | {"n": n, "title": hits[n - 1].title} for n in cited]
             if refused:
@@ -504,6 +515,8 @@ class Engine:
                     options = [" ".join(str(o).split())[:80] for o in (a.get("options") or []) if str(o).strip()][:4]
                     yield {"type": "ask", "question": q, "options": options}
                     said = "".join(b.get("text", "") for b in out["content"]).strip()
+                    if said.endswith("?") or _overlap(said, q) >= 0.4:  # the question again, in other words
+                        said = ""
                     yield result(f"{said}\n\n{q}".strip(), ask={"question": q, "options": options})
                     return
                 results = []
@@ -611,6 +624,17 @@ def _trail(path: str) -> str:
     return " / ".join(segs[:-1])
 
 
+def _find_rank(path: str, other_trim: bool, words: list[str]) -> tuple:
+    """Order for finding pages by title: this vehicle's own pages before another trim's,
+    repair pages before labour times, then pages named for the words before pages that only
+    sit under a folder named for them; manual order otherwise (the sort is stable)."""
+    from urllib.parse import unquote
+
+    segs = unquote(path).lower().strip("/").split("/")
+    near = segs[-2:]  # the page and the folder it sits in, e.g. "Engine Coolant Thermostat / Test"
+    return (other_trim, segs[0] == "labor times", not all(any(w in s for s in near) for w in words))
+
+
 def _check_id(vehicle_id: str) -> None:
     if not re.fullmatch(r"[0-9a-f]{16}", vehicle_id or ""):
         raise ValueError("bad vehicle id")
@@ -639,13 +663,29 @@ def _sources_text(hits: list[Hit]) -> str:
     return "\n".join(parts).strip()
 
 
+GROUPED_CITE = re.compile(r"\[(\d+(?:\s*[,;]\s*\d+)+)\]")
+IMAGE_CODE = re.compile(r"\s*\[image:[^\]]*\]\s*(?=in source|\(?in \[)", re.I)
+IMAGE_ANY = re.compile(r"\[image:[^\]]*\]", re.I)
+TO_MECHANIC = re.compile(r"\b(you|your|customer|the vehicle'?s? (symptom|condition))\b", re.I)
+
+
+def tidy_answer(text: str) -> str:
+    """The answer as shown: grouped citations split ("[1, 3]" -> "[1][3]", so each is a link
+    and counts as cited), and image codes replaced by words ("[image: G123] in source 2" ->
+    "the figure in source 2")."""
+    text = GROUPED_CITE.sub(lambda m: "".join(f"[{n}]" for n in re.findall(r"\d+", m.group(1))), text)
+    text = IMAGE_CODE.sub(" the figure ", text)
+    return re.sub(r" {2,}", " ", IMAGE_ANY.sub("the figure", text))
+
+
 def split_followups(text: str) -> tuple[str, list[str]]:
     """The answer without its <followups> block, and the block's questions (at most 3)."""
     m = FOLLOWUPS.search(text)
     if not m:
         return text.strip(), []
     qs = [" ".join(line.strip(" -•*0123456789.").split()) for line in m.group(1).splitlines()]
-    return text[:m.start()].strip(), [q[:100] for q in qs if len(q) > 3][:3]
+    # Only questions to ask the manual: ones addressed to the mechanic make no sense as a tap.
+    return text[:m.start()].strip(), [q[:100] for q in qs if len(q) > 3 and not TO_MECHANIC.search(q)][:3]
 
 
 def _history_messages(history: list[dict]) -> list[dict]:

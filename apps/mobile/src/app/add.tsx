@@ -56,7 +56,7 @@ export default function Add() {
     <View style={{ flex: 1, backgroundColor: c.canvas }}>
       <View style={{ padding: 16, paddingBottom: 8 }}>
         <Text style={t.small}>
-          Every vehicle in the LEMON manuals{size ? `: ${fmt(size)}` : ''} US-market vehicles, 1960–2025. Tick the ones you need and press
+          {`Every vehicle in the LEMON manuals: ${size ? fmt(size) + ' ' : ''}US-market vehicles from 1960 to 2025.`} Tick the ones you need and press
           Index; each is added in the background, usually in a few minutes. Models sold only outside the US (Holden, Prado, Navara…) are not in LEMON: upload their manuals instead.
         </Text>
         <Field style={{ marginTop: 10 }} value={text} onChangeText={setText} placeholder="e.g. 2017 cr-v or ford ranger 2019-2021" autoCorrect={false} clearButtonMode="while-editing" />

@@ -1,5 +1,6 @@
 // Ask: "What vehicle are you working on?" first, then a chat that streams the assistant's work
 // (searches, notes, the answer as it is written), with its sources, follow-ups and questions.
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import { ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -114,12 +115,36 @@ function VehicleStep() {
 }
 
 // -- step 2: the chat -------------------------------------------------------------------------
+// The chat is kept on the phone, so closing the app or coming back later carries on (Continue: <vehicle>).
+const CHAT_KEY = 'chat';
+const CHAT_DAYS = 7;
+
 function Chat() {
   const { vehicle, newChat } = useApp();
   const [msgs, setMsgs] = useState<Message[]>(() => [{ role: 'note', text: `Working on: ${vehicle!.label}. Ask anything about it.` }]);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const answerTop = useRef(0);       // where the newest answer starts, to show its beginning when done
+  const showStart = useRef(false);
+
+  useEffect(() => {   // an earlier chat about this vehicle, if there is one
+    AsyncStorage.getItem(CHAT_KEY).then((raw) => {
+      const saved = raw ? JSON.parse(raw) : null;
+      if (saved && saved.vehicle_id === vehicle?.vehicle_id && Date.now() - saved.at < CHAT_DAYS * 864e5
+          && saved.msgs.some((m: Message) => m.role === 'user')) setMsgs(saved.msgs);
+    }).catch(() => {});
+  }, [vehicle?.vehicle_id]);
+
+  useEffect(() => {   // kept after every finished answer
+    if (!vehicle || msgs.some((m) => m.role === 'bot' && m.live) || !msgs.some((m) => m.role === 'user')) return;
+    AsyncStorage.setItem(CHAT_KEY, JSON.stringify({ vehicle_id: vehicle.vehicle_id, at: Date.now(), msgs })).catch(() => {});
+  }, [msgs, vehicle]);
+
+  const startNew = () => {
+    AsyncStorage.removeItem(CHAT_KEY).catch(() => {});
+    newChat();
+  };
 
   const patch = (fn: (m: Bot) => Bot) => setMsgs((all) => {
     const i = all.length - 1;
@@ -151,6 +176,7 @@ function Chat() {
         else if (ev.type === 'error') throw new Error(ev.error);
         else if (ev.type === 'done') {
           const a = ev.answer;
+          showStart.current = true;
           patch((m) => ({ ...m, live: false, text: a.answer, hits: a.hits, cited: a.cited, model: a.model, searches: a.searches,
                           followups: a.followups ?? [], ask: a.ask ?? null, secs: (Date.now() - t0) / 1000 }));
         }
@@ -180,16 +206,25 @@ function Chat() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0}>
       <View style={s.chatHead}>
         <Text style={[t.small, { flex: 1 }]} numberOfLines={1}>{vehicle?.label}</Text>
-        <Btn ghost small title="+ New chat" onPress={newChat} />
+        <Btn ghost small title="+ New chat" onPress={startNew} />
       </View>
       <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 24 }}
-        onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })} keyboardShouldPersistTaps="handled">
+        onContentSizeChange={() => {
+          // While an answer streams, follow it; once it is done, show its start (it may be long).
+          if (showStart.current) { showStart.current = false; scroll.current?.scrollTo({ y: Math.max(0, answerTop.current - 8), animated: true }); }
+          else if (msgs.some((m) => m.role === 'bot' && m.live) || msgs[msgs.length - 1]?.role === 'user') scroll.current?.scrollToEnd({ animated: true });
+        }} keyboardShouldPersistTaps="handled">
         {msgs.map((m, i) => {
           if (m.role === 'note') return <Text key={i} style={s.note}>{m.text}</Text>;
           if (m.role === 'user') return (
             <View key={i} style={s.msg}><Caps>You</Caps><Text style={s.user}>{m.text}</Text></View>
           );
-          return <BotMsg key={i} m={m} latest={i === msgs.length - 1} onCite={(n) => openHit(m, n)} onSay={send} />;
+          const latest = i === msgs.length - 1;
+          return (
+            <View key={i} onLayout={latest ? (e) => { answerTop.current = e.nativeEvent.layout.y; } : undefined}>
+              <BotMsg m={m} latest={latest} onCite={(n) => openHit(m, n)} onSay={send} />
+            </View>
+          );
         })}
       </ScrollView>
       <View style={s.compose}>
@@ -222,7 +257,7 @@ function BotMsg({ m, latest, onCite, onSay }: { m: Bot; latest: boolean; onCite:
           {m.followups.map((f) => <Pressable key={f} onPress={() => onSay(f)} style={s.fchip}><Text style={{ fontSize: 13 }}>{f}</Text></Pressable>)}
         </View>
       ) : null}
-      {!m.live && main.length ? (
+      {!m.live && !m.ask && main.length ? (
         <View style={s.sources}>
           <Caps>{cited.size ? 'Cited' : 'Searched'}</Caps>
           {main.map((h: Hit) => (

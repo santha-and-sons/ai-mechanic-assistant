@@ -183,7 +183,8 @@ class PdfTest(unittest.TestCase):
         self.assertEqual(uploads.manual_title(["Hilux WSM - 01 Engine.pdf", "Hilux WSM - 02 Brakes.pdf"]), "Hilux WSM")
         self.assertEqual(uploads.manual_title(["engine.pdf", "brakes.pdf"]), "engine (+1 sections)")
         meta = {"title": "Hilux WSM", "parts": [{"n": 1, "filename": "Hilux WSM - 01 Engine.pdf"}, {"n": 2, "filename": "brakes.pdf"}]}
-        self.assertEqual([uploads.part_label(meta, p) for p in meta["parts"]], ["01 01 Engine", "02 brakes"])
+        self.assertEqual([uploads.part_label(meta, p) for p in meta["parts"]], ["01 Engine", "02 brakes"])
+        self.assertEqual(uploads.part_label({"title": "x", "parts": [{}, {}]}, {"n": 3, "filename": "Section 3 - Wiring.pdf"}), "03 Wiring")
         self.assertEqual(uploads.part_label({"parts": [{"n": 1, "filename": "a.pdf"}]}, {"n": 1, "filename": "a.pdf"}), "")
 
 
@@ -312,6 +313,7 @@ class ProcessTest(IndexFixture):
         self.assertIsNone(engine.vehicle(m["vehicle_id"]))
         self.assertEqual(engine.chunks.count_rows("page_key LIKE 'up_%'"), 0)
         self.assertEqual(uploads.list_uploads(self.store), [])
+        self.assertEqual(self.store.list_keys(f"uploads/{m['id']}/"), [uploads.meta_key(m["id"])])  # files gone
 
     def test_existing_vehicle_upload_adds_to_its_manual(self):
         m = self.upload(["Cabin filter part number 87139-02020 replace every 15000 km"],

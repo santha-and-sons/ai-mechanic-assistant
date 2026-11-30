@@ -19,7 +19,14 @@ function Inline({ text, onCite }: { text: string; onCite: (n: number) => void })
       {parts.map((p, i) => {
         const cite = p.match(/^\[(\d+)\]$/);
         if (cite) {
-          return <Text key={i} style={s.cite} onPress={() => onCite(Number(cite[1]))}> {cite[1]} </Text>;
+          // No break inside or between chips ([1][2] wrap as one): iOS paints the rest of a
+          // line in the colour of a chip that ends it, so a line may only end in plain text.
+          const gap = /^\[\d+\]$/.test(parts[i + 1] ?? '') ? ' ' : '';
+          return (
+            <Fragment key={i}>
+              <Text style={s.cite} onPress={() => onCite(Number(cite[1]))}>{` ${cite[1]} `}</Text>{gap}
+            </Fragment>
+          );
         }
         if (p.startsWith('**') && p.endsWith('**')) return <Text key={i} style={{ fontWeight: '700' }}>{p.slice(2, -2)}</Text>;
         return <Fragment key={i}>{p}</Fragment>;

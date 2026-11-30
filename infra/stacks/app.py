@@ -162,8 +162,8 @@ class AppStack(cdk.Stack):
         )
         worker.add_event_source(event_sources.SqsEventSource(queue, batch_size=1))
         queue.grant_send_messages(worker)  # long OCR jobs queue themselves again
-        worker.add_to_role_policy(iam.PolicyStatement(
-            actions=["s3:GetObject", "s3:PutObject"], resources=[f"{bucket_arn}/uploads/*"]))
+        worker.add_to_role_policy(iam.PolicyStatement(  # Delete: a removed manual's files go too
+            actions=["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], resources=[f"{bucket_arn}/uploads/*"]))
         # LanceDB writes new data files and versions, and later removes old ones.
         worker.add_to_role_policy(iam.PolicyStatement(
             actions=["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], resources=[f"{bucket_arn}/indexes/{index_name}/*"]))

@@ -572,8 +572,7 @@ async function loadVehicles(q) {
 $("vq").addEventListener("input", () => { clearTimeout(vTimer); vTimer = setTimeout(() => loadVehicles($("vq").value.trim()), 200); });
 $("vrows").addEventListener("click", (e) => {
   const tr = e.target.closest("tr[data-id]"); if (!tr) return;
-  setVehicle({ vehicle_id: tr.dataset.id, label: tr.dataset.label });
-  go("ask");
+  startWith({ vehicle_id: tr.dataset.id, label: tr.dataset.label });
 });
 
 // --- passage highlighting ------------------------------------------------------
@@ -698,7 +697,12 @@ async function openDoc(pane, ref, passage, label, sources = []) {
       if (sec) pin(sec.getBoundingClientRect().top >= top - 4 ? sec : ([...sec.querySelectorAll(".doc > *, .doc p, .doc li, .doc tr, mark.hl")]
         .find(x => x.getBoundingClientRect().top >= top - 4) || sec));
     };
-    sc.addEventListener("scroll", () => { if (live()) pickAnchor(); }, { passive: true });
+    // Until the reader scrolls themselves the cited passage stays put; after that, whatever is at
+    // the top of the view. (Re-picking on the page's own scrolls would anchor an element above
+    // the passage, and a diagram loading between the two would push the passage down.)
+    let moved = false;
+    ["wheel", "touchmove", "keydown", "mousedown"].forEach(t => sc.addEventListener(t, () => { moved = true; }, { passive: true }));
+    sc.addEventListener("scroll", () => { if (live() && moved) pickAnchor(); }, { passive: true });
     const keep = new ResizeObserver(() => {
       if (!anchor || !live() || !anchor.isConnected) return;
       const d = anchor.getBoundingClientRect().top - anchorAt;
@@ -743,7 +747,9 @@ async function openDoc(pane, ref, passage, label, sources = []) {
     } else { target.scrollIntoView({ block: "start" }); sc.scrollTop -= head.offsetHeight + 8; pin(target); }
 
     // Which page is under the header: the one crossing a line just below it.
-    const current = new IntersectionObserver((es) => es.forEach(e => { if (e.isIntersecting && live()) setHead(e.target); }),
+    // The header names the cited page until the reader scrolls themselves (pages loading above it
+    // and its own scrolling into view must not change it).
+    const current = new IntersectionObserver((es) => es.forEach(e => { if (e.isIntersecting && live() && moved) setHead(e.target); }),
       { root: sc === document.scrollingElement ? null : sc, rootMargin: "-30% 0px -65% 0px" });
     current.observe(target);
     // Neighbouring pages, loaded as the reader nears either end.
@@ -801,13 +807,27 @@ function showAskStep() {
   }
   if (typeof renderCommands === "function" && view === "ask") renderCommands();
 }
+// The chat is kept in this browser, so a reload or a later visit can carry on (Continue: <vehicle>).
+const CHAT_DAYS = 7;
+function saveChat() {
+  if (!vehicle) return;
+  store.set("chat", JSON.stringify({ vehicle_id: vehicle.vehicle_id, at: Date.now(), chat: chat.filter(m => !m.live) }));
+}
+function savedChat(vid) {
+  try {
+    const s = JSON.parse(store.get("chat") || "null");
+    return s && s.vehicle_id === vid && Date.now() - s.at < CHAT_DAYS * 864e5 && s.chat.some(m => m.role === "user") ? s.chat : null;
+  } catch { return null; }
+}
 function startWith(v) {
   setVehicle(v, true); go("ask"); renderCommands();
-  chat = [{ role: "note", text: `Working on: ${v.label}. Ask anything about it.` }]; renderLog();
+  const kept = savedChat(v.vehicle_id);
+  chat = kept || [{ role: "note", text: `Working on: ${v.label}. Ask anything about it.` }]; renderLog();
   if (v.fit === "engine-differs" && v.note) { chat.push({ role: "note", text: v.note }); renderLog(); }
   setTimeout(() => $("q").focus(), 0);
 }
 function newChat() {
+  store.set("chat", "");   // a new chat starts fresh, whichever vehicle comes next
   askReady = false; chat = []; renderLog(); showAskStep(); $("vpick").value = ""; $("vpickOut").innerHTML = "";
   setTimeout(() => $("vpick").focus(), 0);
 }
@@ -952,7 +972,7 @@ function botHtml(m, i) {
       `<button class="choice" data-say="${esc(o)}">${esc(o)}</button>`).join("") + '<span class="small muted">or type your answer</span></div>' : "") +
     (latest && m.followups && m.followups.length ? '<div class="follow"><span class="small muted">Ask next:</span>' + m.followups.map(q =>
       `<button class="fchip" data-say="${esc(q)}">${esc(q)}</button>`).join("") + "</div>" : "") +
-    (m.hits.length ? `<div class="sources"><div class="who">${cited.size ? "Cited" : "Searched"}</div>` + main.map(row).join("") +
+    (m.hits.length && !m.ask ? `<div class="sources"><div class="who">${cited.size ? "Cited" : "Searched"}</div>` + main.map(row).join("") +
       (rest.length ? `<details><summary class="small muted">${rest.length} more searched, not cited</summary>${rest.map(row).join("")}</details>` : "") +
       "</div>" : "") +
     "</div>";
@@ -1054,9 +1074,9 @@ async function ask() {
       }
       patchLive(i);
     });
-    renderLog();
+    renderLog(); saveChat();
     const first = (slot.cited && slot.cited[0]) || (slot.hits[0] && slot.hits[0].n);   // every answer opens its first source, highlighted
-    if (first) openHit(i, first);
+    if (first && !slot.ask) openHit(i, first);
   } catch (e) { Object.assign(slot, { live: false, error: e.message }); renderLog(); }
   $("askBtn").disabled = false; $("q").focus();
 }
@@ -1113,7 +1133,7 @@ async function loadIndex(force) {
     $("facts").innerHTML = [
       [fmt(vs.length), "Vehicles"], [fmt(ready), "Fully indexed"], [fmt(m.chunks), "Chunks searchable"],
       [fmt(m.chunks_without_vector), "Chunks waiting"], [esc((m.embed_model || "unknown").replace(/^cohere\./, "cohere ")), "Embedding model"],
-      [fmt(m.dimensions), "Dimensions"], [esc(m.built_at ? new Date(m.built_at).toLocaleString() : "unknown"), "Built"],
+      [fmt(m.dimensions), "Dimensions"], [esc(m.built_at ? new Date(m.built_at).toLocaleString() : "unknown"), "Last updated"],
     ].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join("");
     $("irows").innerHTML = vs.map(v => `<tr><td>${esc(v.label)}</td><td class="num">${fmt(v.chunks_indexed)}</td>` +
       `<td class="num hide-sm">${fmt(v.chunks_total)}</td><td class="nw">${coverage(v)}</td></tr>`).join("");

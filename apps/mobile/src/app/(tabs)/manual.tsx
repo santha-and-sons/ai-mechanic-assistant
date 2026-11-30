@@ -90,7 +90,7 @@ function Browse({ vehicle }: { vehicle: { vehicle_id: string; label: string } })
           ) : page ? (
             <Row onPress={() => open(page.key)}>
               <Text style={t.body}>{page.title}{page.other_trim ? <Text style={s.tag}>  OTHER TRIM</Text> : null}</Text>
-              {text && page.trail ? <Text style={t.small} numberOfLines={1}>{page.trail}</Text> : null}
+              {text && page.trail ? <Text style={t.small} numberOfLines={2} ellipsizeMode="head">{page.trail}</Text> : null}
             </Row>
           ) : null}
           ListEmptyComponent={<Empty>Nothing here.</Empty>}

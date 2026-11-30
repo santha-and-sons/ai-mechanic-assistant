@@ -449,6 +449,8 @@ def part_label(meta: dict, part: dict) -> str:
     title = meta.get("title", "")
     if title and stem.startswith(title) and len(stem) > len(title):
         stem = stem[len(title):].strip(" -_–.,") or stem
+    # The section number goes first once: "01 Engine", not "01 01 Engine" from "… - 01 Engine.pdf".
+    stem = re.sub(r"^(?:section|part|sec)?\s*0*\d+[\s._–-]+", "", stem, flags=re.I) or stem
     return f"{part['n']:02d} {stem}"
 
 
@@ -470,7 +472,9 @@ def _refresh_meta(db) -> None:
         return
     meta.update(values={"chunks": db.open_table("chunks").count_rows(),
                         "vehicles": db.open_table("vehicles").count_rows(),
-                        "vehicle_pages": db.open_table("vehicle_pages").count_rows()})
+                        "vehicle_pages": db.open_table("vehicle_pages").count_rows(),
+                        # "when the index last changed" (the Index tab shows it as Last updated)
+                        "built_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
 
 
 def _bump_vehicle(vehicles, vehicle_id: str, delta: int) -> None:
@@ -637,10 +641,14 @@ def process(store, upload_id: str, db_uri: str, *, embed, textract=None, workdir
 
 
 def delete(store, upload_id: str, db_uri: str) -> dict:
+    """Out of the index, and its files out of S3 (only manual.json stays, marked deleted)."""
     meta = store.get_json(meta_key(check_id(upload_id)))
     if not meta:
         return {}
     remove_from_index(db_uri, meta)
+    for key in store.list_keys(f"{PREFIX}{upload_id}/"):
+        if key != meta_key(upload_id):
+            store.delete(key)
     return update(store, upload_id, status="deleted", stage="Deleted")
 
 

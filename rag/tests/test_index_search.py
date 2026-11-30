@@ -98,6 +98,7 @@ class IndexSearchTest(unittest.TestCase):
     def test_vehicle_lookup(self):
         self.assertEqual(self.engine.vehicle(V2)["label"], "2010 Test Car 4.3")
         self.assertEqual([r["vehicle_id"] for r in self.engine.find_vehicles("test 4.3")], [V2])
+        self.assertEqual([r["vehicle_id"] for r in self.engine.find_vehicles("testcar 4.3")], [V2])  # punctuation-free
         with self.assertRaises(ValueError):
             self.engine.vehicle("x' OR '1'='1")
 
@@ -109,6 +110,17 @@ class IndexSearchTest(unittest.TestCase):
         self.assertTrue(next(p for p in inside["pages"] if p["title"] == "v1b")["other_trim"])
         self.assertEqual([p["path"] for p in self.engine.toc(V1, query="V1")["pages"]], ["p/v1/", "p/v1b/"])
         self.assertNotIn("p/v2/", [p["path"] for p in self.engine.toc(V1, "p/")["pages"]])
+
+    def test_find_order(self):
+        rd = "Repair%20and%20Diagnosis/Engine%20Mechanical/Cooling%20System/"
+        paths = [
+            ("Labor%20Times/Other%20Variant/Cooling%20System/Thermostat/Remove%20%26%20Replace/", True),
+            ("Labor%20Times/Cooling%20System/Thermostat/Remove%20%26%20Replace/", False),
+            ("Repair%20and%20Diagnosis/General/Thermostats%20And%20Housings/Fluids/Coolant/", False),
+            (rd + "Engine%20Coolant%20Thermostat/Test/", False),
+        ]
+        ranked = sorted(paths, key=lambda h: ask._find_rank(h[0], h[1], ["thermostat"]))
+        self.assertEqual([p for p, _o in ranked], [paths[3][0], paths[2][0], paths[1][0], paths[0][0]])
 
     def test_claude_refusal_still_returns_sources(self):
         def refuse(_messages):

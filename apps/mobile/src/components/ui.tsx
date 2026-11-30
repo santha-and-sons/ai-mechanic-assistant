@@ -24,7 +24,8 @@ export function Btn({ title, onPress, ghost, disabled, small }: {
 }
 
 export function Field(props: TextInputProps) {
-  return <TextInput placeholderTextColor={c.muted} {...props} style={[s.field, props.style]} />;
+  // No AutoFill suggestions unless a field asks for them (the password field does).
+  return <TextInput placeholderTextColor={c.muted} autoComplete="off" textContentType="none" {...props} style={[s.field, props.style]} />;
 }
 
 export function Caps({ children, style }: { children: ReactNode; style?: object }) {

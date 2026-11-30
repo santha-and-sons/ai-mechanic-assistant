@@ -220,6 +220,22 @@ class ChatTest(unittest.TestCase):
         tools = [t["toolSpec"]["name"] for t in eng._bedrock.calls[0]["toolConfig"]["tools"]]
         self.assertEqual(tools, ["search_manual", "ask_user"])
 
+    def test_answer_tidy_up(self):
+        self.assertEqual(ask.tidy_answer("Steps [11, 13]: see [image: GFD118219] in source [9]."),
+                         "Steps [11][13]: see the figure in source [9].")
+        eng = self.engine(say("Bracket bolts 107 N·m [1, 2]."))
+        self.assertEqual(eng.chat(V, "front caliper torque").cited, [1, 2])  # both count as cited
+        _, f = ask.split_followups("x <followups>\nRear caliper torque?\nWhat symptoms do you have?\n</followups>")
+        self.assertEqual(f, ["Rear caliper torque?"])  # a question to the mechanic is not a tap-to-ask
+
+    def test_a_question_is_not_said_twice(self):
+        r = tool("x", uid="a1")
+        r["output"]["message"]["content"] = [
+            {"text": "Which wheel bearing, front or rear?"},
+            {"toolUse": {"toolUseId": "a1", "name": "ask_user", "input": {"question": "Front or rear wheel bearing?", "options": ["Front", "Rear"]}}}]
+        a = self.engine(r).chat(V, "front caliper torque")
+        self.assertEqual(a.answer, "Front or rear wheel bearing?")
+
     def test_refusal_returns_sources(self):
         eng = self.engine()
         eng._converse_stream = mock.Mock(side_effect=RuntimeError("AccessDeniedException: not available for this account"))

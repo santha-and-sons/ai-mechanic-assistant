@@ -36,7 +36,8 @@ export default function More() {
         <View style={st.box}>
           <Caps>Sign in</Caps>
           <Text style={[t.small, { marginVertical: 6 }]}>{"The same app password as the web app. Kept in this phone's secure storage."}</Text>
-          <Field value={pw} onChangeText={setPw} placeholder="App password" secureTextEntry autoCapitalize="none" autoCorrect={false} />
+          <Field value={pw} onChangeText={setPw} placeholder="App password" secureTextEntry autoCapitalize="none" autoCorrect={false}
+                 textContentType="password" autoComplete="password" />
           <Caps style={{ marginTop: 12 }}>Server</Caps>
           <Field style={{ marginTop: 6 }} value={server} onChangeText={setServer} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, alignItems: 'center' }}>
@@ -51,7 +52,7 @@ export default function More() {
           {info ? (
             <>
               <Text style={[t.body, { marginTop: 6 }]}>{fmt(Number(info.meta.chunks))} passages · {fmt(info.vehicles.length)} vehicles</Text>
-              <Text style={t.small}>Built {String(info.meta.built_at ?? '')} · {String(info.meta.embed_model ?? '')}</Text>
+              <Text style={t.small}>Last updated {info.meta.built_at ? new Date(String(info.meta.built_at)).toLocaleString() : 'unknown'}</Text>
             </>
           ) : null}
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
@@ -61,7 +62,7 @@ export default function More() {
         <View style={st.box}>
           <Caps>About</Caps>
           <Text style={[t.small, { marginTop: 6 }]}>
-            Mechanic Assistant {Constants.expoConfig?.version}. Answers come only from the manuals, with the pages they used.
+            {`Mechanic Assistant ${Constants.expoConfig?.version}. Answers come only from the manuals, with the pages they used. `}
             {"Voice input uses the phone's speech recognition."}
           </Text>
         </View>
