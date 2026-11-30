@@ -14,6 +14,7 @@ export default function Add() {
   const [text, setText] = useState('');
   const [rows, setRows] = useState<Vehicle[]>([]);
   const [total, setTotal] = useState(0);
+  const [note, setNote] = useState(''); // how loosely the words were read, e.g. a typo corrected
   const [size, setSize] = useState(0);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -22,10 +23,10 @@ export default function Add() {
   const [tick, setTick] = useState(0); // bumped to look at the jobs again
 
   const search = useCallback(async (query: string) => {
-    if (!query.trim()) { setRows([]); setTotal(0); return; }
+    if (!query.trim()) { setRows([]); setTotal(0); setNote(''); return; }
     try {
-      const r = await api<{ total: number; size: number; vehicles: Vehicle[] }>('/api/catalogue' + q({ q: query, limit: 200 }));
-      setRows(r.vehicles); setTotal(r.total); setSize(r.size); setErr('');
+      const r = await api<{ total: number; size: number; vehicles: Vehicle[]; note?: string }>('/api/catalogue' + q({ q: query, limit: 200 }));
+      setRows(r.vehicles); setTotal(r.total); setSize(r.size); setNote(r.note || ''); setErr('');
     } catch (e) { setErr((e as Error).message); }
   }, []);
 
@@ -86,7 +87,7 @@ export default function Add() {
             </Pressable>
           );
         }}
-        ListHeaderComponent={text.trim() ? <Text style={[t.small, { paddingHorizontal: 16, paddingBottom: 4 }]}>{total > rows.length ? `Showing ${fmt(rows.length)} of ${fmt(total)}: add a year or model to narrow it down.` : `${fmt(total)} vehicles`}</Text> : undefined}
+        ListHeaderComponent={text.trim() ? <Text style={[t.small, { paddingHorizontal: 16, paddingBottom: 4 }]}>{note ? note + ' ' : ''}{total > rows.length ? `Showing ${fmt(rows.length)} of ${fmt(total)}: add a year or model to narrow it down.` : `${fmt(total)} vehicles`}</Text> : undefined}
         ListEmptyComponent={text.trim() ? <Empty>No vehicles match.</Empty> : undefined}
         ListFooterComponent={
           <View style={{ padding: 16 }}>

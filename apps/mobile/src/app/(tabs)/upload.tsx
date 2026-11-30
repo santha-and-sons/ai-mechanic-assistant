@@ -138,7 +138,7 @@ export default function UploadScreen() {
                   <Text style={[t.small, { flex: 1 }]} numberOfLines={2}>{u.status === 'failed' ? u.error : BUSY.includes(u.status) ? u.stage : u.status === 'ready' ? `${fmt(u.chunks)} passages` : ''}</Text>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 4 }}>
-                  {u.status === 'ready' ? <Btn ghost small title="Open" onPress={() => { choose({ vehicle_id: u.vehicle_id, label: u.vehicle_label }); router.navigate('/manual'); }} /> : null}
+                  {u.status === 'ready' ? <Btn ghost small title="Ask" onPress={() => { choose({ vehicle_id: u.vehicle_id, label: u.vehicle_label }); router.navigate('/'); }} /> : null}
                   {['ready', 'failed'].includes(u.status) ? <Btn ghost small title="Add sections" onPress={() => pick(u)} /> : null}
                   {['ready', 'failed', 'waiting'].includes(u.status) ? <Btn ghost small title="Delete" onPress={() => remove(u)} /> : null}
                 </View>

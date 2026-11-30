@@ -237,13 +237,22 @@ class Engine:
         return rows[0] if rows else None
 
     def find_vehicles(self, text: str, limit: int = 25) -> list[dict]:
-        """Vehicles whose label contains every word (any order), ignoring punctuation ("crv" finds
-        "CR-V"); empty text lists them all."""
-        words = [w.lower() for w in re.findall(r"[\w-]+", text)][:6]
+        """Vehicles in the index matching what was typed, the way the catalogue search reads it
+        (vehicle_search.py: "crv", "chevy", "'17", typos...); empty text lists them all."""
+        from .vehicle_search import VehicleSearch
+
         rows = self.vehicles.search().limit(100_000).to_list()
-        flat = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())  # noqa: E731
-        hits = [r for r in rows if all(w in r["label"].lower() or flat(w) in flat(r["label"]) for w in words)]
-        return sorted(hits, key=lambda r: r["label"])[:limit]
+        if not text.strip():
+            return sorted(rows, key=lambda r: r["label"])[:limit]
+
+        def entry(r):
+            years = tuple(y for y in (r.get("years") or []) if y)
+            if r.get("make") and r.get("model"):
+                return years, r["make"], r["model"], r.get("engine") or ""
+            return years, "", " ".join(w for w in r["label"].split() if w not in years), ""  # uploads
+
+        hits, _ = VehicleSearch([entry(r) for r in rows]).search(text)
+        return [rows[i] for i in hits[:limit]]
 
     def vehicles_for(self, makes: list[str], year: str) -> list[dict]:
         """Catalogue rows of these makes (lower-case) built in this year."""

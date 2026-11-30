@@ -34,6 +34,7 @@ function VehicleStep() {
   const [text, setText] = useState('');
   const [have, setHave] = useState<Vehicle[]>([]);
   const [more, setMore] = useState<Vehicle[]>([]);
+  const [note, setNote] = useState(''); // how loosely the catalogue read the words, e.g. a typo corrected
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [catalogueOn, setCatalogueOn] = useState(false);
@@ -44,16 +45,16 @@ function VehicleStep() {
   }, []);
 
   const search = useCallback(async (query: string): Promise<boolean> => {
-    if (!query.trim()) { setHave([]); setMore([]); return false; }
+    if (!query.trim()) { setHave([]); setMore([]); setNote(''); return false; }
     setBusy(true); setErr('');
     try {
       const [h, m] = await Promise.all([
         api<{ vehicles: Vehicle[] }>('/api/vehicles' + q({ q: query, limit: 8 })),
-        catalogueOn ? api<{ vehicles: Vehicle[] }>('/api/catalogue' + q({ q: query, limit: 8 })).catch(() => ({ vehicles: [] })) : { vehicles: [] },
+        catalogueOn ? api<{ vehicles: Vehicle[]; note?: string }>('/api/catalogue' + q({ q: query, limit: 8 })).catch(() => ({ vehicles: [] as Vehicle[], note: '' })) : { vehicles: [] as Vehicle[], note: '' },
       ]);
       const ids = new Set(h.vehicles.map((v) => v.vehicle_id));
       const add = m.vehicles.filter((v) => !ids.has(v.vehicle_id) && v.status !== 'indexed');
-      setHave(h.vehicles); setMore(add);
+      setHave(h.vehicles); setMore(add); setNote(m.note || '');
       return add.some((v) => v.status === 'queued' || v.status === 'indexing'); // being added: check back
     } catch (e) { setErr((e as Error).message); return false; }
     finally { setBusy(false); }
@@ -99,6 +100,7 @@ function VehicleStep() {
         </Pressable>
       ))}
       {more.length ? <Caps style={s.sect}>Can be added from the LEMON manuals</Caps> : null}
+      {more.length && note ? <Text style={[t.small, { marginBottom: 4 }]}>{note}</Text> : null}
       {more.map((v) => {
         const going = v.status === 'queued' || v.status === 'indexing';
         return (

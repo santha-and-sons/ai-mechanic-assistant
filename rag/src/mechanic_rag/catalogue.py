@@ -45,15 +45,10 @@ STOP_SECONDS = 120      # stop and queue again when the Lambda has less time lef
 BULK_REGIONS = [r for r in os.environ.get("BULK_EMBED_REGIONS", "us-east-1,ap-southeast-2").split(",") if r]
 BULK_RPM = float(os.environ.get("BULK_EMBED_RPM", "15"))
 BULK_TPM = float(os.environ.get("BULK_EMBED_TPM", "200000"))
-YEAR = re.compile(r"(19[5-9]\d|20[0-4]\d)")
 
 
 def log(msg: str) -> None:
     print(time.strftime("%H:%M:%S"), msg, file=sys.stderr, flush=True)
-
-
-def _squash(s: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", s.lower())
 
 
 # -- the catalogue -------------------------------------------------------------------------
@@ -74,11 +69,11 @@ class Catalogue:
     """Every LEMON vehicle, searchable by words (make, model, trim) and years."""
 
     def __init__(self, doc: dict):
+        from .vehicle_search import VehicleSearch
+
         self.rows = doc["rows"]
         self.by_id = {r[0][:16]: i for i, r in enumerate(self.rows)}
-        # Words of make, model and trim, as typed and with punctuation removed ("CR-V" -> "crv").
-        self.words = [tuple({x for w in f"{r[1]} {r[3]} {r[4]}".lower().replace(",", " ").split()
-                             for x in (w, _squash(w)) if x}) for r in self.rows]
+        self.finder = VehicleSearch([((r[2],) if r[2] else (), r[1], r[3], r[4]) for r in self.rows])
 
     @classmethod
     def load(cls, uri: str, cache: Path | None = None) -> "Catalogue":
@@ -106,30 +101,14 @@ class Catalogue:
         return None if i is None else self.vehicle(self.rows[i])
 
     def search(self, query: str, limit: int = 100) -> tuple[int, list[dict]]:
-        """Vehicles matching every word: a year ("2014") or range ("2012-2015") matches the model
-        year; other words match the start of a word of the make, model or trim, ignoring case and
-        punctuation ("crv" finds "CR-V", "ranger" does not find "Range Rover")."""
-        years: set[str] = set()
-        words: list[str] = []
-        for w in query.lower().replace("–", "-").split()[:10]:
-            span = re.fullmatch(r"(\d{4})-(\d{4})", w)
-            if span and YEAR.fullmatch(span[1]) and YEAR.fullmatch(span[2]):
-                years |= {str(y) for y in range(int(span[1]), int(span[2]) + 1)}
-            elif YEAR.fullmatch(w):
-                years.add(w)
-            elif w.strip(",."):
-                words.append(w.strip(",."))
-        wanted = [{w, _squash(w)} - {""} for w in words]
-        hits = []
-        for i, r in enumerate(self.rows):
-            if years and r[2] not in years:
-                continue
-            have = self.words[i]
-            if all(any(h.startswith(x) for x in w for h in have) for w in wanted):
-                hits.append(i)
-        # newest first within each make and model, the way people look for a car
-        hits.sort(key=lambda i: (self.rows[i][1], self.rows[i][3], -int(self.rows[i][2] or 0), self.rows[i][4]))
-        return len(hits), [self.vehicle(self.rows[i]) for i in hits[:limit]]
+        total, rows, _ = self.find(query, limit)
+        return total, rows
+
+    def find(self, query: str, limit: int = 100) -> tuple[int, list[dict], str]:
+        """(how many match, the first `limit`, a note when the words were read loosely); see
+        vehicle_search.py for what is understood ("cr v", "chevy", "'17", typos...)."""
+        hits, note = self.finder.search(query)
+        return len(hits), [self.vehicle(self.rows[i]) for i in hits[:limit]], note
 
 
 def write(doc: dict, out: str) -> None:
@@ -415,8 +394,8 @@ def main(argv: list[str] | None = None) -> None:
         write(build(Path(path)), args.out)
     else:
         cat = Catalogue.load(args.catalogue)
-        total, rows = cat.search(args.query, 20)
-        print(f"{total} of {len(cat):,}")
+        total, rows, note = cat.find(args.query, 20)
+        print(f"{total} of {len(cat):,}", note)
         for r in rows:
             print(r["vehicle_id"], r["label"])
 

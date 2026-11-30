@@ -15,6 +15,7 @@
     GET  /api/around?vehicle_id=..&key=..&before=3&after=3   pages either side of one, in manual order
     GET  /api/uploads                    uploaded manuals and their status
     GET  /api/catalogue?q=2017 cr-v&limit=100   every LEMON vehicle that can be indexed, with its status
+                                         (note: how loosely the words were read, e.g. a typo corrected)
     POST /api/catalogue/index {vehicle_ids}  queue those vehicles for indexing (catalogue.py)
     GET  /api/catalogue/jobs             recent indexing jobs
     POST /api/uploads  {filename, size, vehicle_id | new_vehicle{year, make, model, engine}}
@@ -150,7 +151,7 @@ def catalogue_route(method: str, path: str, params: dict, event: dict) -> dict:
     store = upload_store()
     if path == "/api/catalogue" and method == "GET":
         limit = max(1, min(int(params.get("limit") or 100), 500))
-        total, rows = catalogue().search((params.get("q") or "").strip()[:200], limit)
+        total, rows, note = catalogue().find((params.get("q") or "").strip()[:200], limit)
         have = indexed_ids()
         job_files = set(store.list_keys(cat.JOBS))
         for r in rows:
@@ -158,7 +159,7 @@ def catalogue_route(method: str, path: str, params: dict, event: dict) -> dict:
             r["status"] = "indexed" if r["vehicle_id"] in have else (job or {}).get("status") or "available"
             if job and r["status"] != "indexed":
                 r["stage"], r["error"] = job.get("stage", ""), job.get("error", "")
-        return respond(200, {"total": total, "size": len(catalogue()), "vehicles": rows})
+        return respond(200, {"total": total, "size": len(catalogue()), "vehicles": rows, "note": note})
     if path == "/api/catalogue/index" and method == "POST":
         ids = _body(event).get("vehicle_ids") or []
         if not isinstance(ids, list):

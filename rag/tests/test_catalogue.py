@@ -76,11 +76,12 @@ class CatalogueSearchTest(unittest.TestCase):
         ids = lambda q: [v["vehicle_id"] for v in c.search(q)[1]]  # noqa: E731
         self.assertEqual(ids("beta 2012"), [B])
         self.assertEqual(ids("make 2009-2011"), [A])
-        self.assertEqual(ids("make 2010–2012"), [A, B])
-        self.assertEqual(ids("sport"), [C, B])             # trim words count; sorted by make, model
+        self.assertEqual(ids("make 2010–2012"), [B, A])     # newest model first
+        self.assertEqual(ids("sport"), [C, B])             # trim words count; newest model first
         self.assertEqual(ids("2.0l"), [B])
-        self.assertEqual(ids("rangerover"), [])             # word starts only: not across words
-        self.assertEqual(ids("ranger"), [])                 # "Range Rover" is not a Ranger
+        self.assertEqual(ids("rangerover"), [C])            # words run together
+        # no Ranger here: "ranger" is read as the nearest word, and the note says so
+        self.assertEqual(c.find("ranger")[2], "Showing results for “range”.")
         self.assertEqual(ids("range"), [C])
         self.assertEqual(c.search("make", limit=1)[0], 2)  # total counts past the limit
         self.assertIsNone(c.get("ffffffffffffffff"))
@@ -120,7 +121,8 @@ class RoutesTest(unittest.TestCase):
             self.assertEqual(r["statusCode"], 200)
             r = json.loads(h.handler(event("GET", "/api/catalogue", {"q": "make"}, password=None))["body"])
             self.assertEqual((r["total"], r["size"]), (2, 3))
-            self.assertEqual([(v["vehicle_id"], v["status"]) for v in r["vehicles"]], [(A, "indexed"), (B, "queued")])
+            self.assertEqual([(v["vehicle_id"], v["status"]) for v in r["vehicles"]], [(B, "queued"), (A, "indexed")])
+            self.assertEqual(r["note"], "")
             self.assertEqual(json.loads(h.handler(event("GET", "/api/catalogue/jobs", password=None))["body"])["jobs"][0]["vehicle_id"], B)
             self.assertEqual(h.handler(event("POST", "/api/catalogue/index", body={"vehicle_ids": "x"}, password=None))["statusCode"], 400)
             self.assertTrue(json.loads(h.handler(event("GET", "/api/config", password=None))["body"])["catalogue"])

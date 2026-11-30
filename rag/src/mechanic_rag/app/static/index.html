@@ -216,17 +216,6 @@
   mark.hl.on { background: var(--mark-on); outline: 1px solid #d9a800; }
   .empty { color: var(--muted); padding: 40px 0; text-align: center; }
 
-  /* manual browser */
-  .crumbs { margin: 10px 0 4px; font-size: 12px; color: var(--muted); }
-  .crumbs button { background: none; border: 0; padding: 0; color: var(--blue); cursor: pointer; font-size: 12px; }
-  .toc { list-style: none; padding: 0; margin: 0; }
-  .toc li { padding: 7px 8px; border-bottom: 1px solid var(--line-soft); cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
-  .toc li:hover { background: var(--row-hover); }
-  .toc li.on { background: var(--row-on); }
-  .toc .g { width: 1.1em; flex: none; color: var(--muted); }
-  .toc .n { margin-left: auto; color: var(--muted); font-size: 12px; }
-  .toc .trail { display: block; color: var(--muted); font-size: 12px; }
-
   /* index page */
   .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
   .facts div { background: #fff; padding: 10px 12px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
@@ -307,7 +296,6 @@
   <a href="#vehicles" data-view="vehicles"><span class="g">▦</span>Vehicles</a>
   <a href="#add" data-view="add" id="navAdd" hidden><span class="g">+</span>Add vehicles</a>
   <a href="#ask" data-view="ask"><span class="g">?</span>Ask</a>
-  <a href="#manual" data-view="manual"><span class="g">▤</span>Manual</a>
   <a href="#index" data-view="index"><span class="g">⌕</span>Index</a>
   <a href="#upload" data-view="upload" id="navUpload" hidden><span class="g">⇪</span>Upload</a>
 </nav>
@@ -316,7 +304,7 @@
   <!-- VEHICLES -->
   <section class="view" id="v-vehicles" hidden>
     <h1>vehicles</h1>
-    <p class="sub">Pick a vehicle to ask about it or browse its manual.<span id="vAddHint" hidden> Not listed?
+    <p class="sub">Pick a vehicle to ask about it.<span id="vAddHint" hidden> Not listed?
       <a href="#add">Add it from the LEMON catalogue</a>.</span></p>
     <div class="bar"><input type="search" id="vq" placeholder="Search by year, make, model or engine, e.g. 2012 rav4" autocomplete="off"></div>
     <table class="grid">
@@ -363,18 +351,6 @@
     <div class="pane" id="askDoc"><div class="empty">Sources open here, with the passage the answer used highlighted.</div></div>
   </section>
 
-  <!-- MANUAL -->
-  <section class="view split" id="v-manual" hidden>
-    <div class="pane">
-      <h1>manual</h1>
-      <div class="sub" id="manVeh"></div>
-      <div class="bar"><input type="search" id="tocq" placeholder="Find a page by title, e.g. timing belt" autocomplete="off"></div>
-      <div class="crumbs" id="crumbs"></div>
-      <ul class="toc" id="toc"></ul>
-    </div>
-    <div class="pane" id="manDoc"><div class="empty">Pick a page on the left.</div></div>
-  </section>
-
   <!-- ADD VEHICLES -->
   <section class="view" id="v-add" hidden>
     <h1>add vehicles</h1>
@@ -400,7 +376,7 @@
   <section class="view" id="v-upload" hidden>
     <h1>upload</h1>
     <p class="sub">Add your own PDF manuals. The app reads each one to work out which vehicle it is for, then every
-      page becomes searchable in Ask and browsable in Manual (under "Uploaded manuals"). Scanned PDFs are read with
+      page becomes searchable in Ask. Scanned PDFs are read with
       text recognition. Everyone using this app can see uploaded manuals.</p>
     <form class="upform" id="upForm">
       <label class="drop" id="upDrop"><input type="file" id="upFile" accept=".pdf,application/pdf" multiple>
@@ -501,7 +477,7 @@ async function api(path, opts = {}) {
 let vehicle = JSON.parse(store.get("vehicle") || "null");
 let view = "vehicles";
 let regoOn = false;  // paid plate lookup: the server says whether it is switched on (/api/config)
-const VIEWS = ["vehicles", "add", "ask", "manual", "index", "upload"];
+const VIEWS = ["vehicles", "add", "ask", "index", "upload"];
 let uploadsOn = false;  // the server says whether uploads are switched on (/api/config)
 
 // Ask starts every new chat with "What vehicle are you working on?"; askReady once one is chosen.
@@ -514,23 +490,19 @@ function setVehicle(v, ready = true) {
   }
   $("topVeh").innerHTML = v ? `Vehicle: <b>${esc(v.label)}</b>` : "No vehicle selected";
   $("askVeh").textContent = v && askReady ? (v.rego ? `${v.rego.plate} ${v.rego.state} · manual: ${v.label}` : v.label) : "";
-  $("manVeh").textContent = v ? v.label : "";
-  chat = []; renderLog(); $("toc").innerHTML = ""; tocLoadedFor = null;
+  chat = []; renderLog();
   showAskStep();
   $("askDoc").innerHTML = '<div class="empty">Sources open here, with the passage the answer used highlighted.</div>';
-  $("manDoc").innerHTML = '<div class="empty">Pick a page on the left.</div>';
 }
 
 function route() {
   const want = location.hash.slice(1);
   view = VIEWS.includes(want) ? want : "vehicles";
-  if (view === "manual" && !vehicle) { view = "vehicles"; history.replaceState(null, "", "#vehicles"); }
   VIEWS.forEach(n => { $("v-" + n).hidden = n !== view; });
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.view === view));
   renderCommands();
   if (view === "vehicles" && !vehiclesLoaded) loadVehicles("");
   if (view === "ask") { showAskStep(); setTimeout(() => (askReady ? $("q") : $("vpick")).focus(), 0); }
-  if (view === "manual" && tocLoadedFor !== vehicle.vehicle_id) loadToc("");
   if (view === "index") loadIndex();
   if (view === "upload") loadUploads();
   if (view === "add") { loadJobs(); setTimeout(() => $("cq").focus(), 0); }
@@ -540,10 +512,8 @@ window.addEventListener("hashchange", route);
 // Bottom command bar: actions for the current view.
 function renderCommands() {
   const cmds = {
-    vehicles: [["▶", "Ask", () => go("ask"), !vehicle], ["▤", "Browse manual", () => go("manual"), !vehicle], ["↻", "Refresh", () => loadVehicles($("vq").value)]],
-    ask: [["+", "New chat", newChat, !askReady], ["▦", "Change vehicle", newChat, !askReady],
-          ["▤", "Browse manual", () => go("manual"), !vehicle]],
-    manual: [["⌂", "Manual home", () => { $("tocq").value = ""; loadToc(""); }], ["?", "Ask", () => go("ask")], ["▦", "Change vehicle", () => go("vehicles")]],
+    vehicles: [["▶", "Ask", () => go("ask"), !vehicle], ["↻", "Refresh", () => loadVehicles($("vq").value)]],
+    ask: [["+", "New chat", newChat, !askReady], ["▦", "Change vehicle", newChat, !askReady]],
     index: [["↻", "Refresh", () => loadIndex(true)], ["▶", "Run query", runSearch]],
     upload: [["↻", "Refresh", loadUploads], ["▦", "Vehicles", () => go("vehicles")]],
     add: [["↻", "Refresh", () => { if ($("cq").value.trim()) loadCatalogue($("cq").value.trim()); loadJobs(); }], ["▦", "Vehicles", () => go("vehicles")]],
@@ -657,7 +627,7 @@ function sanitize(html) {
   }));
   return doc.body.innerHTML;
 }
-// A continuous reader: the page asked for, then the manual's pages before and after it (in the Manual tab's
+// A continuous reader: the page asked for, then the manual's pages before and after it (in manual
 // order) load as you scroll. Opened from an answer, the answer's other source pages are marked where they
 // appear, with their passages highlighted, and the header lists them to jump between.
 const READ_BATCH = 3, READ_AHEAD = 700;   // pages per fetch; px from the edge at which the next batch loads
@@ -855,7 +825,7 @@ async function findVehicle() {
     let html = '<div class="vres">';
     if (have.vehicles.length) html += "<h3>In the app</h3>" + have.vehicles.map(v =>
       `<div class="row"><button class="pick" data-vid="${esc(v.vehicle_id)}">${esc(v.label)}</button></div>`).join("");
-    if (more.length) html += "<h3>Can be added from the LEMON manuals</h3>" + more.map(v => {
+    if (more.length) html += "<h3>Can be added from the LEMON manuals</h3>" + (can.note ? `<p class="small muted">${esc(can.note)}</p>` : "") + more.map(v => {
       const busy = v.status === "queued" || v.status === "indexing";
       return `<div class="row"><span>${esc(v.label)}</span>` + (busy ? `<span class="status-part">${esc(v.stage || "Indexing")}</span>`
         : `<button class="btn ghost" data-add="${esc(v.vehicle_id)}" title="Index this vehicle's manual (a few minutes)">Add</button>`) + "</div>"; }).join("");
@@ -1131,43 +1101,6 @@ async function ask() {
 $("askBtn").onclick = ask;
 $("q").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); } });
 
-// --- manual browser ----------------------------------------------------------------
-let tocPrefix = "", tocLoadedFor = null, tocTimer;
-function renderCrumbs(prefix) {
-  const segs = prefix.split("/").filter(Boolean); let acc = "";
-  const parts = ['<button data-prefix="">Manual</button>'];
-  segs.forEach(s => { acc += s + "/"; parts.push(`<button data-prefix="${esc(acc)}">${esc(dec(s))}</button>`); });
-  $("crumbs").innerHTML = parts.join(" / ");
-}
-async function loadToc(prefix, query = "") {
-  tocPrefix = prefix; tocLoadedFor = vehicle.vehicle_id;
-  $("toc").innerHTML = '<li class="muted">Loading…</li>';
-  try {
-    const t = await api("/api/toc?" + new URLSearchParams({ vehicle_id: vehicle.vehicle_id, prefix, q: query }));
-    if (query) $("crumbs").textContent = `${t.total} page(s) matching “${query}”` + (t.total > t.pages.length ? `, first ${t.pages.length} shown` : "");
-    else renderCrumbs(prefix);
-    $("toc").innerHTML =
-      t.folders.map(f => `<li data-prefix="${esc(f.path)}"><span class="g">▸</span>${esc(f.title)}<span class="n">${f.count}</span></li>`).join("") +
-      t.pages.map(p => `<li data-key="${esc(p.key)}"><span class="g">≡</span><span>${esc(p.title)}` +
-        (p.trail ? `<span class="trail">${esc(p.trail)}</span>` : "") + `</span>` +
-        (p.other_trim ? '<span class="tag">other trim</span>' : "") + "</li>").join("") ||
-      '<li class="muted">Nothing here</li>';
-  } catch (e) { $("toc").innerHTML = `<li class="err">${esc(e.message)}</li>`; }
-}
-$("toc").addEventListener("click", (e) => {
-  const li = e.target.closest("li"); if (!li) return;
-  if (li.dataset.prefix !== undefined) { $("tocq").value = ""; loadToc(li.dataset.prefix); }
-  else if (li.dataset.key) {
-    document.querySelectorAll("#toc li.on").forEach(x => x.classList.remove("on")); li.classList.add("on");
-    openDoc($("manDoc"), { key: li.dataset.key });
-  }
-});
-$("crumbs").addEventListener("click", (e) => { const b = e.target.closest("[data-prefix]"); if (b) { $("tocq").value = ""; loadToc(b.dataset.prefix); } });
-$("tocq").addEventListener("input", () => {
-  clearTimeout(tocTimer);
-  tocTimer = setTimeout(() => { const q = $("tocq").value.trim(); q.length >= 2 ? loadToc("", q) : loadToc(tocPrefix); }, 300);
-});
-
 // --- index page --------------------------------------------------------------------
 let indexInfo = null, lastSearch = [];
 const fmt = (n) => Number(n || 0).toLocaleString();
@@ -1244,14 +1177,14 @@ async function loadUploads() {
     $("upFile").title = `PDF, up to ${max_mb} MB`;
     let changed = false;
     uploads.forEach(u => { if (upSeen[u.id] && upSeen[u.id] !== u.status) changed = true; upSeen[u.id] = u.status; });
-    if (changed) { vehiclesLoaded = false; indexInfo = null; tocLoadedFor = null; }
+    if (changed) { vehiclesLoaded = false; indexInfo = null; }
     $("uprows").innerHTML = uploads.map(u => {
       const cls = u.status === "ready" ? "status-ok" : u.status === "failed" ? "err" : "status-part";
       const n = (u.parts || []).length;
       return `<tr><td>${esc(u.title || u.filename)}<div class="small muted">${n > 1 ? `${n} PDFs · ` : ""}${esc(new Date(u.created).toLocaleString())} · ${(u.size / 1048576).toFixed(1)} MB</div></td>` +
         `<td class="hide-sm">${upVehicle(u)}</td><td class="num hide-sm">${u.pages ? fmt(u.pages) : ""}</td>` +
         `<td><span class="${cls}">${esc(UP_STATUS[u.status] || u.status)}</span><div class="small muted">${esc(upDetail(u))}</div></td><td class="nw">` +
-        (u.status === "ready" ? `<button class="btn ghost" data-open="${esc(u.id)}">Open</button>` : "") +
+        (u.status === "ready" ? `<button class="btn ghost" data-open="${esc(u.id)}" title="Ask about this vehicle">Ask</button>` : "") +
         (["ready", "failed"].includes(u.status) ? `<button class="btn ghost" data-more="${esc(u.id)}" title="Add more section PDFs to this manual">Add sections</button>` : "") +
         (["ready", "failed", "waiting"].includes(u.status) ? `<button class="btn ghost" data-del="${esc(u.id)}">Delete</button>` : "") +
         `</td></tr>`;
@@ -1259,7 +1192,7 @@ async function loadUploads() {
     $("uprows").querySelectorAll("[data-more]").forEach(b => b.onclick = () => { upMoreFor = b.dataset.more; $("upMore").click(); });
     $("uprows").querySelectorAll("[data-open]").forEach(b => b.onclick = () => {
       const u = uploads.find(x => x.id === b.dataset.open);
-      setVehicle({ vehicle_id: u.vehicle_id, label: u.vehicle_label }); go("manual");
+      startWith({ vehicle_id: u.vehicle_id, label: u.vehicle_label });
     });
     $("uprows").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
       const u = uploads.find(x => x.id === b.dataset.del);
@@ -1372,9 +1305,9 @@ async function loadCatalogue(q) {
     if ($("cq").value.trim() !== q) return;   // a newer search is on its way
     cRows = r.vehicles; $("csize").textContent = fmt(r.size);
     renderCatalogue();
-    $("ccount").textContent = r.total > r.vehicles.length
+    $("ccount").textContent = (r.note ? r.note + " " : "") + (r.total > r.vehicles.length
       ? `Showing ${fmt(r.vehicles.length)} of ${fmt(r.total)}: add a year, model or trim to narrow it down.`
-      : `${fmt(r.total)} vehicle${r.total === 1 ? "" : "s"}`;
+      : `${fmt(r.total)} vehicle${r.total === 1 ? "" : "s"}`);
   } catch (e) { $("crows").innerHTML = `<tr><td colspan="3" class="err">${esc(e.message)}</td></tr>`; }
 }
 function renderCatalogue() {
