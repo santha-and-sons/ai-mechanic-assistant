@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from mechanic_rag.vehicle_search import VehicleSearch
+from mechanic_rag.vehicle_search import VehicleSearch, typo_distance
 
 ROWS = [  # (year, make, model, trim) as LEMON lists them
     ("2017", "Honda", "CR-V", "EX, AWD"),
@@ -29,6 +29,7 @@ ROWS = [  # (year, make, model, trim) as LEMON lists them
     ("2012", "Chrysler", "Town & Country", "Touring, Gas"),
     ("1971", "Nissan-Datsun", "240Z", "Standard Trans"),
     ("2016", "Dodge and Ram", "1500", "Big Horn, 5.7L Eng VIN T"),
+    ("2025", "Toyota", "4Runner", "TRD Pro"),  # "pro" is near "prado" but not a typo of it
 ]
 
 
@@ -82,6 +83,11 @@ class VehicleSearchTest(unittest.TestCase):
     def test_typos_are_corrected_and_said(self):
         self.assertEqual(self.find("camery 2018"), (["2018 Camry"], "Showing results for “camry”."))
         self.assertEqual(self.find("silverodo")[1], "Showing results for “silverado”.")
+
+    def test_typo_distance(self):
+        self.assertEqual(typo_distance("camery", "camry"), 1)
+        self.assertEqual(typo_distance("accrod", "accord"), 1)  # swapped letters
+        self.assertEqual(typo_distance("prado", "pro"), 2)
 
     def test_a_detail_that_rules_everything_out_is_left_out(self):
         self.assertEqual(self.find("corolla 2012 1.8"), (["2012 Corolla"], "Nothing listed matches “1.8”, so it was left out."))

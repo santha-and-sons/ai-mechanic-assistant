@@ -40,6 +40,19 @@ SPEC = re.compile(r"\d+(\.\d+)?l?|[24]wd|awd|fwd|rwd|4x4|automatic|auto|standard
                   r"vortec|tdi|ls|lt|hd|sport|lx|ex|se|le|xle|sr5|limited|touring")
 
 
+def typo_distance(a: str, b: str) -> int:
+    """Letters added, dropped, changed or swapped to turn a into b ("camery" -> "camry" is 1)."""
+    prev2, prev = None, list(range(len(b) + 1))
+    for i in range(1, len(a) + 1):
+        cur = [i] + [0] * len(b)
+        for j in range(1, len(b) + 1):
+            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] != b[j - 1]))
+            if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                cur[j] = min(cur[j], prev2[j - 2] + 1)
+        prev2, prev = prev, cur
+    return prev[-1]
+
+
 def squash(s: str) -> str:
     """Lower case, punctuation removed except decimal points ("CR-V" -> "crv", "2.5L" -> "2.5l")."""
     return re.sub(r"[^a-z0-9.]", "", s.lower()).strip(".")
@@ -245,9 +258,13 @@ class VehicleSearch:
             fixed = list(words)
             for k, w in enumerate(words):
                 if w.isalpha() and len(w) >= 3 and not self._known(w):
-                    near = difflib.get_close_matches(w, [x for x in self._words if x[0] == w[0]], n=1, cutoff=0.75)
+                    # A slip of one letter (two in a long word), so a model LEMON lacks isn't turned
+                    # into a different word: "prado" is not "pro", "navara" is not "navajo".
+                    limit = 1 if len(w) <= 6 else 2
+                    near = difflib.get_close_matches(w, [x for x in self._words if x[0] == w[0]], n=5, cutoff=0.75)
+                    near = [x for x in near if typo_distance(w, x) <= limit]
                     if near:
-                        fixed[k] = near[0]
+                        fixed[k] = min(near, key=lambda x: typo_distance(w, x))
             if fixed != words:
                 m2, s2 = self._run(fixed, years)
                 if m2.any():
