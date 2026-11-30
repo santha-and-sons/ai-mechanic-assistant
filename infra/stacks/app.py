@@ -188,6 +188,8 @@ class AppStack(cdk.Stack):
             actions=["s3:GetObject", "s3:PutObject"], resources=[f"{bucket_arn}/uploads/*"]))
         api.add_to_role_policy(iam.PolicyStatement(
             actions=["s3:ListBucket"], resources=[bucket_arn], conditions={"StringLike": {"s3:prefix": ["uploads/*"]}}))
+        # Thumbs up/down on answers (rag/src/mechanic_rag/feedback.py): write-only from the app.
+        api.add_to_role_policy(iam.PolicyStatement(actions=["s3:PutObject"], resources=[f"{bucket_arn}/feedback/*"]))
         cdk.CfnOutput(self, "UploadQueueUrl", value=queue.queue_url)
         if catalogue:
             self._catalogue(api, worker, bucket_name=bucket_name)

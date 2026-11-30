@@ -76,7 +76,7 @@ class HandlerTest(unittest.TestCase):
             cfg = json.loads(h.handler(event("GET", "/api/config"))["body"])
         self.assertEqual(r["statusCode"], 404)
         lk.assert_not_called()
-        self.assertEqual(cfg, {"rego_lookup": False, "uploads": False, "catalogue": False})
+        self.assertEqual(cfg, {"rego_lookup": False, "uploads": False, "catalogue": False, "feedback": False})
 
     def test_rego_needs_password(self):
         self.assertEqual(h.handler(event("POST", "/api/rego", body={"plate": "x"}, password="nope"))["statusCode"], 401)

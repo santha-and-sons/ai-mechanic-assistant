@@ -71,6 +71,12 @@ export type Message =
       ask?: Answer['ask'];
       secs?: number;
       error?: string;
+      // thumbs up / down (components/Vote.tsx); fid names the vote on the server
+      fid?: string;
+      vote?: 'up' | 'down';
+      comment?: string;
+      why?: boolean;
+      voteErr?: string;
     };
 
 export type UploadPart = { n: number; filename: string; size: number; pages?: number };

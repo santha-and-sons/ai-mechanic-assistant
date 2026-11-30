@@ -9,6 +9,7 @@ import { AnswerText, visible } from '@/components/AnswerText';
 import { Mic } from '@/components/Mic';
 import { Steps } from '@/components/Steps';
 import { TopBar } from '@/components/TopBar';
+import { Vote } from '@/components/Vote';
 import { Btn, Caps, ErrorText, Field, Loading, Status } from '@/components/ui';
 import { api, q, streamAsk } from '@/lib/api';
 import { Chosen, setReader, useApp } from '@/lib/state';
@@ -188,6 +189,30 @@ function Chat() {
     }
   };
 
+  // A thumbs up / down on answer i (a thumbs down then offers a note: comment undefined = not written yet).
+  const vote = (i: number, v: 'up' | 'down', comment?: string) => {
+    const m = msgs[i];
+    if (m?.role !== 'bot' || !vehicle) return;
+    const fid = m.fid ?? Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+    const set = (p: Partial<Bot>) => setMsgs((all) => all.map((x, j) => (j === i && x.role === 'bot' ? { ...x, ...p } : x)));
+    set({ fid, vote: v, comment: comment ?? '', why: v === 'down' && comment === undefined, voteErr: '' });
+    if (v === 'down' && comment === undefined && i === msgs.length - 1)   // bring the note box into view
+      setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50);
+    if (v === 'down' && comment === '') return;   // the note was left empty: the thumbs down already went
+    const q = msgs[i - 1];
+    const history: { role: string; text: string }[] = [];
+    msgs.slice(0, i - 1).forEach((x, j) => {
+      const next = msgs[j + 1];
+      if (x.role === 'user' && next?.role === 'bot' && next.text) history.push({ role: 'user', text: x.text }, { role: 'assistant', text: next.text });
+    });
+    const cited = new Set(m.cited ?? []);
+    api('/api/feedback?client=ios', { method: 'POST', body: {
+      id: fid, vote: v, comment: comment ?? '', vehicle_id: vehicle.vehicle_id, vehicle: vehicle.label,
+      question: q?.role === 'user' ? q.text : '', answer: m.text, history: history.slice(-6), model: m.model ?? '',
+      sources: (m.hits ?? []).map((h) => ({ n: h.n, page_key: h.page_key, title: `${h.section} / ${h.title}`, cited: cited.has(h.n) })),
+    } }).catch((e: Error) => set({ voteErr: `Could not save your vote: ${e.message}` }));
+  };
+
   const openHit = (m: Bot, n: number) => {
     const h = m.hits?.find((x) => x.n === n);
     if (!h || !vehicle) return;
@@ -223,6 +248,7 @@ function Chat() {
           return (
             <View key={i} onLayout={latest ? (e) => { answerTop.current = e.nativeEvent.layout.y; } : undefined}>
               <BotMsg m={m} latest={latest} onCite={(n) => openHit(m, n)} onSay={send} />
+              {!m.live && !m.error && !m.ask && m.text ? <Vote m={m} onVote={(v, note) => vote(i, v, note)} /> : null}
             </View>
           );
         })}

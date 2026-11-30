@@ -10,7 +10,7 @@
     --chrome: #1f1f1f; --nav: #2d2d30; --nav-hover: #3e3e42; --nav-text: #c8c8c8;
     --canvas: #ffffff; --text: #262626; --muted: #737373; --line: #d4d4d4; --line-soft: #ececec;
     --blue: #0072c6; --blue-hover: #005a9e; --row-hover: #e5f1fb; --row-on: #cce4f7;
-    --mark: #fff1a8; --mark-on: #ffd84a; --warn: #9a6700; --warn-bg: #fff8e1; --err: #c50f1f;
+    --mark: #fff1a8; --mark-on: #ffd84a; --warn: #9a6700; --warn-bg: #fff8e1; --err: #c50f1f; --ok: #107c10;
     --font: "Segoe UI", "Segoe UI Web", Tahoma, Arial, sans-serif;
   }
   * { box-sizing: border-box; }
@@ -156,6 +156,15 @@
   .fchip { border: 1px solid var(--line); background: #fafafa; padding: 3px 9px; cursor: pointer; font-size: 12px; color: var(--text); }
   .fchip:hover { border-color: var(--blue); color: var(--blue); }
   .follow > span { margin-right: 2px; }
+  .vote { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
+  .thumb { border: 1px solid var(--line); background: #fff; color: var(--muted); width: 32px; height: 28px; cursor: pointer;
+           display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+  .thumb.down svg { transform: rotate(180deg); }
+  .thumb:hover { color: var(--blue); border-color: var(--blue); }
+  .thumb.up.on { color: #fff; background: var(--ok); border-color: var(--ok); }
+  .thumb.down.on { color: #fff; background: var(--err); border-color: var(--err); }
+  .vote .why { display: flex; gap: 6px; flex: 1 1 240px; }
+  .vote .why input { flex: 1; min-width: 0; border: 1px solid var(--line); padding: 4px 8px; font: inherit; font-size: 13px; }
   .find #plate { flex: 1 1 160px; text-transform: uppercase; letter-spacing: .08em; }
   .regcard { border: 1px solid var(--line); background: #fff; margin: 14px 0 4px; }
   .regcard .facts { border-left: 0; border-top: 0; }
@@ -975,7 +984,38 @@ function botHtml(m, i) {
     (m.hits.length && !m.ask ? `<div class="sources"><div class="who">${cited.size ? "Cited" : "Searched"}</div>` + main.map(row).join("") +
       (rest.length ? `<details><summary class="small muted">${rest.length} more searched, not cited</summary>${rest.map(row).join("")}</details>` : "") +
       "</div>" : "") +
-    "</div>";
+    voteHtml(m, i) + "</div>";
+}
+// Thumbs up / down on an answer, kept on the server (feedback.py) for reviewing what testers found wrong.
+let feedbackOn = false;
+const THUMB = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>';
+function voteHtml(m, i) {
+  if (!feedbackOn || m.ask || !m.text) return "";
+  const btn = (v, label) => `<button class="thumb ${v}${m.vote === v ? " on" : ""}" data-vote="${v}" title="${label}" aria-label="${label}" aria-pressed="${m.vote === v}">${THUMB}</button>`;
+  const after = m.voteErr ? `<span class="err small">${esc(m.voteErr)}</span>`
+    : m.vote === "down" && m.why ? `<form class="why"><input name="why" maxlength="1000" placeholder="What was wrong? (optional)" autocomplete="off"><button class="btn ghost">Send</button></form>`
+    : m.vote ? `<span class="small muted">Thanks${m.vote === "down" ? (m.comment ? ", sent." : ", noted.") : "."}</span>` : "";
+  return `<div class="vote" data-i="${i}"><span class="small muted">Was this right?</span>${btn("up", "Right")}${btn("down", "Wrong")}${after}</div>`;
+}
+function patchVote(i) {
+  const el = document.querySelector(`#log .vote[data-i="${i}"]`); if (el) el.outerHTML = voteHtml(chat[i], i);
+  const box = document.querySelector(`#log .vote[data-i="${i}"] input`); if (box) box.focus();
+}
+async function sendVote(i, vote, comment) {
+  const m = chat[i], q = chat[i - 1];
+  m.fid = m.fid || Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+  Object.assign(m, { vote, comment: comment || "", why: vote === "down" && comment === undefined, voteErr: "" });
+  patchVote(i); saveChat();
+  const history = [];
+  chat.slice(0, i - 1).forEach((x, j) => { const next = chat[j + 1];
+    if (x.role === "user" && next && next.role === "bot" && next.text) history.push({ role: "user", text: x.text }, { role: "assistant", text: next.text }); });
+  const cited = new Set(m.cited || []);
+  try {
+    await api("/api/feedback?client=web", { method: "POST", body: JSON.stringify({
+      id: m.fid, vote, comment: m.comment, vehicle_id: vehicle.vehicle_id, vehicle: vehicle.label,
+      question: q && q.role === "user" ? q.text : "", answer: m.text, history: history.slice(-6), model: m.model || "",
+      sources: (m.hits || []).map(h => ({ n: h.n, page_key: h.page_key, title: h.section + " / " + h.title, cited: cited.has(h.n) })) }) });
+  } catch (e) { m.voteErr = "Could not save your vote: " + e.message; patchVote(i); }
 }
 function renderLog() {
   $("log").innerHTML = chat.length ? chat.map((m, i) => {
@@ -1024,8 +1064,16 @@ function openHit(msgIndex, n) {
 $("log").addEventListener("click", (e) => {
   const say = e.target.closest("[data-say]");
   if (say) { $("q").value = say.dataset.say; ask(); return; }
+  const th = e.target.closest(".thumb");
+  if (th) { const i = Number(th.closest(".vote").dataset.i); if (chat[i].vote !== th.dataset.vote) sendVote(i, th.dataset.vote); return; }
   const c = e.target.closest(".cite, .pchip[data-n]"); const msg = c && c.closest(".msg[data-i]"); if (!msg) return;
   openHit(Number(msg.dataset.i), Number(c.dataset.n));
+});
+$("log").addEventListener("submit", (e) => {   // the optional "what was wrong?" note after a thumbs down
+  const f = e.target.closest(".why"); if (!f) return;
+  e.preventDefault();
+  const i = Number(f.closest(".vote").dataset.i), why = f.elements.why.value.trim();
+  if (why) sendVote(i, "down", why); else { chat[i].why = false; patchVote(i); saveChat(); }
 });
 async function streamAsk(body, onEvent) {
   const res = await fetch("/api/ask/stream", { method: "POST", body: JSON.stringify(body),
@@ -1440,6 +1488,7 @@ api("/api/config").then(c => {
   regoOn = !!c.rego_lookup; $("plateForm").hidden = $("plateOr").hidden = $("plateHead").hidden = !regoOn;
   uploadsOn = !!c.uploads; $("navUpload").hidden = !uploadsOn;
   catalogueOn = !!c.catalogue; $("navAdd").hidden = $("vAddHint").hidden = !catalogueOn;
+  if (!!c.feedback !== feedbackOn) { feedbackOn = !!c.feedback; if (view === "ask") renderLog(); }
   if (!vehicle) setVehicle(null);
 }).catch(() => {});
 // A vehicle saved in this browser may not be in the current index (e.g. after a rebuild): drop it.

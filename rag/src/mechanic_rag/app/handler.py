@@ -22,6 +22,8 @@
     POST /api/uploads/<id>/process       queue the uploaded PDFs for indexing (see uploads.py)
     POST /api/uploads/<id>/parts {parts}  more section PDFs for a manual (then process again)
     DELETE /api/uploads/<id>             queue its removal from the index
+    POST /api/feedback?client=web {id, vote: up|down, comment?, vehicle_id, vehicle, question, answer,
+                                   history?, sources?, model?}   a thumbs up/down on an answer (feedback.py)
 
 Every /api call needs header `x-app-password` matching the SecureString parameter named
 by APP_PASSWORD_PARAM. Environment:
@@ -119,6 +121,10 @@ def sqs():
 
 def uploads_on() -> bool:
     return bool(os.environ.get("UPLOAD_QUEUE_URL") and os.environ.get("UPLOAD_BUCKET"))
+
+
+def feedback_on() -> bool:
+    return bool(os.environ.get("UPLOAD_BUCKET"))  # votes are kept in the upload bucket, under feedback/
 
 
 def catalogue_on() -> bool:
@@ -305,7 +311,18 @@ def route(method: str, path: str, params: dict, event: dict) -> dict:
         if path == "/api/config" and method == "GET":
             from .. import rego
 
-            return respond(200, {"rego_lookup": rego.enabled(), "uploads": uploads_on(), "catalogue": catalogue_on()})
+            return respond(200, {"rego_lookup": rego.enabled(), "uploads": uploads_on(), "catalogue": catalogue_on(),
+                                 "feedback": feedback_on()})
+        if path == "/api/feedback" and method == "POST":
+            from .. import feedback
+
+            if not feedback_on():
+                return respond(404, {"error": "Feedback is not set up on this server."})
+            try:
+                rec = feedback.record(upload_store(), _body(event), params.get("client", ""))
+            except feedback.FeedbackError as e:
+                return respond(400, {"error": str(e)})
+            return respond(200, {"id": rec["id"], "vote": rec["vote"]})
         if path == "/api/rego" and method == "POST":
             from .. import rego
 
