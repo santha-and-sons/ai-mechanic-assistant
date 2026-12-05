@@ -47,6 +47,14 @@ export default function RootLayout() {
                                 headerBackButtonDisplayMode: 'minimal' }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="add" options={{ title: 'Add vehicles' }} />
+          <Stack.Screen name="history" options={{
+            presentation: 'modal', title: 'Chats',
+            headerRight: () => (
+              <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={10}>
+                <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>Done</Text>
+              </Pressable>
+            ),
+          }} />
           <Stack.Screen name="reader" options={{
             presentation: 'modal', title: 'Manual',
             headerRight: () => (

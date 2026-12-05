@@ -107,7 +107,10 @@ pages; mention that. Page titles often carry production dates, e.g. [08/2013 - 0
 sources for different date ranges differ, give each with its range (the model year alone does \
 not tell which applies) rather than presenting one as the answer.
 - Safety: keep warnings and required waiting times, voltages and torque values from the sources.
-- Be brief: short paragraphs or numbered steps. No preamble.
+- Layout: dot points ("- ") for facts and specs, numbered steps for procedures, one short \
+point each. Write a paragraph only when it truly cannot be a list. Be brief. No preamble and no \
+closing summary.
+- Punctuation: never use em dashes or en dashes. Use a comma, a colon or a plain hyphen instead.
 
 Searching:
 - search_manual searches this vehicle's manual. Sources from every search in this turn are \
@@ -489,7 +492,7 @@ class Engine:
 
         def result(text: str, refused: str = "", ask: dict | None = None) -> dict:
             text, followups = split_followups(text)
-            text = tidy_answer(text)
+            text, followups = tidy_answer(text), [no_dashes(f) for f in followups]
             cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text) if 0 < int(n) <= len(hits)})
             citations = [asdict(_citation(hits[n - 1])) | {"n": n, "title": hits[n - 1].title} for n in cited]
             if refused:
@@ -520,8 +523,8 @@ class Engine:
                 asks = [u for u in uses if u.get("name") == "ask_user"]
                 if asks:  # the turn ends with a question for the mechanic
                     a = asks[0].get("input") or {}
-                    q = " ".join(str(a.get("question") or "").split())[:200] or "Can you tell me a bit more?"
-                    options = [" ".join(str(o).split())[:80] for o in (a.get("options") or []) if str(o).strip()][:4]
+                    q = no_dashes(" ".join(str(a.get("question") or "").split()))[:200] or "Can you tell me a bit more?"
+                    options = [no_dashes(" ".join(str(o).split()))[:80] for o in (a.get("options") or []) if str(o).strip()][:4]
                     yield {"type": "ask", "question": q, "options": options}
                     said = "".join(b.get("text", "") for b in out["content"]).strip()
                     if said.endswith("?") or _overlap(said, q) >= 0.4:  # the question again, in other words
@@ -576,7 +579,7 @@ class Engine:
                 if "text" in delta:
                     blocks.setdefault(i, {"text": ""})["text"] += delta["text"]
                     unspoken = True
-                    yield {"type": "text", "delta": delta["text"]}
+                    yield {"type": "text", "delta": no_dashes(delta["text"])}
                 elif "toolUse" in delta and "toolUse" in blocks.get(i, {}):
                     blocks[i]["toolUse"]["input"] += delta["toolUse"].get("input", "")
             elif "metadata" in ev:
@@ -678,10 +681,18 @@ IMAGE_ANY = re.compile(r"\[image:[^\]]*\]", re.I)
 TO_MECHANIC = re.compile(r"\b(you|your|customer|the vehicle'?s? (symptom|condition))\b", re.I)
 
 
+def no_dashes(text: str) -> str:
+    """Em and en dashes as plain hyphens, which testers prefer: "10–15 Nm" -> "10-15 Nm",
+    "the bolt — single use" -> "the bolt - single use"."""
+    text = re.sub(r"(?<=\d)[ \t]*[—–][ \t]*(?=\d)", "-", text)
+    return re.sub(r"[ \t]*—[ \t]*", " - ", text).replace("–", "-")
+
+
 def tidy_answer(text: str) -> str:
     """The answer as shown: grouped citations split ("[1, 3]" -> "[1][3]", so each is a link
-    and counts as cited), and image codes replaced by words ("[image: G123] in source 2" ->
-    "the figure in source 2")."""
+    and counts as cited), image codes replaced by words ("[image: G123] in source 2" ->
+    "the figure in source 2"), and no em or en dashes."""
+    text = no_dashes(text)
     text = GROUPED_CITE.sub(lambda m: "".join(f"[{n}]" for n in re.findall(r"\d+", m.group(1))), text)
     text = IMAGE_CODE.sub(" the figure ", text)
     return re.sub(r" {2,}", " ", IMAGE_ANY.sub("the figure", text))

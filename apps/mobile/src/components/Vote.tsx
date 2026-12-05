@@ -1,4 +1,4 @@
-// "Was this right?" thumbs up / down under an answer, with an optional note after a thumbs down.
+// Thumbs up / down at the right-hand edge under an answer, with an optional note after a thumbs down.
 // The votes are kept on the server (rag/src/mechanic_rag/feedback.py) for reviewing what testers found wrong.
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRef } from 'react';
@@ -26,12 +26,13 @@ export function Vote({ m, onVote }: { m: VoteState; onVote: (vote: 'up' | 'down'
   return (
     <View style={s.row}>
       <View style={s.line}>
-        <Text style={t.small}>Was this right?</Text>
-        {thumb('up', 'Right')}
-        {thumb('down', 'Wrong')}
-        {m.voteErr ? <Text style={[t.small, { color: c.err, flexShrink: 1 }]}>{m.voteErr}</Text>
-          : m.vote && !(m.vote === 'down' && m.why)
-            ? <Text style={t.small}>Thanks{m.vote === 'down' ? (m.comment ? ', sent.' : ', noted.') : '.'}</Text> : null}
+        <View style={{ flex: 1 }}>
+          {m.voteErr ? <Text style={[t.small, { color: c.err }]}>{m.voteErr}</Text>
+            : m.vote && !(m.vote === 'down' && m.why)
+              ? <Text style={t.small}>Thanks{m.vote === 'down' ? (m.comment ? ', sent.' : ', noted.') : '.'}</Text> : null}
+        </View>
+        {thumb('up', 'Answer was right')}
+        {thumb('down', 'Answer was wrong')}
       </View>
       {m.vote === 'down' && m.why ? (
         <View style={s.line}>

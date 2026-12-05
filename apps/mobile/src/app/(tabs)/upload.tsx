@@ -82,7 +82,7 @@ export default function UploadScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.canvas }}>
       <TopBar />
-      <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 30 }} keyboardDismissMode="interactive">
         <Header title="upload" sub="Add your own PDF manuals. The vehicle is read from the manual itself; scanned PDFs are read with text recognition. Everyone using the app can see them." />
         <View style={{ paddingHorizontal: 16 }}>
           <Pressable onPress={() => pick()} style={s.drop}>

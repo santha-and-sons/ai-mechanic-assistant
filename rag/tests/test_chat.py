@@ -228,6 +228,12 @@ class ChatTest(unittest.TestCase):
         _, f = ask.split_followups("x <followups>\nRear caliper torque?\nWhat symptoms do you have?\n</followups>")
         self.assertEqual(f, ["Rear caliper torque?"])  # a question to the mechanic is not a tap-to-ask
 
+    def test_no_em_or_en_dashes(self):
+        self.assertEqual(ask.tidy_answer("Torque — 35 N·m [1]; gap 10–15 mm; models 2013 – 2015."),
+                         "Torque - 35 N·m [1]; gap 10-15 mm; models 2013-2015.")
+        self.assertEqual(ask.no_dashes("bolt—single use"), "bolt - single use")
+        self.assertIn("never use em dashes", ask.SYSTEM_PROMPT)
+
     def test_a_question_is_not_said_twice(self):
         r = tool("x", uid="a1")
         r["output"]["message"]["content"] = [

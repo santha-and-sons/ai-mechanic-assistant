@@ -1,4 +1,4 @@
-// Vehicles in the app: pick one to ask about it; Add vehicles for anything else in LEMON.
+// Vehicles in the app: tap one to chat about it; + Add for anything else in LEMON.
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
@@ -28,7 +28,7 @@ export default function Vehicles() {
   return (
     <View style={{ flex: 1, backgroundColor: c.canvas }}>
       <TopBar />
-      <Header title="vehicles" sub="Pick a vehicle to ask about it." right={<Btn ghost title="+ Add" onPress={() => router.push('/add')} />} />
+      <Header title="vehicles" right={<Btn boxed title="+ Add" onPress={() => router.push('/add')} />} />
       <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
         <Field value={text} onChangeText={setText} placeholder="Search by year, make, model or engine" autoCorrect={false} clearButtonMode="while-editing" />
         <ErrorText>{err}</ErrorText>
@@ -45,6 +45,7 @@ export default function Vehicles() {
           )}
           ListEmptyComponent={<Empty>No vehicles match. Add one from the LEMON catalogue with + Add.</Empty>}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
         />
       )}
     </View>

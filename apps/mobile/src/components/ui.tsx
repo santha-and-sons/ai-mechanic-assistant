@@ -4,8 +4,8 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, TextInputPro
 
 import { c, t } from '@/lib/theme';
 
-export function Btn({ title, onPress, ghost, disabled, small }: {
-  title: string; onPress: () => void; ghost?: boolean; disabled?: boolean; small?: boolean;
+export function Btn({ title, onPress, ghost, boxed, disabled, small }: {
+  title: string; onPress: () => void; ghost?: boolean; boxed?: boolean; disabled?: boolean; small?: boolean;
 }) {
   return (
     <Pressable
@@ -13,12 +13,12 @@ export function Btn({ title, onPress, ghost, disabled, small }: {
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => [
-        ghost ? s.ghost : s.btn,
+        ghost ? s.ghost : boxed ? s.boxed : s.btn,
         small && { paddingVertical: 4, paddingHorizontal: 8 },
         disabled && (ghost ? { opacity: 0.4 } : { backgroundColor: '#9fbfdc' }),
-        pressed && !ghost && { backgroundColor: c.blueHover },
+        pressed && (ghost ? null : boxed ? { backgroundColor: c.rowHover } : { backgroundColor: c.blueHover }),
       ]}>
-      <Text style={ghost ? s.ghostText : s.btnText}>{title}</Text>
+      <Text style={ghost || boxed ? s.ghostText : s.btnText}>{title}</Text>
     </Pressable>
   );
 }
@@ -73,8 +73,9 @@ const s = StyleSheet.create({
   btn: { backgroundColor: c.blue, paddingVertical: 9, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   btnText: { color: '#fff', fontSize: 12, letterSpacing: 0.8, textTransform: 'uppercase', fontWeight: '600' },
   ghost: { paddingVertical: 6, paddingHorizontal: 6 },
+  boxed: { borderWidth: 1, borderColor: c.blue, backgroundColor: '#fff', paddingVertical: 8, paddingHorizontal: 14 },
   ghostText: { color: c.blue, fontSize: 12, letterSpacing: 0.8, textTransform: 'uppercase', fontWeight: '600' },
   field: { borderWidth: 1, borderColor: c.line, backgroundColor: '#fff', paddingHorizontal: 10, paddingVertical: 9, fontSize: 15, color: c.text },
   row: { paddingVertical: 12, paddingHorizontal: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line, backgroundColor: '#fff' },
-  header: { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, gap: 8 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, gap: 8 },
 });

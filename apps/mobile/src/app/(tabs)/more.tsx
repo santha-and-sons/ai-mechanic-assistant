@@ -31,7 +31,7 @@ export default function More() {
   return (
     <View style={{ flex: 1, backgroundColor: c.canvas }}>
       <TopBar />
-      <ScrollView contentContainerStyle={{ paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingBottom: 30 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
         <Header title="more" />
         <View style={st.box}>
           <Caps>Sign in</Caps>

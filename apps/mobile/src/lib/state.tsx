@@ -1,15 +1,19 @@
-// App-wide state: the vehicle being worked on (chosen at the start of each chat), recent
-// vehicles for one-tap picks, and the page the reader screen should open.
+// App-wide state: the vehicle being worked on (chosen at the start of each chat), the chat open
+// (lib/chats.ts keeps them), recent vehicles for one-tap picks, and the page the reader opens.
 import * as SecureStore from 'expo-secure-store';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
+
+import { newChatId } from './chats';
 
 export type Chosen = { vehicle_id: string; label: string; note?: string };
 
 type State = {
   vehicle: Chosen | null;
   ready: boolean; // a vehicle was chosen for the current chat
+  chatId: string | null;
   recent: Chosen[];
-  choose: (v: Chosen) => void;
+  /** Start a chat about v, or reopen chat `id`. */
+  choose: (v: Chosen, id?: string) => void;
   newChat: () => void;
 };
 
@@ -18,14 +22,16 @@ const Ctx = createContext<State | null>(null);
 export function AppState({ children }: { children: ReactNode }) {
   const [vehicle, setVehicle] = useState<Chosen | null>(null);
   const [ready, setReady] = useState(false);
+  const [chatId, setChatId] = useState<string | null>(null);
   const [recent, setRecent] = useState<Chosen[]>([]);
 
   useEffect(() => {
     SecureStore.getItemAsync('recent').then((s) => s && setRecent(JSON.parse(s))).catch(() => {});
   }, []);
 
-  const choose = useCallback((v: Chosen) => {
+  const choose = useCallback((v: Chosen, id?: string) => {
     setVehicle(v);
+    setChatId(id ?? newChatId());
     setReady(true);
     setRecent((r) => {
       const next = [{ vehicle_id: v.vehicle_id, label: v.label }, ...r.filter((x) => x.vehicle_id !== v.vehicle_id)].slice(0, 5);
@@ -34,9 +40,9 @@ export function AppState({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const newChat = useCallback(() => setReady(false), []);
+  const newChat = useCallback(() => { setReady(false); setChatId(null); }, []);
 
-  return <Ctx.Provider value={{ vehicle, ready, recent, choose, newChat }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ vehicle, ready, chatId, recent, choose, newChat }}>{children}</Ctx.Provider>;
 }
 
 export function useApp() {

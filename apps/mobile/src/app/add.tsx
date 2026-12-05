@@ -106,6 +106,7 @@ export default function Add() {
           </View>
         }
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
       />
     </View>
   );

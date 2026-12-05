@@ -1,6 +1,6 @@
 // Ask: "What vehicle are you working on?" first, then a chat that streams the assistant's work
 // (searches, notes, the answer as it is written), with its sources, follow-ups and questions.
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { MaterialIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -8,10 +8,11 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { AnswerText, visible } from '@/components/AnswerText';
 import { Mic } from '@/components/Mic';
 import { Steps } from '@/components/Steps';
-import { TopBar } from '@/components/TopBar';
+import { BarIcon, TopBar } from '@/components/TopBar';
 import { Vote } from '@/components/Vote';
 import { Btn, Caps, ErrorText, Field, Loading, Status } from '@/components/ui';
 import { api, q, streamAsk } from '@/lib/api';
+import { getChat, listChats, SavedChat, saveChat } from '@/lib/chats';
 import { Chosen, setReader, useApp } from '@/lib/state';
 import { c, t } from '@/lib/theme';
 import type { Hit, Message, Vehicle } from '@/lib/types';
@@ -19,11 +20,17 @@ import type { Hit, Message, Vehicle } from '@/lib/types';
 type Bot = Extract<Message, { role: 'bot' }>;
 
 export default function Ask() {
-  const { ready } = useApp();
+  const { ready, vehicle, chatId, newChat } = useApp();
   return (
     <View style={{ flex: 1, backgroundColor: c.canvas }}>
-      <TopBar />
-      {ready ? <Chat /> : <VehicleStep />}
+      <TopBar right={
+        <>
+          {ready && vehicle ? <Text style={s.veh} numberOfLines={1}>{vehicle.label}</Text> : null}
+          <BarIcon name="history" label="Chats" onPress={() => router.push('/history')} />
+          {ready ? <BarIcon name="add-comment" label="New chat" onPress={newChat} /> : null}
+        </>
+      } />
+      {ready && chatId ? <Chat key={chatId} /> : <VehicleStep />}
     </View>
   );
 }
@@ -39,6 +46,9 @@ function VehicleStep() {
   const [err, setErr] = useState('');
   const [catalogueOn, setCatalogueOn] = useState(false);
   const [tick, setTick] = useState(0); // bumped to check again on vehicles being added
+  const [last, setLast] = useState<SavedChat | undefined>();
+
+  useEffect(() => { listChats().then((all) => setLast(all[0])); }, []);
 
   useEffect(() => {
     api<{ catalogue: boolean }>('/api/config').then((c) => setCatalogueOn(!!c.catalogue)).catch(() => {});
@@ -75,14 +85,22 @@ function VehicleStep() {
 
   const picks: Chosen[] = [...(vehicle && !recent.some((r) => r.vehicle_id === vehicle.vehicle_id) ? [vehicle] : []), ...recent].slice(0, 5);
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
-      <Caps>Assistant</Caps>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
       <Text style={s.q1}>What vehicle are you working on?</Text>
+      {last ? (
+        <Pressable onPress={() => choose({ vehicle_id: last.vehicle_id, label: last.label }, last.id)} style={s.cont}>
+          <MaterialIcons name="chat-bubble-outline" size={18} color={c.blue} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: c.blue, fontWeight: '700', fontSize: 13 }}>Continue last chat</Text>
+            <Text style={t.small} numberOfLines={1}>{last.label} · {last.title}</Text>
+          </View>
+        </Pressable>
+      ) : null}
       {picks.length ? (
         <View style={s.recent}>
-          {picks.map((r, i) => (
+          {picks.map((r) => (
             <Pressable key={r.vehicle_id} onPress={() => choose(r)} style={s.recentBtn}>
-              <Text style={s.recentText}>{i === 0 ? <Text style={{ color: c.blue, fontWeight: '700' }}>Continue: </Text> : null}{r.label}</Text>
+              <Text style={s.recentText}>{r.label}</Text>
             </Pressable>
           ))}
         </View>
@@ -118,36 +136,28 @@ function VehicleStep() {
 }
 
 // -- step 2: the chat -------------------------------------------------------------------------
-// The chat is kept on the phone, so closing the app or coming back later carries on (Continue: <vehicle>).
-const CHAT_KEY = 'chat';
-const CHAT_DAYS = 7;
-
+// Each chat is kept on the phone (lib/chats.ts), so it can be carried on from Chats or Continue.
 function Chat() {
-  const { vehicle, newChat } = useApp();
-  const [msgs, setMsgs] = useState<Message[]>(() => [{ role: 'note', text: `Working on: ${vehicle!.label}. Ask anything about it.` }]);
+  const { vehicle, chatId } = useApp();
+  const [msgs, setMsgs] = useState<Message[]>([]);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const answerTop = useRef(0);       // where the newest answer starts, to show its beginning when done
   const showStart = useRef(false);
 
-  useEffect(() => {   // an earlier chat about this vehicle, if there is one
-    AsyncStorage.getItem(CHAT_KEY).then((raw) => {
-      const saved = raw ? JSON.parse(raw) : null;
-      if (saved && saved.vehicle_id === vehicle?.vehicle_id && Date.now() - saved.at < CHAT_DAYS * 864e5
-          && saved.msgs.some((m: Message) => m.role === 'user')) setMsgs(saved.msgs);
-    }).catch(() => {});
-  }, [vehicle?.vehicle_id]);
+  const opened = useRef<Message[] | null>(null);  // as reopened: saving that again would only change its date
+  useEffect(() => {   // reopening a chat: what was said
+    if (chatId) getChat(chatId).then((ch) => {
+      if (ch) { opened.current = ch.msgs.filter((m) => m.role !== 'note'); setMsgs(opened.current); }
+    });
+  }, [chatId]);
 
   useEffect(() => {   // kept after every finished answer
-    if (!vehicle || msgs.some((m) => m.role === 'bot' && m.live) || !msgs.some((m) => m.role === 'user')) return;
-    AsyncStorage.setItem(CHAT_KEY, JSON.stringify({ vehicle_id: vehicle.vehicle_id, at: Date.now(), msgs })).catch(() => {});
-  }, [msgs, vehicle]);
-
-  const startNew = () => {
-    AsyncStorage.removeItem(CHAT_KEY).catch(() => {});
-    newChat();
-  };
+    const first = msgs.find((m) => m.role === 'user');
+    if (!vehicle || !chatId || !first || msgs === opened.current || msgs.some((m) => m.role === 'bot' && m.live)) return;
+    saveChat({ id: chatId, vehicle_id: vehicle.vehicle_id, label: vehicle.label, title: first.text, at: Date.now(), msgs }).catch(() => {});
+  }, [msgs, vehicle, chatId]);
 
   const patch = (fn: (m: Bot) => Bot) => setMsgs((all) => {
     const i = all.length - 1;
@@ -231,16 +241,13 @@ function Chat() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0}>
-      <View style={s.chatHead}>
-        <Text style={[t.small, { flex: 1 }]} numberOfLines={1}>{vehicle?.label}</Text>
-        <Btn ghost small title="+ New chat" onPress={startNew} />
-      </View>
       <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 24 }}
         onContentSizeChange={() => {
           // While an answer streams, follow it; once it is done, show its start (it may be long).
           if (showStart.current) { showStart.current = false; scroll.current?.scrollTo({ y: Math.max(0, answerTop.current - 8), animated: true }); }
           else if (msgs.some((m) => m.role === 'bot' && m.live) || msgs[msgs.length - 1]?.role === 'user') scroll.current?.scrollToEnd({ animated: true });
-        }} keyboardShouldPersistTaps="handled">
+        }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
+        {!msgs.length ? <Text style={s.empty}>Ask anything about this vehicle: specs, procedures, wiring, labour times.</Text> : null}
         {msgs.map((m, i) => {
           if (m.role === 'note') return <Text key={i} style={s.note}>{m.text}</Text>;
           if (m.role === 'user') return (
@@ -256,9 +263,13 @@ function Chat() {
         })}
       </ScrollView>
       <View style={s.compose}>
-        <Field style={s.input} value={text} onChangeText={setText} multiline placeholder="Ask about this vehicle, e.g. front brake caliper bolt torque" />
+        <Field style={s.input} value={text} onChangeText={setText} multiline
+               placeholder={msgs.some((m) => m.role === 'user') ? 'Continue the chat' : 'Chat about this vehicle'} />
         <Mic base="" onText={setText} onDone={(said) => send(said)} />
-        <Btn title="Ask" onPress={() => send(text)} disabled={sending || !text.trim()} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Send" onPress={() => send(text)} disabled={sending || !text.trim()}
+          style={({ pressed }) => [s.send, (sending || !text.trim()) && { backgroundColor: '#9fbfdc' }, pressed && { backgroundColor: c.blueHover }]}>
+          <MaterialIcons name="arrow-upward" size={22} color="#fff" />
+        </Pressable>
       </View>
     </KeyboardAvoidingView>
   );
@@ -270,7 +281,6 @@ function BotMsg({ m, latest, onCite, onSay }: { m: Bot; latest: boolean; onCite:
   const main = cited.size ? hits.filter((h) => cited.has(h.n)) : hits;
   return (
     <View style={s.msg}>
-      <Caps>Assistant{m.model ? ` · ${m.model.replace(/^.*anthropic\./, '')}` : ''}</Caps>
       <Steps m={m} onPage={onCite} />
       {m.error ? <ErrorText>{m.error}</ErrorText> : <AnswerText text={m.live ? visible(m.text) : m.text} onCite={onCite} caret={m.live && !!m.text} />}
       {latest && !m.live && m.ask?.options.length ? (
@@ -311,7 +321,9 @@ const s = StyleSheet.create({
   sect: { marginTop: 18, marginBottom: 4 },
   res: { paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line },
   resRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  chatHead: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line },
+  veh: { color: '#bdbdbd', fontSize: 12, flexShrink: 1, marginRight: 4 },
+  cont: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: c.blue, padding: 10, marginBottom: 10 },
+  empty: { ...t.small, textAlign: 'center', marginTop: 24, marginHorizontal: 24 },
   note: { backgroundColor: c.warnBg, color: c.warn, padding: 8, fontSize: 13, marginBottom: 8 },
   msg: { marginBottom: 16 },
   user: { ...t.body, backgroundColor: '#f2f2f2', padding: 10, borderLeftWidth: 3, borderLeftColor: '#9e9e9e', marginTop: 3 },
@@ -323,5 +335,6 @@ const s = StyleSheet.create({
   srcRow: { flexDirection: 'row', gap: 6, alignItems: 'flex-start', paddingVertical: 5 },
   srcN: { color: '#fff', backgroundColor: c.blue, fontSize: 12, fontWeight: '700' },
   compose: { flexDirection: 'row', gap: 8, alignItems: 'flex-end', padding: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line, backgroundColor: '#fff' },
-  input: { flex: 1, maxHeight: 120, minHeight: 42 },
+  input: { flex: 1, maxHeight: 120, minHeight: 42, paddingTop: 11, paddingBottom: 11 },
+  send: { width: 42, height: 42, backgroundColor: c.blue, alignItems: 'center', justifyContent: 'center' },
 });
