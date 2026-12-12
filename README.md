@@ -1,96 +1,84 @@
 # AI Mechanic Assistant
 
-A local-first retrieval-augmented generation (RAG) platform for mechanics.
+A phone assistant that answers a mechanic's question from the correct factory
+service manual for their vehicle and shows the cited page or diagram.
 
-## Initial demo goal
+The project is moving from a local Kotaemon demo to a custom cloud RAG pipeline on
+AWS (Sydney). The decisions and build order are in
+[docs/cloud-rag-build-plan.md](docs/cloud-rag-build-plan.md).
 
-1. Import automotive service-manual PDFs.
-2. Ask a question about a vehicle or repair procedure.
-3. Retrieve the relevant information from the correct manual.
-4. Answer with source references.
-5. Display an image of the exact supporting excerpt from the manual.
-
-## Planned repository layout
+## Repository layout
 
 ```text
-data/
-  manuals/   Local source PDFs (not committed)
-  indexes/   Generated search/vector indexes (not committed)
-src/         Application code
-tests/       Automated tests
+rag/               Backend and web app: ingestion, hybrid search, chat loop, the API Lambda
+  src/mechanic_rag/app/static/index.html   the web app (served by the API)
+  eval/            Evaluation sets (mixed_v1.jsonl, spread across makes and sources)
+apps/mobile/       Phone app (Expo / React Native, TypeScript): iOS now, Android from the same code
+infra/             AWS CDK app (Python): data bucket, transfer box, the app (API + worker)
+src/ai_mechanic/   Shared code reused by the new pipeline: RegCheck lookup, search planning,
+                   manual catalogue
+tests/             Tests for src/ai_mechanic
+manual-discovery/  Separate module that finds manual sources on the web (own environment)
+legacy/kotaemon/   Kotaemon + Docling demo, kept until the new pipeline beats it on the eval set
+docs/              Plans and architecture
+data/              Local manuals, indexes and caches (never committed)
 ```
 
-The technology stack and application architecture will be chosen in the next phase.
-
-## Run the local demo
-
-Requirements: Docker Desktop, an OpenAI API key, and a RegCheck account username
-for Australian registration lookups.
+## Tests
 
 ```bash
-make setup
-# Edit .env and add OPENAI_API_KEY and REGCHECK_USERNAME
-make up
+PYTHONPATH=src python3 -m unittest discover -s tests
+(cd rag && uv run python -m unittest discover -s tests)
+(cd apps/mobile && npx tsc --noEmit && npx expo lint)
+node --test legacy/kotaemon/tests/pdf_highlights.test.cjs
 ```
 
-Open <http://127.0.0.1:7860>. The initial Kotaemon login is `admin` / `admin`.
+## Browsing the LEMON database
 
-## Vehicle registration lookup
-
-Start a fresh conversation and enter an Australian registration and state in
-the inline vehicle form. The server then calls RegCheck's Australian lookup.
-The selected vehicle's
-returned make, model, year, engine, transmission, fuel and VIN (when supplied)
-seed that conversation. Retrieval is restricted to the compatible local manual
-corpus; this demo currently covers the Toyota RAV4 2006-2012.
-
-`REGCHECK_USERNAME` remains server-side and is never sent to the browser. The
-Australian RegCheck response does not guarantee a VIN; when it is absent the UI
-says so explicitly. A different Australian vehicle-data provider will be needed
-if guaranteed registration-to-VIN resolution is a requirement.
-
-PDF quick uploads are forced through **Docling** with layout and table parsing.
-OCR is disabled for this demo corpus because all 517 RAV4 PDFs already contain
-embedded text. Local data is persisted under `data/kotaemon`; source manuals can
-be placed under `data/manuals` and are never committed.
-
-To prepare a local folder of manuals and index any files not already complete:
+`rag/src/mechanic_rag/lemon/` reads LEMON's `index.json` and `pages.mtbl` straight
+from S3 by byte range (needs `aws login`). The first run downloads index.json
+(140 MB) and the page index (60 MB) into `~/.cache/mechanic-rag/`; after that a page
+is one small request.
 
 ```bash
-python3 scripts/prepare_manuals.py "/path/to/manual folder" data/manuals
-docker compose exec -T app \
+cd rag
+uv run python -m mechanic_rag.lemon find Subaru 2008 Outback      # vehicle ids
+uv run python -m mechanic_rag.lemon tree <vehicle_id> --section Brakes
+uv run python -m mechanic_rag.lemon show <vehicle_id> <page number>
+```
+
+## AWS infrastructure
+
+Account `715948498594`, region `ap-southeast-2`. Stacks in `infra/`:
+
+| Stack | Status | Purpose |
+|---|---|---|
+| `MechanicData` | Deployed | Dev data bucket (imported). Prefixes: `raw/`, `units/`, `pages/`, `indexes/` |
+| `MechanicTransfer` | Deployed (LEMON images transfer running) | Temporary EC2 box that downloads a torrent and syncs it to `raw/<dataset>/`; terminates itself when done |
+
+```bash
+cd infra
+uv sync
+uv run python app.py   # synthesize templates into cdk.out/
+```
+
+## Legacy Kotaemon demo
+
+Requirements: Docker Desktop, an OpenAI API key, and a RegCheck username in the
+repo-root `.env`.
+
+```bash
+cd legacy/kotaemon
+make setup   # creates ../../.env from .env.example
+make up      # http://127.0.0.1:7860, login admin / admin
+```
+
+It indexes the RAV4 2006–2012 PDFs in `data/manuals` with Docling, answers with
+page citations and PDF highlights, and looks up Australian registrations through
+RegCheck. To index manuals:
+
+```bash
+python3 legacy/kotaemon/scripts/prepare_manuals.py "/path/to/manual folder" data/manuals
+cd legacy/kotaemon && docker compose --env-file ../../.env exec -T app \
   /app/.venv/bin/python /app/project-scripts/index_manuals.py
-```
-
-The indexer processes one file at a time, reports each result, and continues
-past individual failures. Original source PDFs are not modified.
-
-Useful commands:
-
-```bash
-make status
-make test
-make logs
-make down
-```
-
-The image is pinned by digest for reproducible setup and extended with
-Kotaemon's optional Docling dependency. OpenAI `text-embedding-3-small` is the
-default embedding model. Answers can cite the source PDF and page number; exact
-citations include highlighted extracted text and a local PDF.js preview of the
-original page.
-
-Questions are interpreted before retrieval: spelling is corrected, mechanical
-components and operations become focused search terms, and multi-part requests
-can produce up to three searches within the selected files. The original
-question and vehicle context remain available when generating the answer.
-This adds one model call per question; a failed rewrite falls back to the
-original search text.
-
-To replay the long, misspelled alternator question through both Search All and
-selected-file chat generation (uses model credits, does not save conversations):
-
-```bash
-docker compose exec -T -e PYTHONPATH=/app app \
-  /app/.venv/bin/python /app/project-scripts/check_search_all.py
 ```

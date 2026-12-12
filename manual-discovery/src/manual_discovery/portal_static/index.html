@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Manual discovery</title>
+    <link rel="stylesheet" href="/style.css">
+    <script src="/app.js" defer></script>
+    <script src="/launcher.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <h1>Manual discovery</h1>
+      <p class="muted">Search for vehicle manuals and follow the evidence in your local run dashboard.</p>
+    </header>
+    <main>
+      <section id="launcher" class="launcher" aria-labelledby="launcher-heading">
+        <h2 id="launcher-heading">Start a manual search</h2>
+        <p class="muted">Enter one vehicle or queue a batch. Opening this page or loading examples never starts a search.</p>
+        <div class="input-modes" role="group" aria-label="Vehicle input mode">
+          <button type="button" id="single-mode" aria-pressed="true">Single vehicle</button>
+          <button type="button" id="batch-mode" aria-pressed="false">Batch</button>
+        </div>
+        <form id="search-form">
+          <fieldset id="single-inputs" class="vehicle-fields">
+            <legend class="visually-hidden">Vehicle details</legend>
+            <label for="vehicle-make">Make<input id="vehicle-make" name="make" required maxlength="100" placeholder="Toyota" autocomplete="off"></label>
+            <label for="vehicle-model">Model<input id="vehicle-model" name="model" required maxlength="100" placeholder="RAV4" autocomplete="off"></label>
+            <label for="vehicle-year">Year<input id="vehicle-year" name="year" type="number" required min="1900" max="2100" step="1" placeholder="2012"></label>
+            <label for="vehicle-market">Market<input id="vehicle-market" name="market" maxlength="100" value="Australia" autocomplete="off"></label>
+            <label for="vehicle-engine">Engine <span class="muted">(optional)</span><input id="vehicle-engine" name="engine" maxlength="150" placeholder="e.g. 2.4L 2AZ-FE" autocomplete="off"></label>
+          </fieldset>
+          <fieldset id="batch-inputs" hidden disabled>
+            <legend class="visually-hidden">Batch vehicle details</legend>
+            <div class="batch-label"><label for="batch-vehicles">Vehicles, one per line</label><button type="button" id="load-demo" disabled>Load 10-car demo</button></div>
+            <textarea id="batch-vehicles" rows="6" required spellcheck="false" aria-describedby="batch-help" placeholder="2012 | Toyota | RAV4 | Australia&#10;2015 | BMW | S1000RR | Australia"></textarea>
+            <p id="batch-help" class="muted">Year | Make | Model | Market · Up to 10 vehicles. Omit the final market field to use Australia.</p>
+          </fieldset>
+          <div class="budget-fields">
+            <label for="search-minutes">Minutes per vehicle<input id="search-minutes" type="number" value="5" min="1" max="30" step="1" required></label>
+            <label for="search-limit">Max searches per vehicle<input id="search-limit" type="number" value="12" min="1" max="60" step="1" required></label>
+          </div>
+          <p id="budget-summary" class="budget-summary" role="status">1 vehicle · 5 minutes total time budget · up to 12 searches</p>
+          <p class="muted">Vehicles run one at a time. Results may be partial; manual availability and suitability are not guaranteed. An in-flight request can take briefly beyond the time budget to finish.</p>
+          <label class="credit-confirmation"><input id="confirm-paid" type="checkbox" required> I understand this uses Atria and Serper credits</label>
+          <div class="launch-actions"><button type="submit" id="start-search" class="primary" disabled>Start live search</button><span id="launcher-state" class="muted" role="status">Checking local configuration…</span></div>
+          <p id="launcher-error" class="error" role="alert" hidden></p>
+        </form>
+      </section>
+      <section id="job-queue" class="job-queue" aria-labelledby="queue-heading">
+        <h2 id="queue-heading">Search queue</h2>
+        <p id="queue-state" class="muted" role="status">Loading saved jobs…</p>
+        <p id="queue-error" class="error" role="alert" hidden></p>
+        <div id="jobs"></div>
+      </section>
+      <div class="controls dashboard-controls">
+        <label class="run-control" for="run-select">Run <select id="run-select"><option value="">Loading runs…</option></select></label>
+        <label class="check-control"><input type="checkbox" id="follow-latest" checked> Follow latest</label>
+        <button type="button" id="refresh">Refresh</button>
+        <span id="network" role="status">Connecting to local server…</span>
+      </div>
+      <p id="connection-error" class="error" role="alert" hidden></p>
+      <div id="empty-state" class="empty">Loading local run artifacts…</div>
+      <div id="dashboard" hidden>
+        <section class="current" aria-labelledby="run-title">
+          <h2 id="run-title">Selected run</h2>
+          <div id="run-meta"></div>
+          <p id="current-action" role="status"></p>
+          <p id="freshness" class="muted"></p>
+          <div id="run-warnings"></div>
+        </section>
+        <div class="sections">
+          <section aria-labelledby="vehicle-heading"><h2 id="vehicle-heading">1. Vehicle input</h2><div id="vehicle"></div></section>
+          <section aria-labelledby="researcher-heading"><h2 id="researcher-heading">2. AI researcher</h2><div id="researcher"></div></section>
+          <section aria-labelledby="controller-heading"><h2 id="controller-heading">3. Agent controller / limits</h2><div id="controller"></div></section>
+          <section aria-labelledby="search-heading"><h2 id="search-heading">4. Google search</h2><div id="search"></div></section>
+          <section aria-labelledby="reader-heading"><h2 id="reader-heading">5. Page reader</h2><div id="reader"></div></section>
+          <section aria-labelledby="findings-heading"><h2 id="findings-heading">6. Findings / evidence</h2><div id="findings"></div></section>
+          <section class="wide" aria-labelledby="activity-heading"><h2 id="activity-heading">7. Storage / activity</h2><div id="activity"></div></section>
+          <section class="wide" aria-labelledby="evaluation-heading"><h2 id="evaluation-heading">8. Evaluation</h2><div id="evaluation"></div></section>
+        </div>
+      </div>
+    </main>
+    <footer>Candidate links and provisional leads are not validated manuals. Recent events do not prove a process is still running.</footer>
+  </body>
+</html>

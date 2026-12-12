@@ -1,0 +1,57 @@
+{
+  "expo": {
+    "name": "Mechanic Assistant",
+    "slug": "mechanic-assistant",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "mechanic",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.pradeepsanbuilds.mechanic",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryUsageDescription": "Mechanic Assistant only opens your photos if you choose a file to upload.",
+        "NSCameraUsageDescription": "Mechanic Assistant only uses the camera if you choose to take a photo to upload.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
+      },
+      "usesAppleSignIn": true
+    },
+    "android": {
+      "package": "com.mechanicassistant.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0072c6",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Mechanic Assistant uses the microphone so you can speak your question.",
+          "speechRecognitionPermission": "Mechanic Assistant turns your speech into text for your question.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
+        }
+      ],
+      "expo-font",
+      "expo-apple-authentication"
+    ],
+    "extra": {
+      "apiUrl": "https://uuh7l2ygtlpatgzao4jqhcnswq0rmamw.lambda-url.ap-southeast-2.on.aws"
+    },
+    "experiments": {
+      "typedRoutes": false
+    },
+    "owner": "pradeepsanbuilds"
+  }
+}

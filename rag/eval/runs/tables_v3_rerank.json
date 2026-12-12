@@ -1,0 +1,2657 @@
+{
+ "name": "tables_v3_rerank",
+ "created": "2026-11-28T09:45:45+00:00",
+ "db": "/private/tmp/claude-501/-Users-pradeepsan-Documents-ai-mechanic-assistant/dcdf0ba1-b642-41ca-9985-36bad6d78890/scratchpad/starter_v3/db",
+ "files": [
+  "eval/mixed_v1.jsonl",
+  "eval/synthetic_v1.jsonl"
+ ],
+ "depth": 20,
+ "summary": {
+  "hybrid+rerank": {
+   "n": 201,
+   "hit@1": 0.587,
+   "hit@3": 0.786,
+   "hit@8": 0.881,
+   "hit@20": 0.891,
+   "mrr": 0.698
+  }
+ },
+ "skipped": [
+  "q01 (mixed_v1): vehicle not in index",
+  "q02 (mixed_v1): vehicle not in index",
+  "q03 (mixed_v1): vehicle not in index",
+  "q05 (mixed_v1): vehicle not in index",
+  "q07 (mixed_v1): vehicle not in index",
+  "q08 (mixed_v1): vehicle not in index",
+  "q10 (mixed_v1): vehicle not in index",
+  "q11 (mixed_v1): vehicle not in index",
+  "q13 (mixed_v1): vehicle not in index",
+  "q14 (mixed_v1): vehicle not in index",
+  "q15 (mixed_v1): vehicle not in index",
+  "q17 (mixed_v1): vehicle not in index",
+  "q18 (mixed_v1): vehicle not in index",
+  "q19 (mixed_v1): vehicle not in index",
+  "q20 (mixed_v1): vehicle not in index",
+  "q23 (mixed_v1): vehicle not in index",
+  "q24 (mixed_v1): vehicle not in index",
+  "q25 (mixed_v1): vehicle not in index",
+  "q26 (mixed_v1): vehicle not in index"
+ ],
+ "rerank_fallbacks": 0,
+ "results": [
+  {
+   "id": "q04",
+   "set": "mixed_v1",
+   "type": "diagram",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 1737,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Body Electrical / Mil Comes On With DTCS P0441/P04F1 (A21-081) (part 1 of 4)",
+    "Engine Mechanical / Cooling System (Mechanical) / Engine Cooling System - Testing & Troubleshooting (Except Hybrid) / DTC Troubleshooting / Radiator Fan High Speed Circuit Troubleshooting (part 1 of 5)",
+    "Engine Mechanical / Cooling System (Mechanical) / Engine Cooling System - Testing & Troubleshooting (Except Hybrid) / DTC Troubleshooting / Radiator Fan High Speed Circuit Troubleshooting (part 3 of 5)"
+   ]
+  },
+  {
+   "id": "q06",
+   "set": "mixed_v1",
+   "type": "tsb",
+   "mode": "hybrid+rerank",
+   "rank": 3,
+   "ms": 649,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins (part 3 of 10)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins (part 10 of 10)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Collision/Avoidance / Washer Fluid Leak At Front Camera Washer Jet When Not In Use (20-2267) (part 1 of 3)"
+   ]
+  },
+  {
+   "id": "q09",
+   "set": "mixed_v1",
+   "type": "spec",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 678,
+   "found": [
+    "Brakes / Mechanical - Hydraulic / Brake System (Service Information) / FRONT BRAKE PAD, BRAKE CALIPER & BRAKE ROTOR (for 4WD and Pre-Runner) / Inspection / Inspection",
+    "Brakes / Mechanical - Hydraulic / Brake System (Service Specifications) / Brake / Service Data / Service Data",
+    "Brakes / Mechanical - Hydraulic / Brake System (Service Information) / FRONT BRAKE PAD, BRAKE CALIPER & BRAKE ROTOR (for 4WD and Pre-Runner) / Removal / Removal"
+   ]
+  },
+  {
+   "id": "q12",
+   "set": "mixed_v1",
+   "type": "spec",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 418,
+   "found": [
+    "General Information / Specifications Index / Common Specifications & Procedures / Common Specifications & Procedures (part 2 of 3)",
+    "Engine Mechanical / Mechanical / Engine - 2.3L ECOBOOST (201KW/273PS) / Specifications / Engine Oil Capacity",
+    "Engine Performance / Emissions / Emission Applications / Emission Applications"
+   ]
+  },
+  {
+   "id": "q16",
+   "set": "mixed_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 496,
+   "found": [
+    "Labor Times / Engine Mechanical / Cooling System (Mechanical) / Thermostat Housing / Remove & Replace",
+    " / Labor Times (part 7 of 13)",
+    "General Information / Specifications Index / Common Specs And Procedures / Common Specifications & Procedures (part 1 of 3)"
+   ]
+  },
+  {
+   "id": "q21",
+   "set": "mixed_v1",
+   "type": "tsb",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 543,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins (part 3 of 12)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Automatic Trans / 2013-2017 ALTIMA And 2014-2017 Rogue; Whine Noise From CVT At Highway Speeds (NTB15-102B) (part 18 of 22)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Automatic Trans / 2013-2017 ALTIMA And 2014-2017 Rogue; Whine Noise From CVT At Highway Speeds (NTB15-102B) (part 1 of 22)"
+   ]
+  },
+  {
+   "id": "q22",
+   "set": "mixed_v1",
+   "type": "applicability",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 801,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Automatic Trans / 2011-2015 Rogue And Rogue Select; Reduced Performance Due To CVT Fluid Temperature Protection Logic (NTB16-090) (part 2 of 8)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins (part 11 of 12)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins (part 3 of 12)"
+   ]
+  },
+  {
+   "id": "s001",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 525,
+   "found": [
+    "General Information / Engine / Engine Overhaul Procedures - General Information / Crankshaft & Main Bearings / Cylinder Block / Deck Height",
+    "Suspension / Wheel Alignment / HONDA Wheel Alignment Specifications - Civic / Wheel Alignment Specifications / CIVIC Si Models",
+    "Suspension / Wheel Alignment / HONDA Wheel Alignment Specifications - Civic / Wheel Alignment Specifications / CIVIC Type-R Models"
+   ]
+  },
+  {
+   "id": "s002",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 502,
+   "found": [
+    "Accessories & Equipment / Seats / Seat Heater System (Front) - Diagnostics / DTC Troubleshooting / DTC B1C71",
+    "General Information / DTC Index / Seat Heater Control Unit DTCS",
+    "Accessories & Equipment / Seats / Seat Heater System (Front) - Diagnostics / DTC Troubleshooting / DTC B1C69"
+   ]
+  },
+  {
+   "id": "s003",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 642,
+   "found": [
+    "Engine Performance / System / Engine Control System - Advanced Diagnostics (P2238 - U129E) / DTC Advanced Diagnostics / DTC U0155 (K20C2: With CAN gateway (PGM-FI System)) (2016 2017 2018) (part 1 of 2)",
+    "Engine Performance / System / Engine Control System - Advanced Diagnostics (P2238 - U129E) / DTC Advanced Diagnostics / DTC U0155 (L15B7/L15BA/L15BY: Without CAN gateway (PGM-FI System)) (part 1 of 2)",
+    "Engine Performance / System / Engine Control System - Advanced Diagnostics (P2238 - U129E) / DTC Advanced Diagnostics / DTC U0155 (K20C2: Without CAN gateway (PGM-FI System)) (part 1 of 2)"
+   ]
+  },
+  {
+   "id": "s004",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 592,
+   "found": [
+    "General Information / Brakes / Map - Brake Systems / Automotive Terminology & Definitions (part 9 of 10)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Engine Control Systems / 2016 Civic: PDI And New Model Service Information (15-070) (part 13 of 14)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Brakes Control Systems / Brake Indicator Blinking/On Steady; Brake System Indicator On; Electric Parking Brake Problem Message In Driver Information Interface With DTC U3000-49 (17-007) (part 1 of 5)"
+   ]
+  },
+  {
+   "id": "s005",
+   "set": "synthetic_v1",
+   "type": "spec",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 550,
+   "found": [
+    "Heating, Ventilation & A/C (HVAC) / HVAC Control Systems / HVAC System - Service Information / Overhaul / A/C Compressor Clutch Overhaul / Notes",
+    "Heating, Ventilation & A/C (HVAC) / HVAC Control Systems / HVAC System - Service Information / Overhaul / A/C Compressor Clutch Overhaul / Disassembly and Reassembly / Procedure (part 1 of 2)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / A/C Compressor / Warranty Extension: 2016-2021 Civic A/C Compressor Shaft Seal Leak (1.5T, 2.0, 2.0T) (A23-039) (part 5 of 8)"
+   ]
+  },
+  {
+   "id": "s006",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 477,
+   "found": [
+    "Engine Performance / System / Engine Control System - Advanced Diagnostics (P0507 - P1684) / DTC Advanced Diagnostics / DTC P068A (K20C1) (2017 2018 2019)",
+    "Engine Performance / System / Engine Control System - Advanced Diagnostics (P0507 - P1684) / DTC Advanced Diagnostics / DTC P068A (K20C1) (2020 2021) (part 1 of 2)",
+    "Engine Performance / System / Engine Control System - Advanced Diagnostics (P0507 - P1684) / DTC Advanced Diagnostics / DTC P068A (K20C1) (2019) (part 1 of 2)"
+   ]
+  },
+  {
+   "id": "s007",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 5,
+   "ms": 480,
+   "found": [
+    "Engine Performance / System / Engine Control System - Advanced Diagnostics (P1684 - P2238) / DTC Advanced Diagnostics / DTC P2176 (L15B7/L15BA) (part 1 of 2)",
+    "Engine Performance / System / Engine Control System - Advanced Diagnostics (P1684 - P2238) / DTC Advanced Diagnostics / DTC P2176 (K20C2) (part 1 of 2)",
+    "Engine Performance / System / Engine Control System - Advanced Diagnostics (P1684 - P2238) / DTC Advanced Diagnostics / DTC P2176 (K20C1) (2017 2018 2019) (part 1 of 3)"
+   ]
+  },
+  {
+   "id": "s008",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 505,
+   "found": [
+    "General Information / Engine Performance / Map - Engine Performance & Maintenance / Engine Performance And Maintenance / Electronic Transmission Control Devices (part 2 of 2)",
+    "General Information / Engine Performance / Map - Engine Performance & Maintenance / Engine Performance And Maintenance / Electronic Transmission Feedback Devices (part 2 of 2)",
+    "General Information / Driveline/Axles / Map - Drive Train & Transmission / Drivetrain And Transmission / Speed Sensors (Electronic Wheel And Vehicle) (part 2 of 2)"
+   ]
+  },
+  {
+   "id": "s009",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 562,
+   "found": [
+    "Transmission / Automatic Trans / Continuously Variable Transaxle (CVT) - Testing & Troubleshooting (Inspection - Rewrite) / Inspection / CVT Differential Carrier Bearing Preload Inspection (L15B7/L15BA/L15BY (CVT)) / Inspection (part 2 of 3)",
+    "Transmission / Automatic Trans / Continuously Variable Transaxle (CVT) - Testing & Troubleshooting (Inspection - Rewrite) / Inspection / CVT Differential Carrier Bearing Preload Inspection (K20C2, CVT model) / Inspection (part 2 of 2)",
+    "Transmission / Automatic Trans / Continuously Variable Transaxle (CVT) - Testing & Troubleshooting (Inspection - Rewrite) / Inspection / Final Drive Shaft Tapered Roller Bearing Preload Inspection (L15B7/L15BA/L15BY (CVT)) / Inspection (part 2 of 3)"
+   ]
+  },
+  {
+   "id": "s010",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 615,
+   "found": [
+    "Engine Performance / System / Engine Control System - DTC Diagnostics (P0720 - P2101) / DTC Troubleshooting / DTC P2074 (L15B7/L15BA/L15BY) (part 1 of 2)",
+    "Engine Performance / System / Engine Control System - DTC Diagnostics (P0720 - P2101) / DTC Troubleshooting / DTC P2074 (K20C2) (part 1 of 2)",
+    "Engine Performance / System / Engine Control System - Advanced Diagnostics (P1684 - P2238) / DTC Advanced Diagnostics / DTC P2074 (K20C2) (part 1 of 2)"
+   ]
+  },
+  {
+   "id": "s011",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 571,
+   "found": [
+    "Engine Performance / System / Engine Control System - Advanced Diagnostics (P0507 - P1684) / DTC Advanced Diagnostics / DTC P0600 (K20C2 (PGM-FI System))",
+    "Engine Performance / System / Engine Control System - DTC Diagnostics (P0501 - P0720) / DTC Troubleshooting / DTC P060C (K20C1) (17-21)",
+    "Engine Performance / System / Engine Control System - Advanced Diagnostics (P0507 - P1684) / DTC Advanced Diagnostics / DTC P060C (K20C1) (2017 2018 2019) (part 1 of 6)"
+   ]
+  },
+  {
+   "id": "s012",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 519,
+   "found": [
+    "Engine Performance / System / Engine Control System - Advanced Diagnostics (P1684 - P2238) / DTC Advanced Diagnostics / DTC P2121 (K20C1) (2017 2018 2019) (part 1 of 2)",
+    "Engine Performance / System / Engine Control System - Advanced Diagnostics (P1684 - P2238) / DTC Advanced Diagnostics / DTC P2121 (L15B7 (except Si)/L15BA/L15BY) (2018 2019 2020 2021) (part 1 of 2)",
+    "Engine Performance / System / Engine Control System - Advanced Diagnostics (P1684 - P2238) / DTC Advanced Diagnostics / DTC P2121 (K20C2) (2018 2019 2020 2021) (part 1 of 2)"
+   ]
+  },
+  {
+   "id": "s013",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 488,
+   "found": [
+    "Transmission / Automatic Trans / Continuously Variable Transaxle (CVT) - Testing & Troubleshooting (Inspection - Rewrite) / Symptom Troubleshooting Index for Viewer / Torque converter clutch does not disengage; engine stalls easily (L15B7/L15BA/L15BY (CVT))",
+    "Transmission / Automatic Trans / Continuously Variable Transaxle (CVT) - Testing & Troubleshooting (Inspection - Rewrite) / Symptom Troubleshooting Index for Viewer / Torque converter clutch does not disengage; engine stalls easily (K20C2 (CVT))",
+    "Transmission / Automatic Trans / Continuously Variable Transaxle (CVT) - Testing & Troubleshooting (Adjustment - Inspection) / Symptom Troubleshooting Index / CVT System Symptom Troubleshooting Index (L15B7/L15BA/L15BY (CVT)) (part 39 of 39)"
+   ]
+  },
+  {
+   "id": "s014",
+   "set": "synthetic_v1",
+   "type": "spec",
+   "mode": "hybrid+rerank",
+   "rank": 5,
+   "ms": 450,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Engine Control Systems / 2016 Civic: PDI And New Model Service Information (15-070) (part 6 of 14)",
+    "Suspension / Wheels & Tire System / TPMS System - Testing & Troubleshooting / Description & Operation / TPMS System Description - Control (part 1 of 2)",
+    "General Information / Brakes / Map - Routine Inspection Reference Guide / Wheel & Tire Supplement / Wheel & Tire - UICS / Tire Pressure Monitoring System"
+   ]
+  },
+  {
+   "id": "s015",
+   "set": "synthetic_v1",
+   "type": "tsb",
+   "mode": "hybrid+rerank",
+   "rank": 3,
+   "ms": 498,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins (part 7 of 12)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Engine Control Systems / Warranty Extension: 2016-18 Civic 1.5L: Software Update With A/C Control Unit Replacement; DTC P0300, P0301, P0302, P0303, P0304, Or P0172; Whirling Noise From Engine (A19-033) (part 2 of 18)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Exterior Body Panels / Improper Body Noise Repair Can Be Costly! (A16020B) (part 3 of 3)"
+   ]
+  },
+  {
+   "id": "s016",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 517,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / A/C Compressor / A/C Leak Detection (A07-030) (part 6 of 10)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / A/C Compressor / A/C Leak Detection (A07-030) (part 5 of 10)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / HVAC Control Systems / Warranty Extension: 2016-21 Civic A/C Condenser (A19-091) (part 4 of 7)"
+   ]
+  },
+  {
+   "id": "s017",
+   "set": "synthetic_v1",
+   "type": "tsb",
+   "mode": "hybrid+rerank",
+   "rank": 6,
+   "ms": 498,
+   "found": [
+    " / Labor Times (part 8 of 9)",
+    " / Labor Times (part 7 of 9)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins (part 12 of 12)"
+   ]
+  },
+  {
+   "id": "s018",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 487,
+   "found": [
+    "Labor Times / Steering / Steering Column / Steering Column / Remove & Replace",
+    "Labor Times / Steering / Steering Gear / Steering Gear (Complete) / Remove & Install or Remove & Replace",
+    "Steering / Manual Steering / Steering System - Service Information / Removal and Installation / Steering Column Removal and Installation / Removal"
+   ]
+  },
+  {
+   "id": "s019",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 543,
+   "found": [
+    " / Labor Times (part 5 of 9)",
+    "Labor Times / Restraints / Airbag / Air Bag Sensor / Remove & Replace",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Seats / Front Upper Seat Back Bolster Deformed (17-045) (part 2 of 4)"
+   ]
+  },
+  {
+   "id": "s020",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 452,
+   "found": [
+    "Labor Times / Steering / Steering Gear / Steering Gear (Complete) / Remove & Install or Remove & Replace",
+    "Labor Times / Steering / Steering Linkage / Tie Rod &/Or End / Remove & Replace",
+    "Steering / Manual Steering / Steering System - Service Information / Removal and Installation / Steering Gearbox Removal and Installation (2016) / Installation / Procedure (part 1 of 3)"
+   ]
+  },
+  {
+   "id": "s021",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 3,
+   "ms": 462,
+   "found": [
+    "General Information / Engine Performance / Map - Engine Performance & Maintenance / Engine Performance And Maintenance / Accessory Belts",
+    "General Information / Engine Performance / Map - Engine Performance & Maintenance / Engine Performance And Maintenance / Air Pump Belts",
+    "General Information / Electrical / Map - Electrical Systems / Electrical Systems / Belts"
+   ]
+  },
+  {
+   "id": "s022",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 471,
+   "found": [
+    "Heating, Ventilation & A/C (HVAC) / HVAC Control Systems / HVAC System - Testing & Troubleshooting (Except Hybrid) / Symptom Troubleshooting Index for Viewer / Insufficient heating (2017 2018 2019)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Engine Control Systems / 2017-18 Cr-V: Software Update With A/C Control Unit Replacement; DTC P0300, P0301, P0302, P0303, P0304, Or P0172 (19-026) (part 3 of 4)",
+    "Heating, Ventilation & A/C (HVAC) / HVAC Control Systems / HVAC System - Testing & Troubleshooting (Except Hybrid) / Symptom Troubleshooting Index for Viewer / Insufficient heating (2020 2021)"
+   ]
+  },
+  {
+   "id": "s023",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 485,
+   "found": [
+    "Accessories & Equipment / Horns / Exterior Trim / Components - Service Information (Except Hybrid) / Removal Installation Test / Power Tailgate Inside Switch Removal, Installation, and Test / Test",
+    "Body & Frame / Exterior Body Panels / Power Tailgate System - Diagnostics (Except Hybrid) / Troubleshooting / DTC B1377",
+    "Accessories & Equipment / Interior/Exterior Trim / Exterior Trim / Components - Testing & Troubleshooting (Except Hybrid) / Description & Operation / Power Tailgate System Description (part 2 of 6)"
+   ]
+  },
+  {
+   "id": "s024",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 474,
+   "found": [
+    "Accessories & Equipment / Seats / Seats - Service Information (Except Hybrid) / Removal and Installation / Front Seat Cushion Cover Removal and Installation / Removal and Installation (part 2 of 2)",
+    "Quick Lookups / Technical Bulletins / Campaigns / Passive Restraints / Safety Recall: 2017-20 Cr-V Front Seat Belt Buckle Repair (A23-002) (part 11 of 17)",
+    "Accessories & Equipment / Seats / Seats - Service Information (Except Hybrid) / Removal and Installation / Front Seat Cushion Cover Removal and Installation / Removal and Installation (part 1 of 2)"
+   ]
+  },
+  {
+   "id": "s025",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 850,
+   "found": [
+    "Transmission / Automatic Trans / Continuously Variable Transmission (CVT) - Testing & Troubleshooting (Except Hybrid) / How To Information / How to Troubleshoot the CVT System / How to End a Troubleshooting Session (required after any troubleshooting) (1.5 L engine)",
+    "Transmission / Automatic Trans / Continuously Variable Transmission (CVT) - DTC Diagnostics (Except Hybrid) / Troubleshooting / DTC Troubleshooting: P0793(CVT (TCM)) (part 2 of 3)",
+    "Transmission / Automatic Trans / Continuously Variable Transmission (CVT) - DTC Diagnostics (Except Hybrid) / Troubleshooting / DTC Troubleshooting: P0502(CVT (TCM)) (part 2 of 3)"
+   ]
+  },
+  {
+   "id": "s026",
+   "set": "synthetic_v1",
+   "type": "diagram",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 543,
+   "found": [
+    "Accessories & Equipment / Entertainment Systems / Audio / Visual Systems - Troubleshooting (Except Hybrid) / Connector View / Audio Remote-HFL Switch Connector for Inputs and Outputs",
+    "Accessories & Equipment / Entertainment Systems / Audio / Visual Systems - Troubleshooting (Except Hybrid) / Connector View / Audio Unit Connector for Inputs and Outputs (Color Audio type) (part 1 of 4)",
+    "Accessories & Equipment / Entertainment Systems / Audio System - Testing & Troubleshooting (Except Hybrid) / Symptom Troubleshooting / Audio System Symptom Troubleshooting / Audio remote-HFL switch does not work properly (audio unit buttons work) (part 2 of 4)"
+   ]
+  },
+  {
+   "id": "s027",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 505,
+   "found": [
+    "Accessories & Equipment / Anti-Theft Systems / Keyless Access Power Control Unit - Diagnostics (Except Hybrid) / DTC Troubleshooting / DTC B12E4 (part 2 of 2)",
+    "Accessories & Equipment / Anti-Theft Systems / Keyless Access Power Control Unit - Diagnostics (Except Hybrid) / DTC Troubleshooting / DTC B12E4 (part 1 of 2)",
+    "Accessories & Equipment / Anti-Theft Systems / Keyless Access Power Control Unit - Diagnostics (Except Hybrid) / DTC Troubleshooting / DTC B12E2 (part 3 of 3)"
+   ]
+  },
+  {
+   "id": "s028",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 524,
+   "found": [
+    "General Information / Heating, Ventilation & A/C (HVAC) / Map - Heating, Ventilation, & Air Conditioning / Heating, Ventilation & Air Conditioning Systems / Condensers (part 1 of 2)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / A/C Compressor / Warranty Extension: 2017-22 Cr-V A/C Compressor Shaft Seal Leak (A23-040) (part 7 of 8)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / A/C Compressor / 2017-21 Cr-V: A/C Compressor Shaft Seal Leak (A23-015)"
+   ]
+  },
+  {
+   "id": "s029",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 501,
+   "found": [
+    "Body & Frame / Exterior Body Panels / Doors - Service Information (Except Hybrid) / Removal and Installation / Front Door Lower Trim Removal and Installation / Removal",
+    "Body & Frame / Exterior Body Panels / Doors - Service Information (Except Hybrid) / Removal and Installation / Front Door Lower Trim Removal and Installation / Installation",
+    "Accessories & Equipment / Interior/Exterior Trim / Interior Trim - Service Information (Except Hybrid) / Removal and Installation / Interior Trim Removal and Installation - Door Areas / Removal and Installation"
+   ]
+  },
+  {
+   "id": "s030",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 476,
+   "found": [
+    "General Information / Basic Trouble Shooting / Basic Trouble Shooting - General Information / Powertrain / Drive Axle - Noise Diagnosis / Bearing Whine",
+    "General Information / Driveline/Axles / Drive Axle Noise Diagnosis - General Information / Bearing Whine",
+    "General Information / Basic Trouble Shooting / Basic Trouble Shooting - General Information / Powertrain / Drive Axle - Noise Diagnosis / Axle Shaft Noise"
+   ]
+  },
+  {
+   "id": "s031",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 474,
+   "found": [
+    "Accessories & Equipment / Entertainment Systems / Audio System - Testing & Troubleshooting (Except Hybrid) / Diagnosis / Audio System Diagnostic Mode (Display Audio type) / GPS Information",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Infotainment / 2017 Cr-V: PDI Of The Navigation System (16-084) (part 3 of 7)",
+    "Accessories & Equipment / Entertainment Systems / Audio-Navigation System - Diagnostics (Except Hybrid) / Troubleshooting / DTC 1306 (Audio Unit) (part 1 of 3)"
+   ]
+  },
+  {
+   "id": "s032",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 487,
+   "found": [
+    "Engine Mechanical / Fuel System / Engine Control System / Engine Mechanical - Service Information (Except Hybrid) / Removal And Installation / Engine Oil Pan Removal and Installation (2.4 L Engine) (2017 2018 2019) / Installation",
+    "Engine Mechanical / Fuel System / Engine Control System / Engine Mechanical - Service Information (Except Hybrid) / Removal And Installation / Engine Oil Pan Removal and Installation (2.4 L Engine) (2017 2018 2019) / Removal",
+    "Engine Mechanical / Lubrication System / Lubrication System - Service, Testing & Troubleshooting (Except Hybrid) / Removal & Installation Inspection / Engine Oil Pump Chain Removal, Installation, and Inspection (2.4 L Engine) (2017 2018 2019) / Installation (part 1 of 2)"
+   ]
+  },
+  {
+   "id": "s033",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 550,
+   "found": [
+    "Engine Performance / System / Engine Control System - Advanced Diagnostics (P0452 - P16F3) (Except Hybrid) / Advanced Diagnostics / DTC P0977 (CVT (ECM/Pcm)) (part 1 of 2)",
+    "Transmission / Automatic Trans / Continuously Variable Transmission (CVT) - Advanced Diagnostics (Except Hybrid) / Advanced Diagnostics / DTC P0977 (CVT (TCM)) (part 1 of 2)",
+    "Engine Performance / System / Engine Control System - DTC Diagnostics (P062B - P16E8) (Except Hybrid) / DTC Troubleshooting / DTC P0977 (CVT (ECM/Pcm)) (part 1 of 2)"
+   ]
+  },
+  {
+   "id": "s034",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 461,
+   "found": [
+    "Accessories & Equipment / Window Motors & Regulators / Windows / Glass - Service Information (Except Hybrid) / Removal And Installation / Rear Window Removal and Installation / Removal (part 2 of 2)",
+    "Accessories & Equipment / Window Motors & Regulators / Windows / Glass - Service Information (Except Hybrid) / Removal And Installation / Rear Window Removal and Installation / Installation (part 2 of 4)",
+    "Accessories & Equipment / Window Motors & Regulators / Windows / Glass - Service Information (Except Hybrid) / Removal And Installation / Rear Window Removal and Installation / Installation (part 4 of 4)"
+   ]
+  },
+  {
+   "id": "s035",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 541,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Automatic Trans / Torque Converter Clutch Shudder Snap Shot Evaluation Job Aid (AJA46598) (part 3 of 4)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Automatic Trans / Torque Converter Clutch Shudder Snap Shot Evaluation Job Aid (AJA46598) (part 2 of 4)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Automatic Trans / Torque Converter Clutch Shudder Snap Shot Evaluation Job Aid (AJA46598) (part 4 of 4)"
+   ]
+  },
+  {
+   "id": "s036",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 9,
+   "ms": 597,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Engine Control Systems / Warranty Extension: 2017-18 Cr-V: Software Update With A/C Control Unit Replacement; DTC P0300, P0301, P0302, P0303, P0304, Or P0172; Whirling Noise From Engine (A19-032) (part 2 of 11)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Engine Control Systems / Warranty Extension: 2017-18 Cr-V: Software Update With A/C Control Unit Replacement; DTC P0300, P0301, P0302, P0303, P0304, Or P0172; Whirling Noise From Engine (A19-032) (part 3 of 11)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Engine Control Systems / Warranty Extension: 2017-18 Cr-V: DTC P0300, P0301, P0302, P0303, P0304, Or P0172; Whirling Noise From Engine (A19-037) (part 2 of 7)"
+   ]
+  },
+  {
+   "id": "s037",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 465,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Entertainment Systems / 2017-19 Cr-V: Center Display Unit Screen Dims Or Goes Dark By Itself (19-066) (part 2 of 3)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Accessories & Equipment / HONDA Firmware DOWNLOADER (AJA09817) (part 2 of 3)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Accessories Control Systems / The Acc, LKAS, Road Departure Mitigation, Collision Mitigation Brake System, Brake Indicators And/Or \"Auto High Beam Problem\" Message Comes On (18-006) (part 3 of 5)"
+   ]
+  },
+  {
+   "id": "s038",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 458,
+   "found": [
+    "Labor Times / Engine Mechanical / Mechanical / Crankshaft / Remove & Replace",
+    "Labor Times / Engine Mechanical / Mechanical / Long Block / Remove & Replace",
+    "Engine Mechanical / Fuel System / Engine Control System / Engine Mechanical - Testing & Troubleshooting (Except Hybrid) / Replacement / Crankshaft Main Bearing Replacement (2.4 L Engine) (2017 2018 2019) / Replacement (part 1 of 2)"
+   ]
+  },
+  {
+   "id": "s039",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 528,
+   "found": [
+    "Labor Times / Suspension / Front Suspension / Control Arm Shaft And Bushing / Remove & Replace",
+    "Labor Times / Drivelines and Axles / Differentials and Drive Axles - Rear / Axle Shaft Assembly / Remove & Install or Remove & Replace",
+    "Quick Lookups / Technical Bulletins / Campaigns / Manual Steering / Safety Recall: 2017-18 Cr-V: Steering Gearbox (18-103) (part 2 of 6)"
+   ]
+  },
+  {
+   "id": "s040",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 493,
+   "found": [
+    "Labor Times / Brakes / Mechanical - Hydraulic / Brake System (Complete) / Remove & Replace",
+    " / Labor Times (part 3 of 10)",
+    "Quick Lookups / Technical Bulletins / Campaigns / Manual Steering / Safety Recall: 2017-18 Cr-V: Steering Gearbox (18-103) (part 2 of 6)"
+   ]
+  },
+  {
+   "id": "s041",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 468,
+   "found": [
+    "Brakes / Mechanical - Hydraulic / Hydraulic Brake System / Repair Instructions / Hydraulic Brake System Flushing (part 2 of 3)",
+    "Brakes / Mechanical - Hydraulic / Hydraulic Brake System / Diagnostic Information and Procedures / Hydraulic Brake System Diagnosis (part 4 of 9)",
+    "Brakes / Mechanical - Hydraulic / Hydraulic Brake System / Repair Instructions / Hydraulic Brake System Flushing (part 3 of 3)"
+   ]
+  },
+  {
+   "id": "s042",
+   "set": "synthetic_v1",
+   "type": "spec",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 404,
+   "found": [
+    "Engine Performance / Emissions / State Emission Standards - Gas / VIRGINIA",
+    "Engine Performance / Emissions / Emission Applications / Emission Applications",
+    "Engine Performance / Emissions / State Emission Standards - Gas / WASHINGTON (part 2 of 2)"
+   ]
+  },
+  {
+   "id": "s043",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 442,
+   "found": [
+    "Engine Mechanical / Engine Exhaust System / Repair Instructions / Exhaust Manifold Heat Shield Replacement (LUW) / Removal Procedure",
+    "Engine Mechanical / Engine Exhaust System / Repair Instructions / Catalytic Converter Heat Shield Replacement (LUW) / Removal Procedure",
+    "Engine Mechanical / Engine Exhaust System / Repair Instructions / Warm Up Three-Way Catalytic Converter Replacement (LUJ) / Removal Procedure (part 1 of 2)"
+   ]
+  },
+  {
+   "id": "s044",
+   "set": "synthetic_v1",
+   "type": "spec",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 517,
+   "found": [
+    "Electrical / Body Electrical / Wiring Systems And Power Management - Component Connector End Views - A3L Through K20 ECM X1 (1.8L) / Component Connector End Views / E5AB Tail/Stop Lamp - Right",
+    "Electrical / Body Electrical / Wiring Systems And Power Management - Inline Harness Connector End Views / Inline Harness Connector End Views / X411 Right Tail Lamp Harness to Body Harness",
+    "Electrical / Body Electrical / Wiring Systems And Power Management - Component Connector End Views - A3L Through K20 ECM X1 (1.8L) / Component Connector End Views / E5F Tail Lamp - Right"
+   ]
+  },
+  {
+   "id": "s045",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 3,
+   "ms": 494,
+   "found": [
+    "Engine Performance / System / Engine Controls/Fuel - 1.4L - DTC P0010 To DTC P0315 / Diagnostic Information and Procedures / DTC P0096 or P0111 / Component Testing (part 1 of 2)",
+    "Engine Performance / System / Engine Controls/Fuel - 1.4L - DTC P0324 To DTC P2635 And Diagnostic Information And Procedures / Diagnostic Information and Procedures / DTC P112B / Component Testing (part 1 of 2)",
+    "Engine Performance / System / Engine Controls/Fuel - 1.4L - DTC P0324 To DTC P2635 And Diagnostic Information And Procedures / Diagnostic Information and Procedures / DTC P2199 / Component Testing"
+   ]
+  },
+  {
+   "id": "s046",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 452,
+   "found": [
+    "Accessories & Equipment / Exterior Lights / Lighting System / Diagnostic Information and Procedures / DTC B096A / Circuit/System Testing",
+    "Accessories & Equipment / Exterior Lights / Lighting System / Diagnostic Information and Procedures / Diagnostic Code Index (part 1 of 3)",
+    "General Information / DTC Index / Lighting System - Diagnostic Trouble Codes (part 1 of 3)"
+   ]
+  },
+  {
+   "id": "s047",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 582,
+   "found": [
+    "Engine Mechanical / Engine Mechanical - 1.4L (LUJ) / Repair Instructions - On Vehicle / Engine Mount Replacement - Right Side / Installation Procedure",
+    "Engine Mechanical / Engine Mechanical - 1.4L (LUJ) / Repair Instructions - On Vehicle / Engine Mount Bracket Replacement - Right Side / Installation Procedure",
+    "Engine Mechanical / Engine Mechanical - 1.4L (LUJ) / Repair Instructions - On Vehicle / Engine Replacement / Installation Procedure (part 1 of 4)"
+   ]
+  },
+  {
+   "id": "s048",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 4,
+   "ms": 536,
+   "found": [
+    "Accessories & Equipment / Anti-Theft Systems / Immobilizer System / Diagnostic Information and Procedures / DTC B389A / Circuit/System Verification",
+    "Accessories & Equipment / Anti-Theft Systems / Immobilizer System / Repair Instructions / Immobilizer System Component Programming (with BTM) / Notes (part 2 of 3)",
+    "Accessories & Equipment / Anti-Theft Systems / Immobilizer System / Diagnostic Information and Procedures / DTC B3984 / Repair Instructions"
+   ]
+  },
+  {
+   "id": "s049",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 441,
+   "found": [
+    "General Information / Brakes / Map - Brake Systems / Brake Systems / Wheel Cylinders (part 1 of 2)",
+    "General Information / Brakes / Map - Brake Systems / Brake Systems / Brake Shoes (part 1 of 2)",
+    "Labor Times / Suspension / Wheel and Tire Systems / Wheel Stud / Remove & Replace"
+   ]
+  },
+  {
+   "id": "s050",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 848,
+   "found": [
+    "Body & Frame / Exterior Body Panels / Bolted Exterior Body Panels And Closures / Repair Instructions / Hood Primary Latch Release Cable Replacement",
+    "Body & Frame / Exterior Body Panels / Bolted Exterior Body Panels And Closures / Repair Instructions / Hood Primary Latch Release Cable Handle Replacement",
+    "Body & Frame / Exterior Body Panels / Bolted Exterior Body Panels And Closures / Repair Instructions / Hood Primary and Secondary Latch Replacement"
+   ]
+  },
+  {
+   "id": "s051",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 473,
+   "found": [
+    "Accessories & Equipment / Entertainment Systems / Cellular System, Entertainment System, And Navigation System / Diagnostic Information and Procedures / DTC B1278 or B1279 / Diagnostic Aids",
+    "Accessories & Equipment / Entertainment Systems / Cellular System, Entertainment System, And Navigation System / Diagnostic Information and Procedures / Auxiliary Audio Input Malfunction (With SD Card Reader) / Diagnostic Aids (part 1 of 2)",
+    "Accessories & Equipment / Entertainment Systems / Cellular System, Entertainment System, And Navigation System / Diagnostic Information and Procedures / Auxiliary Audio Input Malfunction (Without SD Card Reader) / Diagnostic Aids (part 1 of 2)"
+   ]
+  },
+  {
+   "id": "s052",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 459,
+   "found": [
+    "General Information / Brakes / Map - Brake Systems / Brake Systems / Brake Shoes (part 2 of 2)",
+    "General Information / Brakes / Map - Brake Systems / Brake Systems / Shoes (part 2 of 2)",
+    "General Information / Brakes / Map - Brake Systems / Brake Systems / Brake Shoes (part 1 of 2)"
+   ]
+  },
+  {
+   "id": "s053",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 479,
+   "found": [
+    "Engine Performance / System / Engine Controls/Fuel - 1.4L - DTC P0324 To DTC P2635 And Diagnostic Information And Procedures / Diagnostic Information and Procedures / DTC P0446 / Circuit/System Description",
+    "General Information / DTC Index / Engine Controls/Fuel - 1.8L (LUW) - Diagnostic Trouble Codes (part 4 of 7)",
+    "Engine Performance / System / Engine Controls/Fuel - 1.4L - DTC P0324 To DTC P2635 And Diagnostic Information And Procedures / Diagnostic Information and Procedures / DTC P0455 / Diagnostic Aids"
+   ]
+  },
+  {
+   "id": "s054",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 554,
+   "found": [
+    "Engine Performance / System / Engine Controls/Fuel - 1.4L - DTC P0324 To DTC P2635 And Diagnostic Information And Procedures / Diagnostic Information and Procedures / DTC P0451-P0454 / Conditions for Running the DTC",
+    "Quick Lookups / Technical Bulletins / Campaigns / Mechanical / N202299080 - Camshaft Cover Replacement (N202299080) (part 2 of 9)",
+    "Quick Lookups / Technical Bulletins / Campaigns / Mechanical / N202299080 - Camshaft Cover Replacement (N202299080) (part 6 of 9)"
+   ]
+  },
+  {
+   "id": "s055",
+   "set": "synthetic_v1",
+   "type": "tsb",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 561,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Automatic Trans / Automatic Transmission Shift And Engine DRIVEABILITY Concerns And/Or Mil On Due To Aftermarket Oil Bath Air Filter Use  (04-07-30-013D) (part 2 of 2)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Automatic Trans / Automatic Transmission Shift And Engine DRIVEABILITY Concerns And/Or Mil On Due To Aftermarket Oil Bath Air Filter Use  (04-07-30-013D) (part 1 of 2)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins (part 36 of 41)"
+   ]
+  },
+  {
+   "id": "s056",
+   "set": "synthetic_v1",
+   "type": "tsb",
+   "mode": "hybrid+rerank",
+   "rank": 6,
+   "ms": 436,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Wheels & Tire System / Tire Slowly Goes Flat, Tire Air Loss, Low Tire Pressure Warning Light Illuminated, Aluminum Wheel Bead Seat Corrosion (Clean And Resurface Wheel Bead Seat) (08-03-10-006H) (part 4 of 5)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Wheels & Tire System / Tire Slowly Goes Flat, Tire Air Loss, Low Tire Pressure Warning Light Illuminated, Aluminum Wheel Bead Seat Corrosion (Clean And Resurface Wheel Bead Seat) (08-03-10-006H) (part 2 of 5)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Wheels & Tire System / Tire Slowly Goes Flat, Tire Air Loss, Low Tire Pressure Warning Light Illuminated, Aluminum Wheel Bead Seat Corrosion (Clean And Resurface Wheel Bead Seat) (08-03-10-006H) (part 3 of 5)"
+   ]
+  },
+  {
+   "id": "s057",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 490,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Engine Control Systems / Diagnostic Tips For Intermittent Engine No Crank, Intermittent Exhaust Camshaft Position (CMP) Sensor Signal (PI0867C) (part 1 of 2)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Engine Control Systems / Intermittent Crank/No Start With DTC P1682 Set (PI1422)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Mechanical / Diagnostic Tip For Intermittent Crank/No Start After Removal Of Camshaft Sprockets (PI1237C) (part 1 of 2)"
+   ]
+  },
+  {
+   "id": "s058",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 470,
+   "found": [
+    "Labor Times / Engine Mechanical / Cooling System (Mechanical) / Water Jacket Plugs / Remove & Replace",
+    " / Labor Times (part 7 of 13)",
+    "Labor Times / Engine Mechanical / Mechanical / Engine Assembly (Complete) / Remove & Replace"
+   ]
+  },
+  {
+   "id": "s059",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 486,
+   "found": [
+    "Labor Times / Engine Mechanical / Lubrication Systems / Engine Oil Cooler / Remove & Replace",
+    "Labor Times / Engine Mechanical / Lubrication Systems / Engine Oil Cooler Hose / Remove & Replace",
+    "Labor Times / Transmission / Automatic Trans / Transmission Oil Cooler Hose / Remove & Replace"
+   ]
+  },
+  {
+   "id": "s060",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 492,
+   "found": [
+    "Labor Times / Transmission / Automatic Trans / Transmission Control Solenoid / Remove & Replace",
+    "Labor Times / Transmission / Automatic Trans / Solenoid Valve Spacer Plate / Remove & Replace",
+    "Transmission / Automatic Trans / Automatic Transmission - 6T40 - Repair Instructions - On Vehicle / Repair Instructions - On Vehicle / Control Solenoid Valve and Transmission Control Module Assembly Replacement / Removal Procedure"
+   ]
+  },
+  {
+   "id": "s061",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 494,
+   "found": [
+    "Restraints / Air Bag, SRS / On-Board Diagnostic - Standard Deployment Control System / DTC B1206:00/B143A:00/B1A55:00/U2107:00 [SAS Control Module (Standard Deployment Control System - MEXICO Spec.)] / Notes",
+    "Restraints / Air Bag, SRS / On-Board Diagnostic - Two-Step Deployment Control System / DTC B1206:00/B143A:00/B1A55:00/U2107:00 [SAS Control Module (Two-Step Deployment Control System - Us/CANADA Spec.)] / Notes",
+    "General Information / DTC Index / Air Bag - Two-Step Deployment Control System - DTCS (part 17 of 18)"
+   ]
+  },
+  {
+   "id": "s062",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 573,
+   "found": [
+    "Engine Performance / System / On-Board Diagnostic - Engine Control System (5 Of 5) / On-Board Diagnostic Test / Pending Trouble Code Access Procedure",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Collision/Avoidance / SBS/SCBS Warning Light On With DTC U0420:68 (15-003/20) (part 4 of 6)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins (part 4 of 17)"
+   ]
+  },
+  {
+   "id": "s063",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 542,
+   "found": [
+    "Accessories & Equipment / Anti-Theft Systems / On-Board Diagnostic - Start Stop Unit / Security Indicator Light: 22, DTC B10DA-51; P1260-00; Communication Error With Pcm (Data Received Failure) / Diagnostic Procedure",
+    "Accessories & Equipment / Anti-Theft Systems / On-Board Diagnostic - Start Stop Unit / Security Indicator Light: 22, DTC B10DA-51; P1260-00; Communication Error With Pcm (Data Received Failure) / Notes",
+    "Accessories & Equipment / Anti-Theft Systems / On-Board Diagnostic - Start Stop Unit / Security Indicator Light: 16, DTC U0100-87; P1260-00; Communication Error With Pcm (No Response Or Data Mis-Match) / Diagnostic Procedure"
+   ]
+  },
+  {
+   "id": "s064",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 428,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Accessories Control Systems / Front Camera Sensor System Malfunction Warning Message In Instrument Cluster And DTC U0155:00 Stored (15-001/19) (part 1 of 6)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Accessories Control Systems / Multiple Warning Lights On Due To Loose G05 Ground Connection (SA-006/18)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Air Bag, SRS / Passenger Seat Belt And Pass Airbag Off Indicator Lights On And/Or Seat Warmer Stays On After Windshield Tint Install (MT-018/17)"
+   ]
+  },
+  {
+   "id": "s065",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 446,
+   "found": [
+    "Accessories & Equipment / Collision/Avoidance / On-Board Diagnostic - Radar Unit / DTC U0401-00; Error Signal Received From Pcm / Diagnostic Procedure",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Accessories Control Systems / Multiple Warning Lights On Due To Loose G05 Ground Connection (SA-006/18)",
+    "Accessories & Equipment / Collision/Avoidance / On-Board Diagnostic - Radar Unit / DTC U0401-00; Error Signal Received From Pcm / Notes"
+   ]
+  },
+  {
+   "id": "s066",
+   "set": "synthetic_v1",
+   "type": "spec",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 484,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins (part 17 of 17)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Wheels & Tire System / 2017-2018 CX-5, 2018 MX-5, 2018 CX-9 - Direct Type Tire Pressure Monitoring System (TPMS) (SA-073/17)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Automatic Trans / Check Engine Light And A/T Warning Light On With One Or More Of These DTCS (P0842:00, P0847:00, P0872:00, P0877:00, P0780:00, P1738:00) Stored In Tech Memory (05-005/16) (part 3 of 9)"
+   ]
+  },
+  {
+   "id": "s067",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 477,
+   "found": [
+    "General Information / Electrical / Map - Electrical Systems / Electrical Systems / Defoggers",
+    "Quick Lookups / Technical Bulletins / Campaigns",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins (part 17 of 17)"
+   ]
+  },
+  {
+   "id": "s068",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 513,
+   "found": [
+    "Engine Performance / Ignition System / Spark Plug Inspection / Visual Inspection",
+    "General Information / Specifications Index / Common Specs & Procedures / Common Specs & Procedures Index (part 3 of 3)",
+    "General Information / Basic Trouble Shooting / Basic Trouble Shooting - General Information / Engine Performance / Tune-Up Trouble Shooting - Gas Engine Vehicles (part 5 of 12)"
+   ]
+  },
+  {
+   "id": "s069",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 568,
+   "found": [
+    "Accessories & Equipment / Entertainment Systems / On-Board Diagnostic - Audio / DTC Inspection [Audio Unit] / For Audio",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins (part 9 of 17)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins (part 4 of 17)"
+   ]
+  },
+  {
+   "id": "s070",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 522,
+   "found": [
+    "Engine Performance / System / On-Board Diagnostic - Engine Control System (3 Of 5) / DTC P2229-00; BARO Sensor Circuit High Input / Notes",
+    "Engine Performance / System / On-Board Diagnostic - Engine Control System (1 Of 5) / DTC P0328-00: KS Circuit High Input / Notes",
+    "Engine Performance / System / On-Board Diagnostic - Engine Control System (1 Of 5) / DTC P0108-00: MAP Sensor Circuit High Input / Notes (part 1 of 2)"
+   ]
+  },
+  {
+   "id": "s071",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 473,
+   "found": [
+    "Engine Performance / System / On-Board Diagnostic - Engine Control System (1 Of 5) / DTC P0117-00: ECT Sensor Circuit Low Input / Diagnostic Procedure (part 3 of 4)",
+    "Engine Performance / System / On-Board Diagnostic - Engine Control System (1 Of 5) / DTC P0117-00: ECT Sensor Circuit Low Input / Diagnostic Procedure (part 2 of 4)",
+    "Engine Performance / System / On-Board Diagnostic - Engine Control System (1 Of 5) / DTC P0117-00: ECT Sensor Circuit Low Input / Notes"
+   ]
+  },
+  {
+   "id": "s072",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 495,
+   "found": [
+    "Engine Performance / System / Symptom Troubleshooting - SKYACTIVE-G 2.5L / Engine Control System Operation Inspection / Intake Manifold Vacuum Inspection",
+    "Engine Performance / System / Symptom Troubleshooting - SKYACTIVE-G 2.5L / No. 13 Knocking/Pinging-Acceleration/Cruise / Diagnostic Procedure (part 2 of 4)",
+    "Engine Performance / System / Symptom Troubleshooting - SKYACTIVE-G 2.5L / Engine Control System Operation Inspection / Purge Control System Inspection"
+   ]
+  },
+  {
+   "id": "s073",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 485,
+   "found": [
+    "Accessories & Equipment / Anti-Theft Systems / On-Board Diagnostic - Start Stop Unit / DTC B10E7-16; IG1 Relay Circuit Malfunction / Diagnostic Procedure (part 2 of 5)",
+    "Accessories & Equipment / Anti-Theft Systems / On-Board Diagnostic - Start Stop Unit / DTC B10E7-16; IG1 Relay Circuit Malfunction / Diagnostic Procedure (part 4 of 5)",
+    "Accessories & Equipment / Anti-Theft Systems / On-Board Diagnostic - Start Stop Unit / DTC B10E7-16; IG1 Relay Circuit Malfunction / Diagnostic Procedure (part 1 of 5)"
+   ]
+  },
+  {
+   "id": "s074",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 534,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Accessories Control Systems / Multiple Warning Lights On Due To Loose G05 Ground Connection (SA-006/18)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins (part 16 of 17)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Accessories Control Systems / Front Camera Sensor System Malfunction Warning Message In Instrument Cluster And DTC U0155:00 Stored (15-001/19) (part 1 of 6)"
+   ]
+  },
+  {
+   "id": "s075",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 967,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Engine Control Systems / Check Engine Light On With DTC P0456 (01-014/14) (part 2 of 2)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Engine Control Systems / Check Engine Light On With DTC P0456 (01-014/14) (part 1 of 2)",
+    "Engine Performance / System / On-Board Diagnostic - Engine Control System (2 Of 5) / DTC P0457-00: Fuel-Filler Cap Installation Malfunction / Function Explanation (DTC Detection Outline)"
+   ]
+  },
+  {
+   "id": "s076",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 3,
+   "ms": 546,
+   "found": [
+    "Labor Times / Engine Mechanical / Mechanical / Crankshaft / Remove & Replace",
+    "Labor Times / Engine Mechanical / Mechanical / Long Block / Remove & Replace",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Lubrication System / Rough Idle With Check Engine Light On And DTC P0015/P0524 (01-023/15) (part 7 of 7)"
+   ]
+  },
+  {
+   "id": "s077",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 452,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Mechanical / Replacement Engine Assembly Failure (MT-014/16) (part 2 of 2)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Mechanical / Replacement Engine Assembly Failure (MT-014/16) (part 1 of 2)",
+    "Engine Mechanical / Mechanical / Intake-Air System / Intake-Air System Removal/Installation / Replacement Part"
+   ]
+  },
+  {
+   "id": "s078",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 3,
+   "ms": 462,
+   "found": [
+    "Labor Times / Engine Mechanical / Mechanical / Long Block / Remove & Replace",
+    "Labor Times / Engine Mechanical / Mechanical / Engine Assembly (Complete) / Remove & Replace",
+    "Labor Times / Engine Mechanical / Mechanical / Engine Assembly / Remove, Install, and Overhaul"
+   ]
+  },
+  {
+   "id": "s079",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 441,
+   "found": [
+    "Labor Times / Accessories and Equipment / Drivers Assistance Systems - ADAS / Parking Assist Monitor Camera / Remove & Replace",
+    "Labor Times / Accessories and Equipment / Collision Avoidance / Parking Assist Monitor Camera / Remove & Replace",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Collision/Avoidance / SCBS Warning Light With DTC U045A:68 And/Or Parking Sensor Indicator Flashing With DTC D1B36M BB38, B1B40 And/Or B1B42 (15-002/22) (part 4 of 4)"
+   ]
+  },
+  {
+   "id": "s080",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 551,
+   "found": [
+    "Labor Times / Accessories and Equipment / Collision Avoidance / Parking Assist Monitor Camera / Remove & Replace",
+    " / Labor Times (part 2 of 9)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Collision/Avoidance / Master Warning Light On With DTC B115E:7S [FSC] Stored (15-004/21) (part 4 of 4)"
+   ]
+  },
+  {
+   "id": "s081",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 467,
+   "found": [
+    "Heating, Ventilation & A/C (HVAC) / HVAC Control Systems / Climate Control System - General Information / Diagnosis And Testing / Climate Control System - Vehicles With: Electronic Manual Temperature Control (EMTC) / Pinpoint Test(s) / Pinpoint Test F : Insufficient, Erratic Or No Heat / Pinpoint Test F : Insufficient, Erratic Or No Heat (part 1 of 2)",
+    "Heating, Ventilation & A/C (HVAC) / HVAC Control Systems / Climate Control System - General Information / Diagnosis And Testing / Climate Control System - Vehicles With: Electronic Manual Temperature Control (EMTC) / Symptom Charts / Symptom Chart: Climate Control - Electronic Manual Temperature Control (EMTC) (part 1 of 3)",
+    "Heating, Ventilation & A/C (HVAC) / HVAC Control Systems / Climate Control System - General Information / Diagnosis And Testing / Climate Control System - Vehicles With: Electronic Manual Temperature Control (EMTC) / Pinpoint Test(s) / Pinpoint Test E : Incorrect Or Erratic Direction Of Airflow From Outlets / Pinpoint Test E : Incorrect Or Erratic Direction Of Airflow From Outlets (part 2 of 3)"
+   ]
+  },
+  {
+   "id": "s082",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 398,
+   "found": [
+    "Brakes / Mechanical - Hydraulic / Front Disc Brake System / Removal And Installation / Front Brake Caliper / Removal",
+    "Brakes / Mechanical - Hydraulic / Front Disc Brake System / Removal And Installation / Front Disc Brake / Removal",
+    "Brakes / Mechanical - Hydraulic / Front Disc Brake System / Removal And Installation / Front Brake Pads / Removal"
+   ]
+  },
+  {
+   "id": "s083",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 546,
+   "found": [
+    "Accessories & Equipment / Collision/Avoidance / Lane Keeping System / Diagnosis And Testing / Lane Keeping System / Pinpoint Tests / Pinpoint Test B : The Lane Keeping System Does Not Provide Feedback When Activated / Notes",
+    "Accessories & Equipment / Collision/Avoidance / Lane Keeping System / Diagnosis And Testing / Lane Keeping System / Symptom Chart(s) (part 1 of 2)",
+    "Accessories & Equipment / Collision/Avoidance / Lane Keeping System / Diagnosis And Testing / Lane Keeping System / Pinpoint Tests / Pinpoint Test B : The Lane Keeping System Does Not Provide Feedback When Activated / Pinpoint Test B : The Lane Keeping System Does Not Provide Feedback When Activated (part 1 of 2)"
+   ]
+  },
+  {
+   "id": "s084",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 507,
+   "found": [
+    "Accessories & Equipment / Exterior Lights / Exterior Lighting System / Description And Operation / Exterior Lighting - System Operation and Component Description / Field Effect Transistor (FET) Protection (part 2 of 2)",
+    "Accessories & Equipment / Communication Devices / MULTIFUNCTION Electronic Modules / Description And Operation / Module Controlled Functions - System Operation and Component Description / System Operation / Field Effect Transistor (FET) Protection (part 2 of 2)",
+    "Heating, Ventilation & A/C (HVAC) / HVAC Control Systems / Climate Control System - General Information / Description And Operation / Climate Control System - Vehicles With: Electronic Manual Temperature Control (EMTC) - System Operation and Component Description / Component Description / FCIM - Electronic Manual Temperature Control (EMTC) (part 2 of 2)"
+   ]
+  },
+  {
+   "id": "s085",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 548,
+   "found": [
+    "General Information / Engine / Engine Overhaul Procedures - General Information / Oil Pump / Gear Type",
+    "General Information / Engine / Engine Overhaul Procedures - General Information / Oil Pump / Rotor Type",
+    "Transmission / Automatic Trans / Automatic Transmission / Overhaul / Transmission - 2.7L EcoBoost (238kW/324PS) (part 31 of 41)"
+   ]
+  },
+  {
+   "id": "s086",
+   "set": "synthetic_v1",
+   "type": "spec",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 529,
+   "found": [
+    "Accessories & Equipment / Gauges & Instrument Panels / Information Center - Instrumentation, Message Center And Warning Chimes / Description And Operation / Instrument Panel Cluster (IPC) - System Operation and Component Description / System Operation / Analog Gauges / Speedometer",
+    "Accessories & Equipment / Gauges & Instrument Panels / Information Center - Instrumentation, Message Center And Warning Chimes / Diagnosis And Testing / Instrumentation, Message Center and Warning Chimes / Pinpoint Tests / Pinpoint Test F : Incorrect Speedometer Indication / Pinpoint Test F : Incorrect Speedometer Indication (part 1 of 2)",
+    "Engine Performance / Mode 6 - 2015-16 Ford - Except Diesel / Comprehensive Component Monitor - Transmission / Transmission Inputs (part 2 of 5)"
+   ]
+  },
+  {
+   "id": "s087",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 572,
+   "found": [
+    "Engine Performance / Mode 6 - 2015-16 Ford - Except Diesel / PCV System Monitor - Turbo Or Naturally Aspirated With Map Sensor (part 1 of 2)",
+    "Engine Performance / Mode 6 - 2015-16 Ford - Except Diesel / PCV System Monitor - Naturally Aspirated Engine With MAF Sensor (part 2 of 2)",
+    "Engine Performance / Remove, Overhaul & Install / Engine Emission Control System - 2.7L ECOBOOST (238KW/324PS) / Removal And Installation / Positive Crankcase Ventilation (PCV) Valve / Removal"
+   ]
+  },
+  {
+   "id": "s088",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 491,
+   "found": [
+    "Engine Mechanical / Mechanical / Engine Controls - Description & Operation (Except Diesel & Hybrid) / Intake Air Systems / Intake Manifold Runner Control (IMRC) System",
+    "Engine Mechanical / Mechanical / Engine Controls - Description & Operation (Except Diesel & Hybrid) / Engine Control Components / Intake Manifold Runner Control (IMRC)",
+    "Engine Performance / Mode 6 - 2015-16 Ford - Except Diesel / Comprehensive Component Monitor - Engine / Mechanical RETURNLESS Fuel System (MRFS) - Dual Speed (2016) (part 4 of 4)"
+   ]
+  },
+  {
+   "id": "s089",
+   "set": "synthetic_v1",
+   "type": "spec",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 461,
+   "found": [
+    "Accessories & Equipment / Exterior Lights / Exterior Lighting System / Description And Operation / Exterior Lighting - System Operation and Component Description / DRL / DRL",
+    "Quick Lookups / Technical Bulletins / Campaigns / Passive Restraints / Safety Recall 16S05 - Occupant Classification System Module Reprogramming (16S05) (part 3 of 7)",
+    "Quick Lookups / Technical Bulletins / Campaigns / Cooling System (Mechanical) / Update Prior To Sale 16U11 - Coolant Concentration Adjustment (16U11) (part 2 of 4)"
+   ]
+  },
+  {
+   "id": "s090",
+   "set": "synthetic_v1",
+   "type": "spec",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 423,
+   "found": [
+    "General Information / Brakes / Map - Routine Inspection Reference Guide / Wheel & Tire Supplement / Tires (part 1 of 2)",
+    "General Information / Steering / Map - Steering, Suspension, Wheel Alignment, Wheels & Tires / Wheel And Tire / Tires (part 1 of 2)",
+    "General Information / Brakes / Map - Routine Inspection Reference Guide / Wheel & Tire Supplement / Tires (part 2 of 2)"
+   ]
+  },
+  {
+   "id": "s091",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 498,
+   "found": [
+    "Accessories & Equipment / Entertainment Systems / Information And Entertainment System - General Information - Vehicles With: Sync Without Touchscreen / Diagnosis And Testing / Information and Entertainment System / Pinpoint Tests / Pinpoint Test V : The RH (Right-Hand) Steering Wheel Switches Are Inoperative Or Do Not Operate Correctly / Notes",
+    "Accessories & Equipment / Entertainment Systems / Information And Entertainment System - General Information - Vehicles With: Sync Without Touchscreen / Diagnosis And Testing / Information and Entertainment System / Pinpoint Tests / Pinpoint Test V : The RH (Right-Hand) Steering Wheel Switches Are Inoperative Or Do Not Operate Correctly / Pinpoint Test V : The RH (Right-Hand) Steering Wheel Switches Are Inoperative Or Do Not Operate Correctly (part 1 of 5)",
+    "Accessories & Equipment / Entertainment Systems / Information And Entertainment System - General Information - Vehicles With: Sync Without Touchscreen / Diagnosis And Testing / Information and Entertainment System / DTC Charts / DTC Chart: SCCM"
+   ]
+  },
+  {
+   "id": "s092",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 502,
+   "found": [
+    "Engine Mechanical / Mechanical / Engine - 2.7L ECOBOOST (238KW/324PS) / Removal And Installation / Oil Pan / Installation (part 1 of 5)",
+    "Engine Mechanical / Mechanical / Engine - 2.7L ECOBOOST (238KW/324PS) / Assembly / Engine (part 18 of 29)",
+    "Engine Mechanical / Mechanical / Engine - 2.7L ECOBOOST (238KW/324PS) / Removal And Installation / Engine Front Cover / Installation (part 2 of 3)"
+   ]
+  },
+  {
+   "id": "s093",
+   "set": "synthetic_v1",
+   "type": "diagram",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 446,
+   "found": [
+    "Electrical / Wiring Diagrams / OEM Connector End Views - C100 Through C350 / Connector End View (C254) - GLOVE BOX LAMP",
+    "Electrical / Wiring Diagrams / OEM Connector End View Index / Connector Index (part 2 of 12)",
+    "Accessories & Equipment / Interior/Illumination Lights / Interior Lighting System / Diagnosis And Testing / Interior Lighting / Pinpoint Tests / Pinpoint Test E : One Or More Demand Lamps Are Inoperative / Pinpoint Test E : One Or More Demand Lamps Are Inoperative (part 1 of 5)"
+   ]
+  },
+  {
+   "id": "s094",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 474,
+   "found": [
+    "Engine Performance / System / Engine Controls - Diagnostic Methods (Except Diesel & Hybrid) / Adaptive Fuel Diagnostic Trouble Code (DTC) Diagnostic Techniques / Using the LONGFT1 and LONGFT2 (Dual Bank Engines) PIDs",
+    "Engine Performance / System / Engine Controls - Reference Values (Except Diesel & Hybrid) / 2.7L GTDI F-150 / Typical Diagnostic Reference Values (part 6 of 6)",
+    "Engine Mechanical / Mechanical / Engine Controls - Description & Operation (Except Diesel & Hybrid) / Powertrain Control Software / Fuel Trim / Long Term Fuel Trim"
+   ]
+  },
+  {
+   "id": "s095",
+   "set": "synthetic_v1",
+   "type": "tsb",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 502,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Safety Recalls / Recalls / Latches/Locks/Linkages:Doors:Latch (17V652000)",
+    "Quick Lookups / Technical Bulletins / Safety Recalls / Recalls / Structure:Body:Door  (17V331000) (part 1 of 2)",
+    "Quick Lookups / Technical Bulletins / Campaigns / Anti-Theft Systems / New Vehicle Demonstration/Delivery Hold - Safety Recall 17S33-Supplement #4 - Doors Will Not Close Or Open While Driving (17S33) (part 9 of 23)"
+   ]
+  },
+  {
+   "id": "s096",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 486,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Gauges & Instrument Panels / Console Media Bin Door Will Not Open Or Is Binding (18-2364) (part 2 of 2)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Gauges & Instrument Panels / Console Media Bin Door Will Not Open Or Is Binding (18-2364) (part 1 of 2)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins (part 5 of 10)"
+   ]
+  },
+  {
+   "id": "s097",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 499,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Exterior Body Panels / Aluminum Panel Corrosion (17-0062) (part 1 of 2)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Exterior Body Panels / Aluminum Panel Corrosion (17-0062) (part 2 of 2)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Exterior Body Panels / UPFITTER Bulletin - Attaching Accessories To Aluminum Panels And Structure (Q-222R1) (part 1 of 3)"
+   ]
+  },
+  {
+   "id": "s098",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 519,
+   "found": [
+    "Labor Times / Engine Performance / Ignition Systems / Engine Cylinder Leakage / Testing",
+    "Labor Times / Engine Mechanical / Fuel Systems / Fuel Pump / Remove & Replace",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Engine Control Systems / 2.7L GTDI - Oil Consumption With DTC P0524 And/Or P06DD, Rough Idle, Misfire And/Or White Or Blue Exhaust Smoke - Built On 1-APR-2016 And Through 1-JAN-2017 (17-2077) (part 3 of 5)"
+   ]
+  },
+  {
+   "id": "s099",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 517,
+   "found": [
+    "Labor Times / Body and Frame / Sun Roofs, T-Tops, Convertible Tops / Sun Roof Cable & Slide Assembly / Remove & Replace",
+    "Labor Times / Accessories and Equipment / Window Motors and Regulators / Window Motor / Remove & Replace",
+    "Accessories & Equipment / Gauges & Instrument Panels / Instrument Panel And Console / Removal And Installation / Floor Console / Removal (part 1 of 2)"
+   ]
+  },
+  {
+   "id": "s100",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 804,
+   "found": [
+    "Labor Times / Body and Frame / Body and Cab Control Systems / Image Processing Module / Remove & Replace",
+    "Labor Times / Accessories and Equipment / Drivers Assistance Systems - ADAS / Parking Aid Module / Remove & Replace",
+    "Labor Times / Accessories and Equipment / Collision Avoidance / Parking Aid Module / Remove & Replace"
+   ]
+  },
+  {
+   "id": "s101",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 447,
+   "found": [
+    "Accessories & Equipment / Anti-Theft Systems / Engine Immobilizer System (W/O Smart Key System) (Diagnostics - Introduction) / ENGINE IMMOBILIZER SYSTEM (w/o Smart Key System) / Registration / Registration (part 5 of 8)",
+    "Accessories & Equipment / Anti-Theft Systems / Engine Immobilizer System (W/O Smart Key System) (Diagnostics - Introduction) / ENGINE IMMOBILIZER SYSTEM (w/o Smart Key System) / Registration / Registration (part 6 of 8)",
+    "Accessories & Equipment / Anti-Theft Systems / Engine Immobilizer System (W/O Smart Key System) (Diagnostics - Introduction) / ENGINE IMMOBILIZER SYSTEM (w/o Smart Key System) / Registration / Registration (part 1 of 8)"
+   ]
+  },
+  {
+   "id": "s102",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 528,
+   "found": [
+    "Accessories & Equipment / Anti-Theft Systems / Wireless Door Lock Control System (W/ Smart Key System) (Diagnostics - Introduction) / WIRELESS DOOR LOCK CONTROL SYSTEM (w/ Smart Key System) / System Description / System Description (part 2 of 4)",
+    "Accessories & Equipment / Anti-Theft Systems / Wireless Door Lock Control System (W/ Smart Key System) (Diagnostic Codes & Symptom Tests) / WIRELESS DOOR LOCK CONTROL SYSTEM (w/ Smart Key System) / Symptom Tests / Only Wireless Control Function is Inoperative / Description",
+    "Accessories & Equipment / Anti-Theft Systems / Wireless Door Lock Control System (W/ Smart Key System) (Diagnostics - Introduction) / WIRELESS DOOR LOCK CONTROL SYSTEM (w/ Smart Key System) / System Description / System Description (part 3 of 4)"
+   ]
+  },
+  {
+   "id": "s103",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 5,
+   "ms": 516,
+   "found": [
+    "General Information / OBD-II Drive Cycles / Drive Cycles / EVAP / EVAP Drive Cycle 3 / EVAP Monitor (Purge Flow Monitor)",
+    "General Information / OBD-II Drive Cycles / Drive Cycles / EVAP / EVAP Drive Cycle 8 / Purge Flow Monitor",
+    "General Information / OBD-II Drive Cycles / Drive Cycles / EVAP / EVAP Drive Cycle 6 / Purge Flow Monitor"
+   ]
+  },
+  {
+   "id": "s104",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 481,
+   "found": [
+    "General Information / Steering / Map - Steering, Suspension, Wheel Alignment, Wheels & Tires / Steering And Suspension, Wheel Alignment, Wheels And Tires / Springs, Coil, Leaf And Torsion Bars (part 2 of 2)",
+    "General Information / Steering / Map - Steering, Suspension, Wheel Alignment, Wheels & Tires / Steering & Suspension Systems / The Map Process - Overview Of Service Requirements And Suggestions (part 3 of 5)",
+    "General Information / Steering / Map - Steering, Suspension, Wheel Alignment, Wheels & Tires / Steering & Suspension Systems / The Map Process - Overview Of Service Requirements And Suggestions (part 2 of 5)"
+   ]
+  },
+  {
+   "id": "s105",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 435,
+   "found": [
+    "Accessories & Equipment / Anti-Theft Systems / Engine Immobilizer System (W/ Smart Key System) (Diagnostic Codes & Circuit Tests) / ENGINE IMMOBILIZER SYSTEM (w/ Smart Key System) / DTC B279A: Theft Deterrent System Communication Line High Fixation / Procedure (part 1 of 2)",
+    "Accessories & Equipment / Anti-Theft Systems / Engine Immobilizer System (W/ Smart Key System) (Diagnostic Codes & Circuit Tests) / ENGINE IMMOBILIZER SYSTEM (w/ Smart Key System) / DTC B279A: Theft Deterrent System Communication Line High Fixation / Procedure (part 2 of 2)",
+    "Accessories & Equipment / Anti-Theft Systems / Engine Immobilizer System (W/O Smart Key System) (Diagnostic Codes & Circuit Tests) / ENGINE IMMOBILIZER SYSTEM (w/o Smart Key System) / DTC B279A: Theft Deterrent System Communication Line High Fixation / Procedure (part 1 of 2)"
+   ]
+  },
+  {
+   "id": "s106",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 542,
+   "found": [
+    "General Information / Heating, Ventilation & A/C (HVAC) / Map - Heating, Ventilation, & Air Conditioning / Heating, Ventilation & Air Conditioning Systems / Metal Fittings",
+    "General Information / Heating, Ventilation & A/C (HVAC) / Map - Heating, Ventilation, & Air Conditioning / Heating, Ventilation & Air Conditioning Systems / Air Conditioning Fittings",
+    "General Information / Heating, Ventilation & A/C (HVAC) / Map - Heating, Ventilation, & Air Conditioning / Heating, Ventilation & Air Conditioning Systems / Metal Lines"
+   ]
+  },
+  {
+   "id": "s107",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 6,
+   "ms": 449,
+   "found": [
+    "General Information / OBD-II Drive Cycles / Drive Cycles / Oxygen Sensor/Air Fuel Ratio Sensor / Oxygen Sensor/Air Fuel Ratio Sensor Drive Cycle 5 (part 1 of 2)",
+    "General Information / OBD-II Drive Cycles / Drive Cycles / Oxygen Sensor/Air Fuel Ratio Sensor / Oxygen Sensor/Air Fuel Ratio Sensor Drive Cycle 13",
+    "General Information / OBD-II Drive Cycles / Drive Cycles / Oxygen Sensor/Air Fuel Ratio Sensor / Oxygen Sensor/Air Fuel Ratio Sensor Drive Cycle 7"
+   ]
+  },
+  {
+   "id": "s108",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 548,
+   "found": [
+    "Engine Performance / System / Engine Control System (2AR-FE) (Diagnostic Codes) (P0010-P0351) / SFI System / DTC P0014: Camshaft Position \"B\" - Timing Over-Advanced or System Performance (Bank 1); DTC P0015: Camshaft Position \"B\" - Timing Over-Retarded (Bank 1) / Monitor Description",
+    "Engine Performance / System / Engine Control System (2AR-FE) (Diagnostic Codes) (P0010-P0351) / SFI System / DTC P0014: Camshaft Position \"B\" - Timing Over-Advanced or System Performance (Bank 1); DTC P0015: Camshaft Position \"B\" - Timing Over-Retarded (Bank 1) / Typical Malfunction Thresholds",
+    "Engine Performance / System / Engine Control System (2AR-FE) (Diagnostic Codes) (P0010-P0351) / SFI System / DTC P0014: Camshaft Position \"B\" - Timing Over-Advanced or System Performance (Bank 1); DTC P0015: Camshaft Position \"B\" - Timing Over-Retarded (Bank 1) / Typical Enabling Conditions"
+   ]
+  },
+  {
+   "id": "s109",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 447,
+   "found": [
+    "Suspension / Front Suspension / Suspension System (Service Information) / Front Shock Absorber / Reassembly / Reassembly (part 1 of 2)",
+    "Suspension / Front Suspension / Suspension System (Service Information) / FRONT SHOCK ABSORBER (for Sport Package) / Reassembly / Reassembly (part 1 of 2)",
+    "Suspension / Front Suspension / Suspension System (Service Information) / Front Shock Absorber / Disassembly / Disassembly (part 1 of 2)"
+   ]
+  },
+  {
+   "id": "s110",
+   "set": "synthetic_v1",
+   "type": "diagram",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 442,
+   "found": [
+    "Electrical / Body Electrical / OEM System Circuits / Electronically Controlled Transmission and A/T Indicator (2AR-FE) / \n: Ground Points",
+    "Electrical / Body Electrical / OEM System Circuits / Electronically Controlled Transmission and A/T Indicator (2GR-FE) / \n: Ground Points",
+    "Electrical / Body Electrical / OEM System Circuits / 4WD / \n: Ground Points"
+   ]
+  },
+  {
+   "id": "s111",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 4,
+   "ms": 503,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Other Variant (part 3 of 7)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Other Variant (part 5 of 7)",
+    "General Information / Driveline/Axles / Map - Drive Train & Transmission / Drivetrain And Transmission / Companion Flanges"
+   ]
+  },
+  {
+   "id": "s112",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 413,
+   "found": [
+    "Engine Performance / System / Engine Control System (2AR-FE) (Diagnostic Codes (P1604-P2A00) & Circuit Tests)) / SFI System / DTC P2009: Intake Manifold Runner Control Circuit Low (Bank 1); DTC P2010: Intake Manifold Runner Control Circuit High (Bank 1) / Inspection Procedure",
+    "Engine Performance / System / Engine Control System (2AR-FE) (Diagnostic Codes (P1604-P2A00) & Circuit Tests)) / SFI System / DTC P2009: Intake Manifold Runner Control Circuit Low (Bank 1); DTC P2010: Intake Manifold Runner Control Circuit High (Bank 1) / Procedure",
+    "Engine Performance / System / Engine Control System (2AR-FE) (Diagnostic Codes (P1604-P2A00) & Circuit Tests)) / SFI System / DTC P2009: Intake Manifold Runner Control Circuit Low (Bank 1); DTC P2010: Intake Manifold Runner Control Circuit High (Bank 1) / Typical Enabling Conditions"
+   ]
+  },
+  {
+   "id": "s113",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 541,
+   "found": [
+    "General Information / Brakes / Map - Brake Systems / Brake Systems / Hydro-Electric Boosters (POWERMASTER)",
+    "General Information / Brakes / Map - Brake Systems / Brake Systems / POWERMASTER",
+    "General Information / Brakes / Map - Brake Systems / Brake Systems / Hydro-Boosters"
+   ]
+  },
+  {
+   "id": "s114",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 439,
+   "found": [
+    "Accessories & Equipment / Horns / Horn (Service Information) / Low Pitched Horn / Removal / Removal",
+    "Accessories & Equipment / Interior/Exterior Trim / Exterior Trim (Service Information) / FRONT BUMPER (w/ Under Guard) / Removal / Removal",
+    "Accessories & Equipment / Interior/Exterior Trim / Exterior Trim (Service Information) / FRONT BUMPER (w/o Under Guard) / Removal / Removal (part 2 of 2)"
+   ]
+  },
+  {
+   "id": "s115",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 462,
+   "found": [
+    "Accessories & Equipment / Entertainment Systems / Audio / Visual (Service Information) / FRONT DOOR SPEAKER (except Regular Cab) / Installation / Installation",
+    "Accessories & Equipment / Entertainment Systems / Audio / Visual (Service Information) / FRONT DOOR SPEAKER (for Regular Cab) / Installation / Installation",
+    "Body & Frame / Exterior Body Panels / (Door / Hatch) (Service Information) / FRONT DOOR (w/o Power Window) / Reassembly / Reassembly (part 5 of 6)"
+   ]
+  },
+  {
+   "id": "s116",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 495,
+   "found": [
+    "Brakes / Anti-Lock Brakes / Vehicle Stability Control System (For Hydraulic Brake Booster) (Diagnostic Codes & Circuit Tests) / VEHICLE STABILITY CONTROL SYSTEM (for Hydraulic Brake Booster) / DTC C1337/37: Different Diameter Tire Malfunction / Procedure",
+    "Brakes / Anti-Lock Brakes / Brake Control System (Diagnostic Codes & Symptom Tests) / Anti-Lock Brake System / DTC C1337/37: Different Diameter Tire Malfunction / Procedure (part 2 of 2)",
+    "Brakes / Anti-Lock Brakes / Brake Control System (Diagnostics - Introduction) / Anti-Lock Brake System / Diagnostic Trouble Code Chart / Diagnostic Trouble Code Chart (part 7 of 11)"
+   ]
+  },
+  {
+   "id": "s117",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 481,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Frames, Subframes & Crossmembers / 2010 My TACOMA Pre-Delivery Service (PDS) (T-SB-0232-09) (part 4 of 6)",
+    "General Information / Heating, Ventilation & A/C (HVAC) / Map - Heating, Ventilation, & Air Conditioning / Heating, Ventilation & Air Conditioning Systems / High Pressure Relief Valves (HPRV)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / HVAC Control Systems / Cowl Water Leak (T-SB-0061-12) (part 3 of 4)"
+   ]
+  },
+  {
+   "id": "s118",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 477,
+   "found": [
+    "General Information / Basic Trouble Shooting / Basic Trouble Shooting - General Information / Powertrain / Drive Axle - Noise Diagnosis / Chuckle",
+    "General Information / Driveline/Axles / Drive Axle Noise Diagnosis - General Information / Chuckle",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Transfer Case / Clicking Noise From Transfer Case (T-SB-0149-10) (part 1 of 10)"
+   ]
+  },
+  {
+   "id": "s119",
+   "set": "synthetic_v1",
+   "type": "spec",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 536,
+   "found": [
+    "Engine Performance / Emissions / State Emission Standards - Gas / U. S. EPA ASM2525 & ASM5015 Start-Up Emission Standards (part 22 of 41)",
+    "Engine Performance / Emissions / State Emission Standards - Gas / U. S. EPA Revised Final ASM Emission Standards (ASM5015 & ASM2525)",
+    "Engine Performance / Emissions / State Emission Standards - Gas / U. S. EPA ASM2525 & ASM5015 Start-Up Emission Standards (part 26 of 41)"
+   ]
+  },
+  {
+   "id": "s120",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 448,
+   "found": [
+    "Accessories & Equipment / Communication Devices / Can Communication System (Diagnostics & Circuit Tests) / Can Communication System / Fail-Safe Chart / Fail-Safe Chart",
+    "Brakes / Anti-Lock Brakes / Vehicle Stability Control System (For Vacuum Brake Booster) (Diagnostic Codes & Symptom Tests) / VEHICLE STABILITY CONTROL SYSTEM (for Vacuum Brake Booster) / DTC U0073/94: Control Module Communication Bus OFF; DTC U0100/65: Lost Communication with ECM / PCM; DTC U0123/62: Lost Communication with Yaw Rate Sensor Module; DTC U0124/95: Lost Communication with Lateral Acceleration Sensor Module; DTC U0126/63: Lost Communication with Steering Angle Sensor Module / Procedure (part 1 of 2)",
+    "Brakes / Anti-Lock Brakes / Vehicle Stability Control System (For Vacuum Brake Booster) (Diagnostics - Introduction) / VEHICLE STABILITY CONTROL SYSTEM (for Vacuum Brake Booster) / Diagnostic Trouble Code Chart / Diagnostic Trouble Code Chart (part 9 of 17)"
+   ]
+  },
+  {
+   "id": "s121",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 543,
+   "found": [
+    "General Information / Basic Trouble Shooting / Basic Trouble Shooting - General Information / Steering & Suspension / Power Steering Trouble Shooting (part 5 of 8)",
+    "General Information / Basic Trouble Shooting / Basic Trouble Shooting - General Information / Steering & Suspension / Power Steering Trouble Shooting (part 4 of 8)",
+    "Steering / Manual Steering / Power Steering (Inspection) / Power Steering System / Problem Symptoms Table / Problem Symptoms Table (part 1 of 2)"
+   ]
+  },
+  {
+   "id": "s122",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 510,
+   "found": [
+    "Heating, Ventilation & A/C (HVAC) / HVAC Control Systems / Air Conditioning (Service Information) / Refrigerant / On-Vehicle Inspection / On-Vehicle Inspection (part 4 of 4)",
+    "Quick Lookups / Technical Bulletins / Campaigns / Auxiliary Emission Control Systems / Special Service Campaign (SSC) F0U Certain 2010 - 2014 Model Year TACOMA 2TR-FE Vehicles Exhaust Pipe Replacement For Catalytic Converter (T-CP-F0U) (part 20 of 44)",
+    "Quick Lookups / Technical Bulletins / Campaigns / Auxiliary Emission Control Systems / Special Service Campaign (SSC) F0U Certain 2010 - 2014 Model Year TACOMA 2TR-FE Vehicles Exhaust Pipe Replacement For Catalytic Converter (T-CP-F0U) (part 19 of 44)"
+   ]
+  },
+  {
+   "id": "s123",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 553,
+   "found": [
+    "Brakes / Anti-Lock Brakes / Vehicle Stability Control System (For Hydraulic Brake Booster) (Diagnostic Codes & Circuit Tests) / VEHICLE STABILITY CONTROL SYSTEM (for Hydraulic Brake Booster) / DTC C1254/54: Pressure Switch Circuit / Description",
+    "Brakes / Anti-Lock Brakes / Vehicle Stability Control System (For Hydraulic Brake Booster) (Diagnostic Codes & Circuit Tests) / VEHICLE STABILITY CONTROL SYSTEM (for Hydraulic Brake Booster) / DTC C1254/54: Pressure Switch Circuit / Procedure (part 1 of 2)",
+    "Brakes / Anti-Lock Brakes / Vehicle Stability Control System (For Hydraulic Brake Booster) (Diagnostics - Introduction) / VEHICLE STABILITY CONTROL SYSTEM (for Hydraulic Brake Booster) / Diagnostic Trouble Code Chart / Diagnostic Trouble Code Chart (part 8 of 14)"
+   ]
+  },
+  {
+   "id": "s124",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 8,
+   "ms": 455,
+   "found": [
+    "General Information / Reset Procedures / Tire Pressure Monitor Systems / TPMS Reset Procedures / Initializing Tire Pressure Monitor System",
+    "General Information / Reset Procedures / Maintenance Reminder Light (Reset Procedures) / Tire Pressure Monitor System Reminder / TPMS Reminder Reset - Procedure 01 / Initializing Tire Pressure Monitor System (part 2 of 2)",
+    "General Information / Reset Procedures / Maintenance Reminder Light (Reset Procedures) / Tire Pressure Monitor System Reminder / TPMS Reminder Reset - Procedure 04 (part 2 of 2)"
+   ]
+  },
+  {
+   "id": "s125",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 806,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Clutch / Clutch Pedal Slow To Return (T-SB-0128-12) (part 2 of 3)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Clutch / Clutch Pedal Slow To Return (T-SB-0128-12) (part 3 of 3)",
+    "Quick Lookups / Technical Bulletins / Campaigns / Driveshaft & Universal Joints / Front Propeller Shaft Inspection (T-CP-A0D) (part 2 of 13)"
+   ]
+  },
+  {
+   "id": "s126",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 535,
+   "found": [
+    "General Information / Basic Trouble Shooting / Basic Trouble Shooting - General Information / Air Conditioning & Heat / Air Conditioning Trouble Shooting",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins (part 4 of 7)",
+    "Heating, Ventilation & A/C (HVAC) / HVAC Control Systems / Air Conditioning (Service Information) / Refrigerant / On-Vehicle Inspection / On-Vehicle Inspection (part 4 of 4)"
+   ]
+  },
+  {
+   "id": "s127",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 564,
+   "found": [
+    "Body & Frame / Exterior Body Panels / (Door / Hatch) (Service Information) / Hood / Adjustment / Adjustment (part 1 of 2)",
+    "Body & Frame / Exterior Body Panels / (Door / Hatch) (Service Information) / Hood / Adjustment / Adjustment (part 2 of 2)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Cooling System (Mechanical) / Horn Radiator Support Bracket (T-SB-0037-14) (part 2 of 5)"
+   ]
+  },
+  {
+   "id": "s128",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 519,
+   "found": [
+    "General Information / Specifications Index / Common Specs & Procedures / Common Specs & Procedures (part 2 of 4)",
+    "Engine Mechanical / Lubrication System / Engine Lubrication System (2TR-FE) (Inspection) / Lubrication System / On-Vehicle Inspection / On-Vehicle Inspection (part 1 of 2)",
+    "General Information / Specifications Index / Common Specs & Procedures / Common Specs & Procedures (part 3 of 4)"
+   ]
+  },
+  {
+   "id": "s129",
+   "set": "synthetic_v1",
+   "type": "spec",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 544,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Passive Restraints / Seat Belt Extenders (T-SB-0053-09 REV2) (part 4 of 6)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Passive Restraints / Seat Belt Extenders (T-SB-0053-09 REV2) (part 1 of 6)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Passive Restraints / Seat Belt Extenders (T-SB-0053-09 REV2) (part 3 of 6)"
+   ]
+  },
+  {
+   "id": "s130",
+   "set": "synthetic_v1",
+   "type": "spec",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 497,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Entertainment Systems / Abnormal Radio Faceplate Operation (T-SB-0238-09 REV1) (part 4 of 5)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Entertainment Systems / Abnormal Radio Faceplate Operation (T-SB-0238-09 REV1) (part 3 of 5)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Entertainment Systems / XM Satellite Radio Inoperative Until Ignition Key Is Cycled (T-SB-0271-09 REV 1) (part 5 of 6)"
+   ]
+  },
+  {
+   "id": "s131",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 578,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Frames, Subframes & Crossmembers / Rear Chrome Bumper Rust (T-SB-0064-11REV1) (part 2 of 2)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Exterior Body Panels / Rear Chrome Bumper Rust (T-SB-0064-11 REV1) (part 3 of 3)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins (part 3 of 7)"
+   ]
+  },
+  {
+   "id": "s132",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 8,
+   "ms": 734,
+   "found": [
+    "Labor Times / Drivelines and Axles / Axle Shafts - Front / Axle Shaft Assembly / Remove & Install or Remove & Replace",
+    "Labor Times / Drivelines and Axles / Differentials and Drive Axles - Front / Axle Shaft Assembly / Remove & Install or Remove & Replace",
+    "Quick Lookups / Technical Bulletins / Campaigns / Driveshaft & Universal Joints / Front Propeller Shaft Inspection (T-CP-A0D) (part 11 of 13)"
+   ]
+  },
+  {
+   "id": "s133",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 514,
+   "found": [
+    "Labor Times / Drivelines and Axles / Differentials and Drive Axles - Rear / Differential Pinion Seal / Remove & Replace",
+    " / Labor Times (part 5 of 13)",
+    "Drivelines & Axles / Differentials & Drive Axles / Differential (Service Information) / FRONT DIFFERENTIAL CARRIER ASSEMBLY (for 4WD) / Reassembly / Reassembly (part 8 of 12)"
+   ]
+  },
+  {
+   "id": "s134",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 4,
+   "ms": 497,
+   "found": [
+    "Labor Times / Transmission / Manual Trans / Transmission Assembly / Removal & Installation",
+    "Labor Times / Transmission / Manual Trans / Transmission Assembly / Remove, Install, and Overhaul",
+    "Labor Times / Transmission / Manual Trans / Transmission Assembly / Remove & Replace"
+   ]
+  },
+  {
+   "id": "s135",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 8,
+   "ms": 485,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Seats / Front Seat Cushion Cover Tearing (T-SB-0061-16) (part 3 of 3)",
+    "Accessories & Equipment / Seats / Seats (Service Information) (2 Of 2) (Model Code: ZRE172) / FRONT SEAT ASSEMBLY (for TMMC Made Manual Seat) / Disassembly [08/2015 - ] / Procedure (part 2 of 5)",
+    "Accessories & Equipment / Seats / Seats (Service Information) (1 Of 2) (Model Code: ZRE172) / FRONT SEAT ASSEMBLY (for TMMMS Made Manual Seat) / Disassembly [08/2015 - 08/2017] / Procedure (part 4 of 5)"
+   ]
+  },
+  {
+   "id": "s136",
+   "set": "synthetic_v1",
+   "type": "spec",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 585,
+   "found": [
+    "Brakes / Mechanical - Hydraulic / Brake System (Rear) (Service Information) (Model Code: ZRE172) / REAR BRAKE (For Rear Drum Brake) / Installation [08/2013 - ] / Procedure (part 1 of 3)",
+    "Brakes / Mechanical - Hydraulic / Brake System (Rear) (Service Information) (Model Code: ZRE172) / REAR BRAKE (For Rear Drum Brake) / Installation [08/2013 - ] / Procedure (part 3 of 3)",
+    "General Information / Specifications Index / Common Specs & Procedures (Model Code: ZRE172) / Common Specs & Procedures (part 5 of 6)"
+   ]
+  },
+  {
+   "id": "s137",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 3,
+   "ms": 524,
+   "found": [
+    "Restraints / Air Bag, SRS / Supplemental Restraint System - Diagnostic Codes - Circuit & Symptom Tests (2 Of 2) (Model Code: ZRE172) / Airbag System / DTC B1815/54-B1818/54; Short in Front Passenger Side Squib 2nd Step Circuit [08/2013 - ] / Procedure (part 1 of 7)",
+    "Restraints / Air Bag, SRS / Supplemental Restraint System - Diagnostic Codes - Circuit & Symptom Tests (2 Of 2) (Model Code: ZRE172) / Airbag System / DTC B1805/52-B1808/52; Short in Front Passenger Side Squib Circuit [04/2014 - 08/2017] / Procedure (part 8 of 14)",
+    "Restraints / Air Bag, SRS / Supplemental Restraint System - Diagnostic Codes - Circuit & Symptom Tests (2 Of 2) (Model Code: ZRE172) / Airbag System / DTC B1805/52-B1808/52; Short in Front Passenger Side Squib Circuit [08/2017 - ] / Procedure (part 3 of 7)"
+   ]
+  },
+  {
+   "id": "s138",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 4,
+   "ms": 441,
+   "found": [
+    "Accessories & Equipment / Gauges & Instrument Panels / Meter / Gauge / Display - Diagnostic Codes - Circuit & Symptom Tests (Model Code: ZRE172) / Meter / Gauge System / Symptom Tests / Meter Illumination does not Dim at Night [08/2013 - 08/2016] / Caution / Notice / Hint",
+    "Accessories & Equipment / Gauges & Instrument Panels / Meter / Gauge / Display - Diagnostic Codes - Circuit & Symptom Tests (Model Code: ZRE172) / Meter / Gauge System / Symptom Tests / Meter Illumination does not Dim at Night [08/2013 - 08/2016] / Procedure (part 1 of 2)",
+    "Accessories & Equipment / Gauges & Instrument Panels / Meter / Gauge / Display - Diagnostic Codes - Circuit & Symptom Tests (Model Code: ZRE172) / Meter / Gauge System / Symptom Tests / Meter Illumination does not Dim at Night [08/2013 - 08/2016] / Procedure (part 2 of 2)"
+   ]
+  },
+  {
+   "id": "s139",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 450,
+   "found": [
+    "Accessories & Equipment / Anti-Theft Systems / Immobilizer System (W/ Smart Key) - Diagnostic Codes & Symptom Tests (Model Code: ZRE172) / IMMOBILIZER SYSTEM (W/ Smart Key System) / DTC B279C: Theft Deterrent System Presence Detection [08/2013 - ] / Procedure",
+    "Accessories & Equipment / Anti-Theft Systems / Immobilizer System (W/O Smart Key) - Diagnostic Codes & Symptom Tests (Model Code: ZRE172) / IMMOBILIZER SYSTEM (W/O Smart Key System) / DTC B279C: Theft Deterrent System Presence Detection [08/2013 - ] / Procedure",
+    "General Information / DTC Index (Model Code: ZRE172) / Theft Deterrent / Keyless Entry DTCS / IMMOBILISER SYSTEM (w/ Smart Key System)"
+   ]
+  },
+  {
+   "id": "s140",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 436,
+   "found": [
+    "General Information / Map - Exhaust Systems / Exhaust Systems / Mufflers And Resonators",
+    "General Information / Map - Exhaust Systems / Exhaust Systems / Muffler Valve",
+    "General Information / Map - Exhaust Systems / Exhaust Systems / The Map Process - Overview Of Service Requirements And Suggestions (part 2 of 5)"
+   ]
+  },
+  {
+   "id": "s141",
+   "set": "synthetic_v1",
+   "type": "spec",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 506,
+   "found": [
+    "Accessories & Equipment / Communication Devices / Garage Door Opener (Inspection) And Registration (Model Code: ZRE172) / Garage Door Opener System / System Description [08/2016 - ] / System Description [08/2016 - ]",
+    "Accessories & Equipment / Communication Devices / Garage Door Opener (Inspection) And Registration (Model Code: ZRE172) / Garage Door Opener System / Registration [08/2016 - ] / Procedure (part 4 of 5)",
+    "Accessories & Equipment / Communication Devices / Garage Door Opener (Inspection) And Registration (Model Code: ZRE172) / Garage Door Opener System / Registration [08/2016 - ] / Procedure (part 1 of 5)"
+   ]
+  },
+  {
+   "id": "s142",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 440,
+   "found": [
+    "Accessories & Equipment / Interior/Illumination Lights / Lighting System (Interior) (Service Information) (Model Code: ZRE172) / Rear Door Courtesy Switch / Installation [08/2013 - ] / Procedure",
+    "Body & Frame / Exterior Body Panels / (Door / Hatch) (Service Information) (Model Code: ZRE172) / Rear Door / Reassembly [08/2015 - ] / Procedure (part 2 of 7)",
+    "Accessories & Equipment / Exterior Lights / Lighting System (Exterior) (Service Information) (Model Code: ZRE172) / Stop Light Switch / Installation [08/2013 - ] / Procedure"
+   ]
+  },
+  {
+   "id": "s143",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 8,
+   "ms": 509,
+   "found": [
+    "Accessories & Equipment / Seats / Seat Heater System (Inspection) (Model Code: ZRE172) / Seat Heater System / Operation Check [08/2015 - ] / Operation Check [08/2015 - ] (part 1 of 3)",
+    "Accessories & Equipment / Seats / Seat Heater System (Inspection) (Model Code: ZRE172) / Seat Heater System / Operation Check [08/2013 - 08/2015] / Operation Check [08/2013 - 08/2015] (part 1 of 3)",
+    "Accessories & Equipment / Seats / Seat Heater System (Inspection) (Model Code: ZRE172) / Seat Heater System / Operation Check [08/2015 - ] / Operation Check [08/2015 - ] (part 3 of 3)"
+   ]
+  },
+  {
+   "id": "s144",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 17,
+   "ms": 510,
+   "found": [
+    "Heating, Ventilation & A/C (HVAC) / HVAC Control Systems / Air Conditioning System (Auto A/C) - Diagnostic Codes & Circuit Tests (Model Code: ZRE172) / AIR CONDITIONING SYSTEM(for Automatic Air Conditioning System) / Circuit Tests / Air Conditioning Compressor Magnetic Clutch Circuit [08/2013 - ] / Procedure (part 2 of 2)",
+    "Heating, Ventilation & A/C (HVAC) / HVAC Control Systems / Air Conditioning System (Auto A/C) - Diagnostic Codes & Circuit Tests (Model Code: ZRE172) / AIR CONDITIONING SYSTEM(for Automatic Air Conditioning System) / DTC B1422/22: Compressor Lock Sensor Circuit [08/2013 - ] / Procedure (part 2 of 3)",
+    "Heating, Ventilation & A/C (HVAC) / HVAC Control Systems / Air Conditioning System (Auto A/C) - Diagnostic Codes & Circuit Tests (Model Code: ZRE172) / AIR CONDITIONING SYSTEM(for Automatic Air Conditioning System) / Circuit Tests / Air Conditioning Compressor Magnetic Clutch Circuit [08/2013 - ] / Procedure (part 1 of 2)"
+   ]
+  },
+  {
+   "id": "s145",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 473,
+   "found": [
+    "Transmission / Automatic Trans / Continuously Variable Transaxle (Service Information) (Model Code: ZRE172) / Shift Lever / Removal [08/2013 - ] / Procedure (part 1 of 2)",
+    "Transmission / Automatic Trans / Continuously Variable Transaxle (Service Information) (Model Code: ZRE172) / Park / Neutral Position Switch / Removal [08/2013 - ] / Procedure (part 1 of 2)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Automatic Trans / Mil \"On\" DTC P2820 (T-SB-0292-17) (part 4 of 5)"
+   ]
+  },
+  {
+   "id": "s146",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 509,
+   "found": [
+    "Engine Performance / System / Engine Control System (2ZR-FAE) - Diagnostic Codes (5 Of 8) (Model Code: ZRE172) / SFI System / DTC P265B-P265D; B Rocker Arm Actuator Position Sensor Circuit Range Performance Bank 1 [08/2013 - 08/2016] / Typical Malfunction Thresholds",
+    "Engine Performance / System / Engine Control System (2ZR-FAE) - Diagnostic Codes (5 Of 8) (Model Code: ZRE172) / SFI System / DTC P265B-P265D; B Rocker Arm Actuator Position Sensor Circuit Range Performance Bank 1 [08/2013 - 08/2016] / Description",
+    "Engine Performance / System / Engine Control System (2ZR-FAE) - Diagnostic Codes (7 Of 8) (Model Code: ZRE172) / SFI System / DTC P265B-P265D; B Rocker Arm Actuator Position Sensor Circuit Range Performance Bank 1 [08/2016 - ] / Typical Malfunction Thresholds"
+   ]
+  },
+  {
+   "id": "s147",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 513,
+   "found": [
+    "Transmission / Automatic Trans / Continuously Variable Transaxle - Diagnostic Codes (3 Of 3) & Circuit Tests (Model Code: ZRE172) / Continuously Variable Transaxle System / Circuit Tests / Transmission Control Switch Circuit [08/2013 - 08/2016] / Procedure (part 4 of 6)",
+    "Brakes / Anti-Lock Brakes / Vehicle Stability Control System - Diagnostics - Introduction (2 Of 2) (Model Code: ZRE172) / Vehicle Stability Control System / DTC Check / Clear [08/2013 - 08/2015] / DTC Check / Clear [08/2013 - 08/2015] (part 1 of 3)",
+    "Brakes / Anti-Lock Brakes / Vehicle Stability Control System - Diagnostics - Introduction (2 Of 2) (Model Code: ZRE172) / Vehicle Stability Control System / DTC Check / Clear [08/2015 - ] / DTC Check / Clear [08/2015 - ] (part 1 of 3)"
+   ]
+  },
+  {
+   "id": "s148",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 5,
+   "ms": 540,
+   "found": [
+    "Accessories & Equipment / Entertainment Systems / Audio / Video System - (Radio And Display Type) - Diagnostic Codes & Symptom Tests (Model Code: ZRE172) / AUDIO AND VISUAL SYSTEM (for Radio and Display Type) / Symptom Tests / Noise Occurs or Sound Skips when Portable Player Plays [08/2013 - ] / Procedure",
+    "Accessories & Equipment / Infotainment / Navigation System - Diagnostic Codes & Symptom Tests (Model Code: ZRE172) / Navigation System / Symptom Tests / Noise Occurs or Sound Skips when Portable Player Plays [08/2013 - ] / Procedure",
+    "Accessories & Equipment / Entertainment Systems / Audio / Video System - (Radio Receiver Type) - Diagnostics & Symptom Tests (Model Code: ZRE172) / AUDIO AND VISUAL SYSTEM (For Radio Receiver Type) / Symptom Tests / Noise Occurs or Sound Skips when Portable Player Plays [08/2013 - 08/2016] / Procedure"
+   ]
+  },
+  {
+   "id": "s149",
+   "set": "synthetic_v1",
+   "type": "tsb",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 459,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins (part 1 of 5)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Automatic Trans / Automatic/Continuously Variable Transmission Replacement Precautions (T-SB-0024-18) (part 2 of 2)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Automatic Trans / Mil \"On\" DTC P2820 (T-SB-0289-17) (part 3 of 8)"
+   ]
+  },
+  {
+   "id": "s150",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 1041,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Accessories Control Systems / Remote Keyless Entry Transmitter Inoperative (TSB-15-005) (part 4 of 5)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Accessories Control Systems / Remote Keyless Entry Transmitter Inoperative (TSB-15-005) (part 5 of 5)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins (part 1 of 5)"
+   ]
+  },
+  {
+   "id": "s151",
+   "set": "synthetic_v1",
+   "type": "tsb",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 479,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Safety Recalls / Recalls / Air Bags: Air Bag/Restraint Control Module (20V024000) (part 1 of 2)",
+    "Quick Lookups / Technical Bulletins / Campaigns (part 1 of 2)",
+    "Quick Lookups / Technical Bulletins / Campaigns / Air Bag, SRS / Safety Recall 20TA03 (Interim Notice 20TB03) - Certain 2011 - 2019 Model Year Corolla - Certain 2011 - 2013 Model Year Matrix - Certain 2012 - 2018 Model Year AVALON - Certain 2013 - 2018 Model Year AVALON Hybrid Incomplete Or NONDEPLOYMENT Of Airbags And/Or Seat Belt PRETENSIONERS May Occur (T-CP-20TB03-A110-D) (part 9 of 10)"
+   ]
+  },
+  {
+   "id": "s152",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 593,
+   "found": [
+    "Labor Times / Engine Performance / Fuel Delivery System / Fuel Injector / Remove & Replace",
+    "Labor Times / Engine Performance / Fuel Delivery System / Fuel Rail / Remove & Replace",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Engine Control Systems / Mil \"On\" DTC P2610 (T-SB-0336-17) (part 3 of 9)"
+   ]
+  },
+  {
+   "id": "s153",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 503,
+   "found": [
+    "Labor Times / Brakes / Mechanical - Hydraulic / Wheel Cylinder / Remove, Install, and Overhaul",
+    " / Labor Times (part 5 of 11)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Exterior Body Panels / Gas Cap \"No Click\" And/Or \"No Spring Return\" (T-SB-0086-16) (part 2 of 3)"
+   ]
+  },
+  {
+   "id": "s154",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 463,
+   "found": [
+    "Labor Times / Engine Mechanical / Starters / Battery / Testing",
+    "Labor Times / Electrical / Charging System / Battery / Testing",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins (part 4 of 5)"
+   ]
+  },
+  {
+   "id": "s155",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 465,
+   "found": [
+    "Heating, Ventilation & A/C (HVAC) / HVAC Control Systems / Climate Control System - General Information (1 Of 2) / Description And Operation / Climate Control System - Vehicles With: Electronic Manual Temperature Control (EMTC) - System Operation and Component Description / Floor/Defrost",
+    "Heating, Ventilation & A/C (HVAC) / HVAC Control Systems / Climate Control System - General Information (1 Of 2) / Description And Operation / Climate Control System - Vehicles With: Electronic Manual Temperature Control (EMTC) - System Operation and Component Description / Floor",
+    "Heating, Ventilation & A/C (HVAC) / HVAC Control Systems / Climate Control System - General Information (1 Of 2) / Description And Operation / Climate Control System - Vehicles With: Electronic Manual Temperature Control (EMTC) - System Operation and Component Description / Defrost"
+   ]
+  },
+  {
+   "id": "s156",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 599,
+   "found": [
+    "General Information / DTC Index / Climate Control System DTCS / Dual Automatic Temperature Control (DATC) / Pcm",
+    "Heating, Ventilation & A/C (HVAC) / HVAC Control Systems / Climate Control System - General Information (1 Of 2) / Diagnosis And Testing / Climate Control System - Vehicles With: Dual Automatic Temperature Control (DATC) / Diagnostic Trouble Code (DTC) Charts / PCM DTC Chart",
+    "Heating, Ventilation & A/C (HVAC) / HVAC Control Systems / Climate Control System - General Information (1 Of 2) / Diagnosis And Testing / Climate Control System - Vehicles With: Dual Automatic Temperature Control (DATC) / Pinpoint Tests / Pinpoint Test A : P0532, P0533 (part 2 of 3)"
+   ]
+  },
+  {
+   "id": "s157",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 550,
+   "found": [
+    "General Information / Engine Performance / Map - Engine Performance & Maintenance / Engine Performance And Maintenance / Batteries (part 1 of 3)",
+    "General Information / Electrical / Map - Electrical Systems / Electrical Systems / Batteries (part 1 of 3)",
+    "General Information / Brakes / Map - Routine Inspection Reference Guide / Routine Inspection Reference Guide / Routine Inspection - UICS / Electrical Systems / Batteries (part 1 of 3)"
+   ]
+  },
+  {
+   "id": "s158",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 1322,
+   "found": [
+    "Brakes / Mechanical - Hydraulic / Brake System - General Information / Diagnosis And Testing / Brake System / Symptom Chart(s) / Symptom Chart: Brake System (part 1 of 3)",
+    "Brakes / Parking Brake System / Parking Brake And Actuation / Diagnosis And Testing / Parking Brake / Global Customer Symptom Code (GCSC) Chart",
+    "Brakes / Brakes Control Systems / Abs Guided Routine / Pinpoint Tests / Pinpoint Tests AD: Stability System Active Too Long Concern / Possible Causes (part 2 of 6)"
+   ]
+  },
+  {
+   "id": "s159",
+   "set": "synthetic_v1",
+   "type": "spec",
+   "mode": "hybrid+rerank",
+   "rank": 3,
+   "ms": 672,
+   "found": [
+    "General Information / Brakes / Map - Brake Systems / Brake Systems / Fluid (part 2 of 2)",
+    "General Information / Brakes / Map - Brake Systems / Brake Systems / Brake Fluid (part 2 of 2)",
+    "General Information / Brakes / Map - Routine Inspection Reference Guide / Routine Inspection Reference Guide / Maintenance Overview / Brake Fluid (part 2 of 2)"
+   ]
+  },
+  {
+   "id": "s160",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 486,
+   "found": [
+    "Brakes / Brakes Control Systems / Abs Guided Routine / Pinpoint Tests / Pinpoint Tests AS: ABS Module Communication Concern With FCIM / Normal Operation and Fault Conditions",
+    "Brakes / Brakes Control Systems / Abs Guided Routine / Pinpoint Tests / Pinpoint Tests AS: ABS Module Communication Concern With FCIM / Possible Causes (part 1 of 5)",
+    "Brakes / Brakes Control Systems / Abs Guided Routine / Pinpoint Tests / Pinpoint Tests AS: ABS Module Communication Concern With FCIM / Possible Causes (part 2 of 5)"
+   ]
+  },
+  {
+   "id": "s161",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 8,
+   "ms": 442,
+   "found": [
+    "Engine Mechanical / Mechanical / Engine - 2.3L ECOBOOST (201KW/273PS) / Removal And Installation / Valve Cover / Installation (part 1 of 3)",
+    "Engine Mechanical / Mechanical / Engine - 2.3L ECOBOOST (201KW/273PS) / Removal And Installation / Oil Pan / Removal (part 3 of 6)",
+    "Engine Mechanical / Mechanical / Engine - 2.3L ECOBOOST (201KW/273PS) / Disassembly And Assembly Of Subassemblies / Cylinder Head / Disassembly (part 3 of 3)"
+   ]
+  },
+  {
+   "id": "s162",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 461,
+   "found": [
+    "General Information / Engine Performance / Waveforms - Injector Pattern Tutorial - General Information / Is A Lab Scope Necessary? / Overview Of NOID Light / Use the Right Noid Light (part 2 of 3)",
+    "General Information / Engine Performance / Waveforms - Injector Pattern Tutorial - General Information / Is A Lab Scope Necessary? / Overview Of NOID Light / Notes",
+    "General Information / Engine Performance / Waveforms - Injector Pattern Tutorial - General Information / Is A Lab Scope Necessary? / Overview Of NOID Light / Use the Right Noid Light (part 3 of 3)"
+   ]
+  },
+  {
+   "id": "s163",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 4,
+   "ms": 486,
+   "found": [
+    "General Information / Driveline/Axles / Map - Drive Train & Transmission / Drivetrain And Transmission / Engine Mounts",
+    "General Information / Driveline/Axles / Map - Drive Train & Transmission / Drivetrain And Transmission / Transmission Mounts",
+    "General Information / Driveline/Axles / Map - Drive Train & Transmission / Drivetrain And Transmission / Mounts (Engine, Transaxle And Transmission)"
+   ]
+  },
+  {
+   "id": "s164",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 521,
+   "found": [
+    "Suspension / Wheels & Tire System / Tire Pressure Monitoring System (TPMS) / Diagnosis And Testing / Tire Pressure Monitoring System (TPMS) / DTC Charts / DTC Chart: RTM",
+    "Suspension / Wheels & Tire System / Tire Pressure Monitoring System (TPMS) / Diagnosis And Testing / Tire Pressure Monitoring System (TPMS) / Pinpoint Tests / Pinpoint Test I : U0146:00 / Pinpoint Test I : U0146:00 (part 1 of 2)",
+    "General Information / DTC Index / Wheels And Tires DTCS / Tire Pressure Monitoring System (TPMS) DTCS / RTM"
+   ]
+  },
+  {
+   "id": "s165",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 586,
+   "found": [
+    "Brakes / Mechanical - Hydraulic / Brake System - General Information / General Procedures / Front Brake Disc Runout Check",
+    "Brakes / Mechanical - Hydraulic / Brake System - General Information / Specifications / General Specifications",
+    "Suspension / Wheels & Tire System / Wheels And Tires / Diagnosis And Testing / Wheels And Tires / Component Test - Radial Runout / Radial Runout Measurement - Loaded Hunter Road Force\u00ae Method (part 2 of 2)"
+   ]
+  },
+  {
+   "id": "s166",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 481,
+   "found": [
+    "General Information / Map - Exhaust Systems / Exhaust Systems / Mufflers And Resonators",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Engine Control Systems / Illuminated Mil With DTC P0420 (22-2245) (part 2 of 2)",
+    "Engine Mechanical / Exhaust System - 2.3L ECOBOOST (201KW/273PS) / Diagnosis And Testing / Exhaust System / Symptom Chart(s) / Symptom Chart: Symptom Chart - NVH (part 3 of 4)"
+   ]
+  },
+  {
+   "id": "s167",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 500,
+   "found": [
+    "Accessories & Equipment / Communication Devices / MULTIFUNCTION Electronic Modules / Diagnosis And Testing / Body Control Module (BCM) / Pinpoint Tests / Pinpoint Test U : U2005:85",
+    "General Information / DTC Index / Wheels And Tires DTCS / Tire Pressure Monitoring System (TPMS) DTCS / BCM",
+    "Accessories & Equipment / Horns / Diagnosis And Testing / Horn / DTC Chart(s) / DTC Chart: Horn"
+   ]
+  },
+  {
+   "id": "s168",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 505,
+   "found": [
+    "Engine Performance / System / Engine Controls - Pinpoint Test A: No Start Through Pinpoint Test DN: Pressure And Temperature Sensors - (Except Diesel & Hybrid) / Pinpoint Test Dc: Mass Airflow (MAF) Sensor / Test Procedure (part 1 of 9)",
+    "Engine Performance / System / Engine Controls - Powertrain DTC Descriptions (Except Diesel & Hybrid) - Diagnostic Trouble Code (DTC) Chart / Diagnostic Trouble Code (DTC) Charts And Descriptions / Fault Code Index (part 3 of 26)",
+    "Engine Performance / System / Engine Controls - Pinpoint Test A: No Start Through Pinpoint Test DN: Pressure And Temperature Sensors - (Except Diesel & Hybrid) / Pinpoint Test Dc: Mass Airflow (MAF) Sensor / Test Procedure (part 5 of 9)"
+   ]
+  },
+  {
+   "id": "s169",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 489,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Mechanical / Oil Leaks Weeps And Seeps (20-7065) (part 1 of 3)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Mechanical / Oil Leaks Weeps And Seeps (20-7065) (part 2 of 3)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Mechanical / Oil Leaks Weeps And Seeps (20-7065) (part 3 of 3)"
+   ]
+  },
+  {
+   "id": "s170",
+   "set": "synthetic_v1",
+   "type": "tsb",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 562,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Automatic Trans / 10R80 - Illuminated Mil With DTC P163E After Main Control Valve Body Replacement (21-2423) (part 1 of 3)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Automatic Trans / 10R80 - Illuminated Mil With DTC P163E After Main Control Valve Body Replacement (21-2423) (part 2 of 3)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Automatic Trans / 10R80 - Illuminated Mil With DTC P163E After Main Control Valve Body Replacement (21-2423) (part 3 of 3)"
+   ]
+  },
+  {
+   "id": "s171",
+   "set": "synthetic_v1",
+   "type": "tsb",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 608,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Frames, Subframes & Crossmembers / Various Vehicles - Paint And Bumper Concern Analysis (G0000108) (part 4 of 5)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Frames, Subframes & Crossmembers / Various Vehicles - Paint And Bumper Concern Analysis (G0000108) (part 2 of 5)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Frames, Subframes & Crossmembers / Various Vehicles - Paint And Bumper Concern Analysis (G0000108) (part 3 of 5)"
+   ]
+  },
+  {
+   "id": "s172",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 544,
+   "found": [
+    "Labor Times / Suspension / Wheel and Tire Systems / Tire Pressure Sensor / Remove & Replace",
+    "Labor Times / Suspension / Wheel and Tire Systems / Wheel / Remove & Replace",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Engine Control Systems / Illuminated Mil With DTC P0420 (22-2245) (part 2 of 2)"
+   ]
+  },
+  {
+   "id": "s173",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 497,
+   "found": [
+    "Labor Times / Heating, Ventilation & A/C (HVAC) / Manual HVAC System / Evaporator Expansion Valve / Remove & Replace",
+    " / Labor Times (part 7 of 9)",
+    "Heating, Ventilation & A/C (HVAC) / HVAC Control Systems / Climate Control System - General Information (2 Of 2) / Removal And Installation / Climate Control Housing / Removal"
+   ]
+  },
+  {
+   "id": "s174",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 433,
+   "found": [
+    "Labor Times / Accessories and Equipment / Headlights / Headlamp Assembly (Complete) / Remove & Replace",
+    " / Labor Times (part 2 of 9)",
+    "Accessories & Equipment / Exterior Lights / Exterior Lighting (2 Of 2) / General Procedures / Headlamp Adjustment (part 2 of 3)"
+   ]
+  },
+  {
+   "id": "s175",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 438,
+   "found": [
+    "Accessories & Equipment / Anti-Theft Systems / Security Control System (Without Intelligent Key) / DTC/Circuit Diagnosis / DTC P1611: Id Discord, IMMU-ECM / Diagnosis Procedure",
+    "Accessories & Equipment / Anti-Theft Systems / Security Control System (With Intelligent Key) / DTC/Circuit Diagnosis / DTC P1611: Id Discord, IMMU-ECM / Diagnosis Procedure",
+    "Accessories & Equipment / Anti-Theft Systems / Security Control System (With Intelligent Key) / DTC/Circuit Diagnosis / DTC P1611: Id Discord, IMMU-ECM / DTC Logic / DTC Confirmation Procedure"
+   ]
+  },
+  {
+   "id": "s176",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 762,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Campaigns / Automatic Trans / Voluntary Service Campaign 2013-2016 ALTIMA And 2014-2016 Rogue; TCM Reprogramming (NTB16-121) (part 3 of 6)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Automatic Trans / 2011-2015 Rogue And Rogue Select; Reduced Performance Due To CVT Fluid Temperature Protection Logic (NTB16-090) (part 2 of 8)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins (part 11 of 12)"
+   ]
+  },
+  {
+   "id": "s177",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 537,
+   "found": [
+    "Engine Mechanical / Engine Mechanical / Removal And Installation / Oil Seal / Front Oil Seal / Removal And Installation / Removal",
+    "Engine Mechanical / Engine Mechanical / Removal And Installation / Oil Seal / Front Oil Seal / Removal And Installation / Installation",
+    "Transmission / Automatic Trans / Automatic Transmission (CVT) (Diagnostic Trouble Codes (DTCS) P0712-P2815 And R & I) / Removal And Installation / Differential Side Oil Seal / Removal And Installation / Removal"
+   ]
+  },
+  {
+   "id": "s178",
+   "set": "synthetic_v1",
+   "type": "spec",
+   "mode": "hybrid+rerank",
+   "rank": 5,
+   "ms": 458,
+   "found": [
+    "Accessories & Equipment / Communication Devices / LAN System (Can) / System Description / System / Can Communication System / System Description / Can Communication Signal Generation Description (part 1 of 2)",
+    "Engine Performance / System / Engine Control System (Introduction) / System Description / System / Can Communication / System Description",
+    "Transmission / Transfer Case / System Description / System / AWD System / System Description / Signal With Communication Line"
+   ]
+  },
+  {
+   "id": "s179",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 476,
+   "found": [
+    "Accessories & Equipment / Collision/Avoidance / Driver Assistance System (Chassis Control) / Basic Inspection / Diagnosis And Repair Work Flow / Work Flow / Detailed Flow (part 1 of 2)",
+    "Body & Frame / Sun Roof/T-Top/Convertible Top / Basic Inspection / Diagnosis And Repair Workflow / Work Flow / Detailed Flow",
+    "Accessories & Equipment / Collision/Avoidance / Driver Assistance System (Chassis Control) / Basic Inspection / Configuration (Chassis Control Module) / Work Procedure (part 2 of 2)"
+   ]
+  },
+  {
+   "id": "s180",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 462,
+   "found": [
+    "Accessories & Equipment / Anti-Theft Systems / Door & Lock (With Intelligent Key) (Introduction & Diagnostic Trouble Codes (DTCS)) / DTC/Circuit Diagnosis / Power Supply And Ground Circuit / BCM / Diagnosis Procedure",
+    "Accessories & Equipment / Anti-Theft Systems / Door & Lock (With Intelligent Key) (Introduction & Diagnostic Trouble Codes (DTCS)) / DTC/Circuit Diagnosis / Outside Key Antenna (Rear Bumper) / Diagnosis Procedure (part 1 of 2)",
+    "Accessories & Equipment / Anti-Theft Systems / Door & Lock (With Intelligent Key) (Introduction & Diagnostic Trouble Codes (DTCS)) / DTC/Circuit Diagnosis / Outside Key Antenna (Driver Side) / Diagnosis Procedure (part 1 of 2)"
+   ]
+  },
+  {
+   "id": "s181",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 488,
+   "found": [
+    "Accessories & Equipment / Communication Devices / Body Control System (With Intelligent Key System) / Ecu Diagnosis Information / BCM / Reference Value / Physical Values (part 10 of 20)",
+    "Accessories & Equipment / Communication Devices / Body Control System (With Intelligent Key System) / Ecu Diagnosis Information / BCM / Reference Value / Physical Values (part 11 of 20)",
+    "Accessories & Equipment / Communication Devices / Body Control System (With Intelligent Key System) / Ecu Diagnosis Information / BCM / Reference Value / Physical Values (part 12 of 20)"
+   ]
+  },
+  {
+   "id": "s182",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 465,
+   "found": [
+    "Accessories & Equipment / Interior/Illumination Lights / Interior Lighting System / DTC/Circuit Diagnosis / Luggage Room Lamp Circuit / Diagnosis Procedure",
+    "Accessories & Equipment / Interior/Illumination Lights / Interior Lighting System / DTC/Circuit Diagnosis / Interior Room Lamp Power Supply Circuit / Diagnosis Procedure (part 2 of 2)",
+    "Accessories & Equipment / Interior/Illumination Lights / Interior Lighting System / DTC/Circuit Diagnosis / Interior Room Lamp Power Supply Circuit / Component Function Check"
+   ]
+  },
+  {
+   "id": "s183",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 3,
+   "ms": 419,
+   "found": [
+    "Drivelines & Axles / Axle Shafts / Front Axle (AWD) / Removal And Installation / Front Drive Shaft / Removal And Installation (RH) / Inspection After Removal",
+    "Drivelines & Axles / Axle Shafts / Front Axle (AWD) / Removal And Installation / Front Drive Shaft / Removal And Installation (LH) / Inspection After Removal",
+    "Drivelines & Axles / Axle Shafts / Front Axle (AWD) / Removal And Installation / Front Drive Shaft Boot / Wheel Side / Removal And Installation / Inspection After Removal"
+   ]
+  },
+  {
+   "id": "s184",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 5,
+   "ms": 421,
+   "found": [
+    "Accessories & Equipment / Gauges & Instrument Panels / Instrument Panel / Removal And Installation / Instrument Lower Panel LH / Removal And Installation / Removal",
+    "Accessories & Equipment / Anti-Theft Systems / Door & Lock (Without Intelligent Key) / Removal And Installation / Fuel Filler Lid Opener / Fuel Filler Lid Release Cable / Removal And Installation / Removal",
+    "Accessories & Equipment / Anti-Theft Systems / Door & Lock (With Intelligent Key) (Symptom Tests And Component R & I) / Removal And Installation / Fuel Filler Lid Opener / Fuel Filler Lid Release Cable / Removal And Installation / Removal"
+   ]
+  },
+  {
+   "id": "s185",
+   "set": "synthetic_v1",
+   "type": "spec",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 440,
+   "found": [
+    "Accessories & Equipment / Anti-Theft Systems / Security Control System (With Intelligent Key) / System Description / Diagnosis System (BCM) / Intelligent Key / Consult Function (BCM - Intelligent Key) / Data Monitor (part 3 of 3)",
+    "Accessories & Equipment / Communication Devices / Body Control System (With Intelligent Key System) / System Description / Diagnosis System (BCM) / Intelligent Key / Consult Function (BCM - Intelligent Key) / Data Monitor (part 3 of 3)",
+    "Accessories & Equipment / Anti-Theft Systems / Door & Lock (With Intelligent Key) (Introduction & Diagnostic Trouble Codes (DTCS)) / System Description / Diagnosis System (BCM) / Intelligent Key / Consult Function (BCM - Intelligent Key) / Data Monitor (part 3 of 3)"
+   ]
+  },
+  {
+   "id": "s186",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 490,
+   "found": [
+    "Drivelines & Axles / Axle Shafts / Front Axle (AWD) / Removal And Installation / Front Drive Shaft Boot / Wheel Side / Removal And Installation / Inspection After Removal",
+    "General Information / Driveline/Axles / Map - Drive Train & Transmission / Drivetrain And Transmission / CV Joints",
+    "Drivelines & Axles / Axle Shafts / Rear Axle (AWD) / Unit Disassembly And Assembly / Rear Drive Shaft / Disassembly And Assembly / Assembly / Final Drive Side (part 2 of 2)"
+   ]
+  },
+  {
+   "id": "s187",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 488,
+   "found": [
+    "Transmission / Transfer Case / DTC/Circuit Diagnosis / DTC C1204: AWD Solenoid / Diagnosis Procedure / Diagnostic Test (part 2 of 3)",
+    "Transmission / Transfer Case / DTC/Circuit Diagnosis / DTC C1204: AWD Solenoid / Diagnosis Procedure / Diagnostic Test (part 1 of 3)",
+    "Transmission / Transfer Case / DTC/Circuit Diagnosis / DTC C1204: AWD Solenoid / Component Inspection / Diagnostic Test"
+   ]
+  },
+  {
+   "id": "s188",
+   "set": "synthetic_v1",
+   "type": "diagnosis",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 633,
+   "found": [
+    "Engine Performance / System / Engine Control System (Diagnostic Trouble Codes (DTCS) P014C-P0643) / DTC/Circuit Diagnosis / DTC P050A, P050B, P050E: Cold Start Control / DTC Description / DTC Confirmation Procedure",
+    "Engine Performance / System / Engine Control System (Diagnostic Trouble Codes (DTCS) P014C-P0643) / DTC/Circuit Diagnosis / DTC P050A, P050B, P050E: Cold Start Control / Diagnosis Procedure / Diagnostic Test",
+    "Engine Performance / System / Engine Control System (Diagnostic Trouble Codes (DTCS) P014C-P0643) / DTC/Circuit Diagnosis / DTC P050A, P050B, P050E: Cold Start Control / DTC Description / DTC Detection Logic"
+   ]
+  },
+  {
+   "id": "s189",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 638,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Wheels & Tire System / Tire Mounting Information (NTB11-029B) (part 2 of 3)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Wheels & Tire System / Tire Mounting Information (NTB11-029B) (part 3 of 3)",
+    "Maintenance / Procedures / Maintenance / Periodic Maintenance / Chassis Maintenance / Wheels / Adjustment / Wheel Balance Adjustment (part 1 of 2)"
+   ]
+  },
+  {
+   "id": "s190",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 504,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Air Bag, SRS / 2014 - 2016 Rogue; Occupant Classification System Retrofit (NTB17-007C) (part 1 of 6)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Air Bag, SRS / 2014 - 2016 Rogue; Occupant Classification System Retrofit (NTB17-007C) (part 4 of 6)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Air Bag, SRS / 2014 - 2016 Rogue; Occupant Classification System Retrofit (NTB17-007C) (part 2 of 6)"
+   ]
+  },
+  {
+   "id": "s191",
+   "set": "synthetic_v1",
+   "type": "procedure",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 467,
+   "found": [
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Air Bag, SRS / Air Bag Diagnosis Sensor Unit Configuration (NTB16-025) (part 1 of 3)",
+    "Quick Lookups / Technical Bulletins / Technical Service Bulletins / Air Bag, SRS / Air Bag Diagnosis Sensor Unit Configuration (NTB16-025) (part 2 of 3)",
+    "Restraints / Air Bag, SRS / SRS Airbag Control System / Basic Inspection / Inspection And Adjustment / Configuration / Work Procedure / Configuration (part 1 of 2)"
+   ]
+  },
+  {
+   "id": "s192",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 1,
+   "ms": 490,
+   "found": [
+    "Labor Times / Brakes / Mechanical - Hydraulic / Brake System (Complete) / Remove & Replace",
+    "Labor Times / Brakes / Mechanical - Hydraulic / Brake Shoes &/Or Pads / Remove & Replace",
+    "Labor Times / Brakes / Mechanical - Hydraulic / Brake System (Complete) / Inspect"
+   ]
+  },
+  {
+   "id": "s193",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": 2,
+   "ms": 416,
+   "found": [
+    "Labor Times / Engine Mechanical / Mechanical / Timing Chain / Remove & Replace",
+    "Labor Times / Engine Mechanical / Mechanical / Balancer Assembly / Remove & Replace",
+    "Labor Times / Engine Mechanical / Mechanical / Balance Shaft TENSIONER / Remove & Replace"
+   ]
+  },
+  {
+   "id": "s194",
+   "set": "synthetic_v1",
+   "type": "labour",
+   "mode": "hybrid+rerank",
+   "rank": null,
+   "ms": 449,
+   "found": [
+    "Labor Times / Accessories and Equipment / Anti-theft Systems / Door Latch Actuator Cable / Remove & Replace",
+    "Labor Times / Suspension / Front Suspension / Shock &/Or Strut Assembly / Remove & Install or Remove & Replace",
+    "Quick Lookups / Technical Bulletins / Campaigns / Anti-Theft Systems / Voluntary Safety Recall Campaign Door Lock Inspection 2015 SENTRA, Versa Note, And Rogue (NTB15-065) (part 7 of 7)"
+   ]
+  }
+ ]
+}

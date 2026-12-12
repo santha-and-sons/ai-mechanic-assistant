@@ -1,0 +1,70 @@
+<mxfile host="Electron">
+  <diagram id="RSJdk2hr7uSnelEdp8ku" name="Manual Finder MVP">
+    <mxGraphModel grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <UserObject label="Vehicle request&#xa;&lt;b&gt;Toyota RAV4 · 2012 · Australia&lt;/b&gt;" mermaidId="n:vehicle" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=1.5;fillColor=#edf2fa;strokeColor=#8195b4;fontColor=#223650;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Vehicle request&#xa;&lt;b&gt;Toyota RAV4 · 2012 · Australia&lt;/b&gt;" id="2">
+          <mxCell parent="1" style="html=1;whiteSpace=wrap;strokeWidth=1.5;fillColor=#edf2fa;strokeColor=#8195b4;fontColor=#223650;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="73" width="285" x="8" y="117" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;b&gt;Web research agent&lt;/b&gt;&#xa;Search, read forum threads&#xa;and follow attachment links" mermaidId="n:agent" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#e3f3f5;strokeColor=#5c9eaa;fontColor=#204f5a;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="&lt;b&gt;Web research agent&lt;/b&gt;&#xa;Search, read forum threads&#xa;and follow attachment links" id="3">
+          <mxCell parent="1" style="html=1;whiteSpace=wrap;strokeWidth=2;fillColor=#e3f3f5;strokeColor=#5c9eaa;fontColor=#204f5a;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="93" width="261" x="343" y="107" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;b&gt;Likely manual PDFs&lt;/b&gt;&#xa;PDF link + original forum source&#xa;Why it may match; unknowns flagged" mermaidId="n:results" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=1.5;fillColor=#e9f5ee;strokeColor=#6ba589;fontColor=#2c5e45;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="&lt;b&gt;Likely manual PDFs&lt;/b&gt;&#xa;PDF link + original forum source&#xa;Why it may match; unknowns flagged" id="4">
+          <mxCell parent="1" style="html=1;whiteSpace=wrap;strokeWidth=1.5;fillColor=#e9f5ee;strokeColor=#6ba589;fontColor=#2c5e45;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="93" width="328" x="654" y="107" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;b&gt;You review the shortlist&lt;/b&gt;&#xa;Pick a manual for the next step&#xa;No automatic download yet" mermaidId="n:review" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=1.5;fillColor=#e9f5ee;strokeColor=#6ba589;fontColor=#2c5e45;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="&lt;b&gt;You review the shortlist&lt;/b&gt;&#xa;Pick a manual for the next step&#xa;No automatic download yet" id="5">
+          <mxCell parent="1" style="html=1;whiteSpace=wrap;strokeWidth=1.5;fillColor=#e9f5ee;strokeColor=#6ba589;fontColor=#2c5e45;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="93" width="285" x="1032" y="38" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="Saved results&#xa;Local SQLite" mermaidId="n:saved" mermaidBaseStyle="html=1;shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=10;strokeWidth=1;whiteSpace=wrap;fillColor=#f4f5f7;strokeColor=#a7b2c1;fontColor=#46566b;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Saved results&#xa;Local SQLite" id="6">
+          <mxCell parent="1" style="html=1;shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=10;strokeWidth=1;whiteSpace=wrap;fillColor=#f4f5f7;strokeColor=#a7b2c1;fontColor=#46566b;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+            <mxGeometry height="81" width="109" x="1120" y="181" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="" mermaidId="e:vehicle-&gt;agent#0" mermaidBaseStyle="curved=1;startArrow=none;endArrow=block;endSize=7;strokeColor=#64748b;strokeWidth=2;exitX=1;exitY=0.49;entryX=0;entryY=0.49;" mermaidBaseValue="" id="7">
+          <mxCell edge="1" parent="1" source="2" style="curved=1;startArrow=none;endArrow=block;endSize=7;strokeColor=#64748b;strokeWidth=2;exitX=1;exitY=0.49;entryX=0;entryY=0.49;" target="3">
+            <mxGeometry relative="1" as="geometry">
+              <Array as="points" />
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="" mermaidId="e:agent-&gt;results#0" mermaidBaseStyle="curved=1;startArrow=none;endArrow=block;endSize=7;strokeColor=#64748b;strokeWidth=2;exitX=1;exitY=0.49;entryX=0;entryY=0.49;" mermaidBaseValue="" id="8">
+          <mxCell edge="1" parent="1" source="3" style="curved=1;startArrow=none;endArrow=block;endSize=7;strokeColor=#64748b;strokeWidth=2;exitX=1;exitY=0.49;entryX=0;entryY=0.49;" target="4">
+            <mxGeometry relative="1" as="geometry">
+              <Array as="points" />
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="" mermaidId="e:results-&gt;review#0" mermaidBaseStyle="curved=1;startArrow=none;endArrow=block;endSize=7;strokeColor=#64748b;strokeWidth=2;exitX=0.89;exitY=0;entryX=0;entryY=0.51;" mermaidBaseValue="" id="9">
+          <mxCell edge="1" parent="1" source="4" style="curved=1;startArrow=none;endArrow=block;endSize=7;strokeColor=#64748b;strokeWidth=2;exitX=0.89;exitY=0;entryX=0;entryY=0.51;" target="5">
+            <mxGeometry relative="1" as="geometry">
+              <Array as="points">
+                <mxPoint x="1007" y="85" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject label="" mermaidId="e:results-&gt;saved#0" mermaidBaseStyle="curved=1;startArrow=none;endArrow=block;endSize=7;strokeColor=#64748b;strokeWidth=2;exitX=0.89;exitY=1;entryX=0;entryY=0.51;" mermaidBaseValue="" id="10">
+          <mxCell edge="1" parent="1" source="4" style="curved=1;startArrow=none;endArrow=block;endSize=7;strokeColor=#64748b;strokeWidth=2;exitX=0.89;exitY=1;entryX=0;entryY=0.51;" target="6">
+            <mxGeometry relative="1" as="geometry">
+              <Array as="points">
+                <mxPoint x="1007" y="222" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <mxCell id="11" parent="1" style="text;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=18;fontColor=light-dark(#333333,#cccccc);fontFamily=trebuchet ms,verdana,arial,sans-serif;" value="Manual Finder — first working version" vertex="1">
+          <mxGeometry height="25" width="1317" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

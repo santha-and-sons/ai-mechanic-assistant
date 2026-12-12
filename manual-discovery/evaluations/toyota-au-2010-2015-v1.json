@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "suite_id": "toyota-au-2010-2015-v1",
+  "description": "Ten distinct Australian-market Toyota model-year targets within 2010–2015. Discovery-only baseline; vehicle identity references are evaluator metadata, never search hints. RAV4 is a previously explored regression case, not a blind holdout.",
+  "model_id": "Atria-Dawn-Preview",
+  "base_url": "https://api.atria-asi.ai/v1",
+  "budget": {
+    "max_steps": 160,
+    "max_model_calls": 200,
+    "max_searches": 60,
+    "max_pages": 120,
+    "max_seconds": 1800,
+    "request_timeout_seconds": 120,
+    "max_candidates": null,
+    "max_output_tokens": 4096
+  },
+  "policy": {"min_searches": 8, "patience": 4},
+  "search_options": {"results_per_search": 10, "max_result_pages": 3, "country": null, "language": null},
+  "cases": [
+    {
+      "case_id": "toyota-rav4-2012-au",
+      "request": {"make": "Toyota", "model": "RAV4", "year": 2012, "market": "Australia", "engine": "", "notes": "Find workshop/service repair manuals, not just owner's handbooks. PDF, archive collections and HTML repair manuals are all acceptable."},
+      "identity_sources": ["https://pressroom.toyota.com.au/PressRelease?pr-code=af046c8c-f110-47e4-827c-c67e358f15fa"],
+      "cohort_note": "SUV; third generation. Previously investigated in this project, so report as a regression case. No known manual URL is supplied to the agent. Engine is deliberately not enriched."
+    },
+    {
+      "case_id": "toyota-corolla-2010-au",
+      "request": {"make": "Toyota", "model": "Corolla", "year": 2010, "market": "Australia", "engine": "1.8-litre petrol", "notes": "Target is the Ascent sedan. Find workshop/service repair manuals, not just owner's handbooks. PDF, archive collections and HTML repair manuals are all acceptable."},
+      "identity_sources": ["https://pressroom.toyota.com.au/PressRelease?pr-code=08e39004-0356-47da-adeb-59e63e693012"],
+      "cohort_note": "Small sedan. Toyota's June 2010 release distinguishes regular 1.8-litre models from the 2.0-litre Ultima; no engine code is inferred."
+    },
+    {
+      "case_id": "toyota-camry-2012-au",
+      "request": {"make": "Toyota", "model": "Camry", "year": 2012, "market": "Australia", "engine": "petrol, non-hybrid", "notes": "Find workshop/service repair manuals, not just owner's handbooks. PDF, archive collections and HTML repair manuals are all acceptable."},
+      "identity_sources": ["https://www.toyota.com.au/-/media/project/toyota/toyota/explore/sustainability/files/20241217-sustainability-report-2013-v2.pdf?rev=96b54919d7a246e493286c73a7878e1b"],
+      "cohort_note": "Medium sedan. 2012 avoids the late-2011 Australian generation transition. Identity reference reports the seventh generation on sale from late 2011."
+    },
+    {
+      "case_id": "toyota-hilux-2013-au",
+      "request": {"make": "Toyota", "model": "HiLux", "year": 2013, "market": "Australia", "engine": "", "notes": "Find workshop/service repair manuals, not just owner's handbooks. PDF, archive collections and HTML repair manuals are all acceptable."},
+      "identity_sources": ["https://pressroom.toyota.com.au/PressRelease?pr-code=75f71cf8-6650-4eb6-a7d4-e370c6f29ec4"],
+      "cohort_note": "Ute; deliberately broad engine/drive target. A result covering one documented Australian variant may be useful but must not be labelled whole-range coverage."
+    },
+    {
+      "case_id": "toyota-landcruiser-200-2014-au",
+      "request": {"make": "Toyota", "model": "LandCruiser 200", "year": 2014, "market": "Australia", "engine": "V8 twin-turbo diesel", "notes": "Target is the GXL-based Altitude 200 Series. Find workshop/service repair manuals, not just owner's handbooks. PDF, archive collections and HTML repair manuals are all acceptable."},
+      "identity_sources": ["https://pressroom.toyota.com.au/PressRelease?pr-code=7a5b30de-bcef-4a83-bedd-6822fea0551f"],
+      "cohort_note": "Large SUV. Explicit 200 Series excludes 70 Series and Prado; Toyota July 2014 release documents this vehicle variant."
+    },
+    {
+      "case_id": "toyota-prado-2010-au",
+      "request": {"make": "Toyota", "model": "LandCruiser Prado", "year": 2010, "market": "Australia", "engine": "diesel", "notes": "Target is the five-door vehicle. Find workshop/service repair manuals, not just owner's handbooks. PDF, archive collections and HTML repair manuals are all acceptable."},
+      "identity_sources": ["https://www.toyota.com.au/-/media/project/toyota/toyota/explore/sustainability/files/20241217-sustainability-report-2010-v2.pdf?rev=1e3f0dc2b27446ee91b004520181450a", "https://www.toyota-global.com/company/history_of_toyota/75years/vehicle_lineage/car/id60001931/"],
+      "cohort_note": "Prado is a separate vehicle family from LandCruiser 200. Five-door target avoids the separate three-door listing."
+    },
+    {
+      "case_id": "toyota-yaris-2012-au",
+      "request": {"make": "Toyota", "model": "Yaris", "year": 2012, "market": "Australia", "engine": "1.5-litre petrol", "notes": "Target is the YRS five-door hatch. Find workshop/service repair manuals, not just owner's handbooks. PDF, archive collections and HTML repair manuals are all acceptable."},
+      "identity_sources": ["https://pressroom.toyota.com.au/PressKit?pk-code=df43cad5-5598-4cc5-8acf-fda1f897f8cf", "https://www.toyota.com.au/-/media/project/toyota/toyota/explore/sustainability/files/20241217-sustainability-report-2013-v2.pdf?rev=96b54919d7a246e493286c73a7878e1b"],
+      "cohort_note": "Small hatch. Excludes the continuing sedan; October 2011 launch defines the new Australian hatch range."
+    },
+    {
+      "case_id": "toyota-prius-2013-au",
+      "request": {"make": "Toyota", "model": "Prius", "year": 2013, "market": "Australia", "engine": "hybrid", "notes": "Target is the standard five-door Prius, not Prius c, Prius v or a plug-in. Find workshop/service repair manuals, not just owner's handbooks. PDF, archive collections and HTML repair manuals are all acceptable."},
+      "identity_sources": ["https://www.toyota.com.au/-/media/project/toyota/toyota/explore/sustainability/files/20241217-sustainability-report-2014-v2.pdf?rev=dae8186694574b29984613f9ed64e03c", "https://www.toyota.com.au/discover/news/the-end-of-an-era-prius-paves-way-for-next-generation"],
+      "cohort_note": "Hybrid liftback; separate from similarly named Prius c/v families. Engine code not inferred."
+    },
+    {
+      "case_id": "toyota-kluger-2014-au",
+      "request": {"make": "Toyota", "model": "Kluger", "year": 2014, "market": "Australia", "engine": "3.5-litre V6 petrol", "notes": "Target is the third generation introduced in Australia in March 2014, with six-speed automatic. Find workshop/service repair manuals, not just owner's handbooks. PDF, archive collections and HTML repair manuals are all acceptable."},
+      "identity_sources": ["https://pressroom.toyota.com.au/PressRelease?pr-code=f4027367-cafc-4619-8e0a-9b571303c3b8"],
+      "cohort_note": "Medium SUV and regional model naming challenge. No alternative name is seeded in the discovery request."
+    },
+    {
+      "case_id": "toyota-hiace-2015-au",
+      "request": {"make": "Toyota", "model": "HiAce", "year": 2015, "market": "Australia", "engine": "", "notes": "Target is a van, not the commuter bus. Find workshop/service repair manuals, not just owner's handbooks. PDF, archive collections and HTML repair manuals are all acceptable."},
+      "identity_sources": ["https://pressroom.toyota.com.au/vehicles?model=hiace"],
+      "cohort_note": "Commercial van; broad engine/length target. Toyota archive brackets this generation with 2014 and 2016 updates and a 2019 generation change; no specific engine is inferred."
+    }
+  ]
+}

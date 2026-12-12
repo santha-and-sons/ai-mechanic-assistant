@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from ai_mechanic.regcheck import (
@@ -10,7 +11,8 @@ from ai_mechanic.regcheck import (
     lookup_australia,
     normalize_registration,
     vehicle_context,
-    vehicle_manual_scope,
+    manual_vehicle_identity,
+    saved_manual_vehicle,
     vehicle_summary,
 )
 
@@ -87,28 +89,25 @@ class RegCheckTests(unittest.TestCase):
         self.assertIn("Vehicle selected:** Toyota RAV4 — 2012", summary)
         self.assertIn("VIN was not supplied", summary)
 
-    def test_manual_scope_matches_demo_rav4(self):
-        matched, label = vehicle_manual_scope(
+    def test_normalizes_provider_identity(self):
+        identity = manual_vehicle_identity(
             {
                 "CarMake": {"CurrentTextValue": "Toyota"},
                 "CarModel": {"CurrentTextValue": "RAV4"},
                 "RegistrationYear": "2012",
             }
         )
-        self.assertTrue(matched)
-        self.assertEqual(label, "Toyota RAV4 2006-2012")
+        self.assertEqual(identity["make"], "Toyota")
+        self.assertEqual(identity["year"], "2012")
 
-    def test_manual_scope_rejects_other_vehicle(self):
-        matched, _ = vehicle_manual_scope(
-            {
-                "CarMake": {"CurrentTextValue": "Mitsubishi"},
-                "CarModel": {"CurrentTextValue": "Lancer"},
-                "RegistrationYear": "2012",
-            }
-        )
-        self.assertFalse(matched)
+    def test_legacy_vehicle_context(self):
+        identity = saved_manual_vehicle({"selected_vehicle_context": "make: Honda; model: CBR650RA; year: 2021"})
+        self.assertEqual(identity["model"], "CBR650RA")
+        self.assertIsNone(saved_manual_vehicle({}))
 
-    def test_compatible_manual_ids_excludes_groups(self):
+    @patch("ai_mechanic.regcheck.ManualCatalog")
+    def test_compatible_manual_ids_passes_concrete_ids_to_catalog(self, catalog):
+        catalog.return_value.select.return_value = ["file-1"]
         vehicle = {
             "CarMake": {"CurrentTextValue": "Toyota"},
             "CarModel": {"CurrentTextValue": "RAV4"},
@@ -116,9 +115,19 @@ class RegCheckTests(unittest.TestCase):
         }
         ids, _ = compatible_manual_ids(
             vehicle,
-            [("Manual one", "file-1"), ("group", '["file-1"]')],
+            [("RAV4 manual.pdf", "file-1"), ("group", '["file-1"]'),
+             ("CBR650RA-CB650RA (2021-2022).pdf", "honda"),
+             ("Unknown.pdf", "unknown")],
         )
         self.assertEqual(ids, ["file-1"])
+        self.assertEqual(catalog.return_value.select.call_args.args[1], ["file-1", "honda", "unknown"])
+
+    def test_missing_catalog_never_selects_all_files(self):
+        from ai_mechanic.manual_catalog import ManualCatalog
+        vehicle = {"CarMake": "Toyota", "CarModel": "RAV4", "RegistrationYear": "2012"}
+        ids, _ = compatible_manual_ids(vehicle, [("Unknown.pdf", "unknown")],
+                                      catalog=ManualCatalog(Path("/nonexistent/catalog.sqlite3")))
+        self.assertEqual(ids, [])
 
     def test_incompatible_vehicle_has_empty_manual_scope(self):
         vehicle = {
