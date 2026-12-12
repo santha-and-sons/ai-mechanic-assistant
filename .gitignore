@@ -41,3 +41,6 @@ cdk.context.json
 # Eval generation reply cache (re-runs resume from it)
 rag/eval/*.replies.jsonl
 rag/eval/runs/.query_vectors_*.jsonl
+
+# local Claude Code settings (dev-server launch config)
+.claude/
