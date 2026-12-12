@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { AirpodsBar } from '@/components/AirpodsBar';
 import { AnswerText, visible } from '@/components/AnswerText';
 import { Mic, MicHandle } from '@/components/Mic';
 import { PlateLookup, usePlateLookupOn } from '@/components/Plate';
@@ -12,6 +13,7 @@ import { Steps } from '@/components/Steps';
 import { BarIcon, TopBar } from '@/components/TopBar';
 import { Vote } from '@/components/Vote';
 import { Btn, Caps, ErrorText, Field, Loading, Status } from '@/components/ui';
+import { useAirpods, type VoiceAnswer } from '@/lib/airpods';
 import { api, q, streamAsk } from '@/lib/api';
 import { getChat, saveChat } from '@/lib/chats';
 import { pull, useFresh } from '@/lib/fresh';
@@ -23,11 +25,16 @@ type Bot = Extract<Message, { role: 'bot' }>;
 
 export default function Ask() {
   const { ready, vehicle, chatId, newChat } = useApp();
+  const voice = useAirpods();
   return (
     <View style={{ flex: 1, backgroundColor: c.canvas }}>
       <TopBar right={
         <>
           {ready && vehicle ? <Text style={s.veh} numberOfLines={1} maxFontSizeMultiplier={1.3}>{vehicle.label}</Text> : null}
+          {voice.available ? (
+            <BarIcon name={voice.phase === 'off' ? 'headset' : 'headset-mic'} label={voice.phase === 'off' ? 'Start AirPods mode' : 'Stop AirPods mode'}
+                     active={voice.phase !== 'off'} onPress={voice.phase === 'off' ? voice.start : voice.stop} />
+          ) : null}
           <BarIcon name="history" label="Chats" onPress={() => router.push('/history')} />
           {ready ? <BarIcon name="add-comment" label="New chat" onPress={newChat} /> : null}
         </>
@@ -118,6 +125,7 @@ function VehicleStep() {
         <Text style={[t.small, { marginTop: 12 }]}>No vehicle matches. LEMON has US-market models; for others, upload the manual in Upload.</Text>
       ) : null}
     </ScrollView>
+      <AirpodsBar />
       <View style={s.compose}>
         <Field style={[s.input, { minHeight: 42 }]} value={text} onChangeText={setText} placeholder="Vehicle: year, make, model"
                autoCorrect={false} returnKeyType="search" onSubmitEditing={() => search(text)} />
@@ -166,9 +174,9 @@ function Chat() {
     return last && last.role === 'bot' ? [...all.slice(0, i), fn(last)] : all;
   });
 
-  const send = async (question: string) => {
+  const send = async (question: string): Promise<VoiceAnswer> => {
     question = question.trim();
-    if (!question || sending || !vehicle) return;
+    if (!question || sending || !vehicle) return { text: '', error: sending ? 'Still answering the last question.' : 'No question.', sources: [] };
     // Clear the box for good: stop the microphone first (its last words would fill it again), and
     // clear the native field too (an iOS multiline field can keep or restore text, e.g. dictation).
     mic.current?.cancel();
@@ -182,6 +190,7 @@ function Chat() {
     });
     setMsgs((all) => [...all, { role: 'user', text: question }, { role: 'bot', live: true, steps: [], text: '' }]);
     const t0 = Date.now();
+    let result: VoiceAnswer = { text: '', error: 'No answer came back.', sources: [] };
     try {
       await streamAsk({ vehicle_id: vehicle.vehicle_id, question, history: history.slice(-6), registered: vehicle.registered }, (ev) => {
         if (ev.type === 'search') patch((m) => ({ ...m, steps: [...m.steps, { kind: 'search', i: ev.i, query: ev.query, state: 'run' }] }));
@@ -193,6 +202,8 @@ function Chat() {
         else if (ev.type === 'error') throw new Error(ev.error);
         else if (ev.type === 'done') {
           const a = ev.answer;
+          const cited = new Set(a.cited ?? []);
+          result = { text: a.answer, ask: a.ask ?? null, sources: (a.hits ?? []).filter((h) => cited.has(h.n)).map(spoken) };
           showStart.current = true;
           patch((m) => ({ ...m, live: false, text: a.answer, hits: a.hits, cited: a.cited, model: a.model, searches: a.searches,
                           followups: a.followups ?? [], ask: a.ask ?? null, secs: (Date.now() - t0) / 1000 }));
@@ -200,10 +211,22 @@ function Chat() {
       });
     } catch (e) {
       patch((m) => ({ ...m, live: false, error: (e as Error).message }));
+      result = { text: '', error: (e as Error).message, sources: [] };
     } finally {
       setSending(false);
     }
+    return result;
   };
+
+  // AirPods mode asks through this chat, exactly as typing does, and can vote on the latest answer.
+  const voice = useAirpods();
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  const voteRef = useRef<(v: 'up' | 'down') => boolean>(() => false);
+  useEffect(() => {
+    voice.registerChat({ ask: (q) => sendRef.current(q), vote: (v) => voteRef.current(v) });
+    return () => voice.registerChat(null);
+  }, [voice.registerChat]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A failed answer (no connection, Bedrock busy…): ask the same question again without retyping it.
   const retry = () => {
@@ -235,6 +258,13 @@ function Chat() {
       question: q?.role === 'user' ? q.text : '', answer: m.text, history: history.slice(-6), model: m.model ?? '',
       sources: (m.hits ?? []).map((h) => ({ n: h.n, page_key: h.page_key, title: `${h.section} / ${h.title}`, cited: cited.has(h.n) })),
     } }).catch((e: Error) => set({ voteErr: `Could not save your vote: ${e.message}` }));
+  };
+
+  voteRef.current = (v) => {
+    const i = msgs.map((m, j) => (m.role === 'bot' && !m.live && !m.error && !m.ask && m.text ? j : -1)).filter((j) => j >= 0).pop();
+    if (i === undefined) return false;
+    vote(i, v);
+    return true;
   };
 
   const openHit = (m: Bot, n: number) => {
@@ -281,10 +311,11 @@ function Chat() {
           );
         })}
       </ScrollView>
+      <AirpodsBar />
       <View style={s.compose}>
         <Field ref={input} style={s.input} value={text} onChangeText={setText} multiline
                placeholder={msgs.some((m) => m.role === 'user') ? 'Continue the chat' : 'Chat about this vehicle'} />
-        <Mic ref={mic} base="" onText={setText} onDone={(said) => send(said)} />
+        <Mic ref={mic} base="" onText={setText} onDone={(said) => { send(said); }} />
         <Pressable accessibilityRole="button" accessibilityLabel="Send" onPress={() => send(text)} disabled={sending || !text.trim()}
           style={({ pressed }) => [s.send, (sending || !text.trim()) && { backgroundColor: '#9fbfdc' }, pressed && { backgroundColor: c.blueHover }]}>
           <MaterialIcons name="arrow-upward" size={22} color="#fff" />
@@ -301,6 +332,12 @@ function place(h: Pick<Hit, 'section' | 'title'>) {
   const parts = h.section.split(' / ').filter(Boolean);
   while (parts.length > 1 && parts[parts.length - 1].toLowerCase() === own) parts.pop();
   return parts[parts.length - 1] ?? '';
+}
+
+/** A source as it is read out: "Front Axle, Installation". */
+function spoken(h: Pick<Hit, 'section' | 'title'>) {
+  const p = place(h);
+  return p ? `${p}, ${h.title}` : h.title;
 }
 
 function BotMsg({ m, latest, onCite, onSay, onRetry }: {

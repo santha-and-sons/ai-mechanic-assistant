@@ -1,0 +1,7 @@
+{
+  "name": "airpods-mode",
+  "version": "1.0.0",
+  "description": "Hands-free voice session for Mechanic Assistant (AirPods mode)",
+  "main": "index.ts",
+  "private": true
+}

@@ -18,11 +18,12 @@ export function TopBar({ right }: { right?: ReactNode }) {
   );
 }
 
-/** An icon button for the top bar, e.g. New chat. */
-export function BarIcon({ name, label, onPress }: { name: keyof typeof MaterialIcons.glyphMap; label: string; onPress: () => void }) {
+/** An icon button for the top bar, e.g. New chat; `active` shows it switched on (AirPods mode). */
+export function BarIcon({ name, label, onPress, active }:
+  { name: keyof typeof MaterialIcons.glyphMap; label: string; onPress: () => void; active?: boolean }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={8}
-      style={({ pressed }) => [s.icon, pressed && { backgroundColor: '#3a3a3a' }]}>
+      style={({ pressed }) => [s.icon, active && { backgroundColor: c.blue }, pressed && { backgroundColor: '#3a3a3a' }]}>
       <MaterialIcons name={name} size={22} color="#fff" />
     </Pressable>
   );

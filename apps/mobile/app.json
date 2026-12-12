@@ -16,7 +16,10 @@
         "NSCameraUsageDescription": "Mechanic Assistant only uses the camera if you choose to take a photo to upload.",
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
-        }
+        },
+        "UIBackgroundModes": [
+          "audio"
+        ]
       },
       "usesAppleSignIn": true
     },

@@ -4,6 +4,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { Ref, useImperativeHandle, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet } from 'react-native';
 
+import { useAirpods } from '@/lib/airpods';
 import { c } from '@/lib/theme';
 
 export type MicHandle = { cancel: () => void };
@@ -15,6 +16,7 @@ export function Mic({ onText, onDone, base = '', ref }:
   const [on, setOn] = useState(false);
   const mine = useRef(false); // several Mic buttons share the one recogniser
   const heard = useRef('');
+  const voice = useAirpods();
 
   useImperativeHandle(ref, () => ({
     cancel: () => {
@@ -43,6 +45,10 @@ export function Mic({ onText, onDone, base = '', ref }:
   });
 
   const press = async () => {
+    if (voice.phase !== 'off') {   // AirPods mode has the microphone
+      Alert.alert('AirPods mode is on', 'Just say "mechanic" and your question, or stop AirPods mode first.');
+      return;
+    }
     if (on) {
       ExpoSpeechRecognitionModule.stop();
       return;

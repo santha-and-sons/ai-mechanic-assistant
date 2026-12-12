@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SignIn } from '@/components/SignIn';
 import { Loading } from '@/components/ui';
+import { AirpodsProvider } from '@/lib/airpods';
 import { api, loadSettings, NotInvited, onSignedOut, settings, signedIn } from '@/lib/api';
 import { AppState } from '@/lib/state';
 import { c } from '@/lib/theme';
@@ -47,6 +48,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AppState>
+      <AirpodsProvider>
         <StatusBar style="light" />
         <Stack screenOptions={{ headerStyle: { backgroundColor: c.chrome }, headerTintColor: '#fff', contentStyle: { backgroundColor: c.canvas },
                                 headerBackButtonDisplayMode: 'minimal' }}>
@@ -68,7 +70,9 @@ export default function RootLayout() {
               </Pressable>
             ),
           }} />
+          <Stack.Screen name="airpods" options={{ headerShown: false, animation: 'none' }} />
         </Stack>
+      </AirpodsProvider>
       </AppState>
     </SafeAreaProvider>
   );
