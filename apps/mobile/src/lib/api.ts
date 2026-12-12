@@ -1,5 +1,6 @@
 // The Mechanic Assistant API (the same one the web app uses), from the phone.
-// Server address and app password are kept in the device's secure storage.
+// After Sign in with Apple the server's session token is kept in the device's secure storage.
+// Developer mode (simulator, or before Apple sign-in is set up) uses the web app's password instead.
 import Constants from 'expo-constants';
 // Expo's fetch streams response bodies (answers arrive as they are written); React Native's does not.
 import { fetch } from 'expo/fetch';
@@ -8,47 +9,93 @@ import * as SecureStore from 'expo-secure-store';
 import type { ChatEvent, Post } from './types';
 
 // EXPO_PUBLIC_API_URL (e.g. a local dev server) overrides the server in app.json.
-const DEFAULT_URL: string = process.env.EXPO_PUBLIC_API_URL || ((Constants.expoConfig?.extra?.apiUrl as string) ?? '');
+const BASE: string = process.env.EXPO_PUBLIC_API_URL || ((Constants.expoConfig?.extra?.apiUrl as string) ?? '');
 
 // Secure storage exists on phones only; the web preview just forgets.
 const getItem = (k: string) => SecureStore.getItemAsync(k).catch(() => null);
-const setItem = (k: string, v: string) => SecureStore.setItemAsync(k, v).catch(() => undefined);
-let base = DEFAULT_URL;
-let password = '';
+let session = '';
+let devPassword = '';
+let signedOut: (() => void) | undefined;
 
+/** Not signed in, or the sign-in ran out. */
 export class AuthError extends Error {}
+/** Signed in with Apple, but not on the approved list. */
+export class NotInvited extends Error {
+  constructor(public email: string) { super(`${email || 'This Apple ID'} is not approved yet.`); }
+}
 
 export async function loadSettings() {
-  base = (await getItem('server')) || DEFAULT_URL;
-  password = (await getItem('pw')) || '';
-  return { base, password };
+  session = (await getItem('session')) || '';
+  devPassword = (await getItem('devpw')) || '';
+  await SecureStore.deleteItemAsync('pw').catch(() => undefined); // the old password setting, no longer used
+  return { base: BASE, session, devPassword };
 }
 
 export function settings() {
-  return { base, password, defaultUrl: DEFAULT_URL };
+  return { base: BASE, session, devPassword };
 }
 
-export async function saveSettings(server: string, pw: string) {
-  base = server.trim().replace(/\/+$/, '') || DEFAULT_URL;
-  password = pw;
-  await setItem('server', base);
-  await setItem('pw', password);
+export const signedIn = () => !!(session || devPassword);
+
+/** Developer mode: the app password. Empty clears it. */
+export async function setDevPassword(pw: string) {
+  devPassword = pw;
+  if (pw) await SecureStore.setItemAsync('devpw', pw).catch(() => undefined);
+  else await SecureStore.deleteItemAsync('devpw').catch(() => undefined);
 }
 
-const url = (path: string) => base.replace(/\/+$/, '') + path;
-const headers = (extra?: Record<string, string>) => ({
+export async function setSession(token: string) {
+  session = token;
+  if (token) await SecureStore.setItemAsync('session', token).catch(() => undefined);
+  else await SecureStore.deleteItemAsync('session').catch(() => undefined);
+}
+
+/** Called when the server stops taking this phone's sign-in (signed out, expired, removed). */
+export function onSignedOut(fn: () => void) {
+  signedOut = fn;
+}
+
+export async function signOut() {
+  await setSession('');
+  await setDevPassword('');
+  signedOut?.();
+}
+
+const url = (path: string) => BASE.replace(/\/+$/, '') + path;
+const headers = (): Record<string, string> => ({
   'content-type': 'application/json',
-  'x-app-password': password,
-  ...(extra ?? {}),
+  ...(session ? { authorization: `Bearer ${session}` } : devPassword ? { 'x-app-password': devPassword } : {}),
 });
 
+/** Throws AuthError / NotInvited for a sign-in the server will not take (and leaves the app). */
+async function checkAuth(res: Response) {
+  if (res.status !== 401 && res.status !== 403) return;
+  const d = (await res.json().catch(() => ({}))) as { error?: string; not_invited?: boolean; email?: string };
+  if (res.status === 403 && !d.not_invited) throw new Error(d.error || res.statusText);
+  const had = signedIn();
+  if (had) { await setSession(''); await setDevPassword(''); }
+  const err = d.not_invited ? new NotInvited(d.email || '') : new AuthError(d.error || 'Please sign in.');
+  if (had) signedOut?.();
+  throw err;
+}
+
+/** fetch, with "no connection" said in words a person can act on instead of the network library's text. */
+async function send(input: string, init: Parameters<typeof fetch>[1]) {
+  try {
+    return await fetch(input, init);
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw e;
+    throw new Error("Couldn't reach the server. Check your internet connection and try again.");
+  }
+}
+
 export async function api<T>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
-  const res = await fetch(url(path), {
+  const res = await send(url(path), {
     method: opts.method ?? 'GET',
     headers: headers(),
     body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
   });
-  if (res.status === 401) throw new AuthError('The app password is missing or wrong. Set it in More.');
+  await checkAuth(res as unknown as Response);
   const data = await res.json().catch(() => ({ error: res.statusText }));
   if (!res.ok) throw new Error((data as { error?: string }).error || res.statusText);
   return data as T;
@@ -59,8 +106,8 @@ export const q = (params: Record<string, string | number>) =>
 
 /** POST /api/ask/stream: one JSON event per line, delivered as they arrive. */
 export async function streamAsk(body: unknown, onEvent: (ev: ChatEvent) => void): Promise<void> {
-  const res = await fetch(url('/api/ask/stream'), { method: 'POST', headers: headers(), body: JSON.stringify(body) });
-  if (res.status === 401) throw new AuthError('The app password is missing or wrong. Set it in More.');
+  const res = await send(url('/api/ask/stream'), { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+  await checkAuth(res as unknown as Response);
   if (!res.ok || !res.body) {
     const d = await res.json().catch(() => ({ error: res.statusText }));
     throw new Error((d as { error?: string }).error || res.statusText);

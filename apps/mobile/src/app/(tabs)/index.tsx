@@ -3,17 +3,19 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { AnswerText, visible } from '@/components/AnswerText';
-import { Mic } from '@/components/Mic';
+import { Mic, MicHandle } from '@/components/Mic';
+import { PlateLookup, usePlateLookupOn } from '@/components/Plate';
 import { Steps } from '@/components/Steps';
 import { BarIcon, TopBar } from '@/components/TopBar';
 import { Vote } from '@/components/Vote';
 import { Btn, Caps, ErrorText, Field, Loading, Status } from '@/components/ui';
 import { api, q, streamAsk } from '@/lib/api';
-import { getChat, listChats, SavedChat, saveChat } from '@/lib/chats';
-import { Chosen, setReader, useApp } from '@/lib/state';
+import { getChat, saveChat } from '@/lib/chats';
+import { pull, useFresh } from '@/lib/fresh';
+import { setReader, useApp } from '@/lib/state';
 import { c, t } from '@/lib/theme';
 import type { Hit, Message, Vehicle } from '@/lib/types';
 
@@ -25,7 +27,7 @@ export default function Ask() {
     <View style={{ flex: 1, backgroundColor: c.canvas }}>
       <TopBar right={
         <>
-          {ready && vehicle ? <Text style={s.veh} numberOfLines={1}>{vehicle.label}</Text> : null}
+          {ready && vehicle ? <Text style={s.veh} numberOfLines={1} maxFontSizeMultiplier={1.3}>{vehicle.label}</Text> : null}
           <BarIcon name="history" label="Chats" onPress={() => router.push('/history')} />
           {ready ? <BarIcon name="add-comment" label="New chat" onPress={newChat} /> : null}
         </>
@@ -37,7 +39,7 @@ export default function Ask() {
 
 // -- step 1: the vehicle ----------------------------------------------------------------------
 function VehicleStep() {
-  const { recent, vehicle, choose } = useApp();
+  const { choose } = useApp();
   const [text, setText] = useState('');
   const [have, setHave] = useState<Vehicle[]>([]);
   const [more, setMore] = useState<Vehicle[]>([]);
@@ -46,9 +48,7 @@ function VehicleStep() {
   const [err, setErr] = useState('');
   const [catalogueOn, setCatalogueOn] = useState(false);
   const [tick, setTick] = useState(0); // bumped to check again on vehicles being added
-  const [last, setLast] = useState<SavedChat | undefined>();
-
-  useEffect(() => { listChats().then((all) => setLast(all[0])); }, []);
+  const plateOn = usePlateLookupOn();
 
   useEffect(() => {
     api<{ catalogue: boolean }>('/api/config').then((c) => setCatalogueOn(!!c.catalogue)).catch(() => {});
@@ -78,37 +78,23 @@ function VehicleStep() {
     return () => { clearTimeout(id); clearTimeout(again); };
   }, [text, search, tick]);
 
+  // Back on this screen, back in the app, or swiped down: the vehicles' progress again.
+  const fresh = useFresh(async () => {
+    if (await search(text)) setTick((n) => n + 1);  // keep checking until they are added
+  });
+
   const add = async (id: string) => {
     try { await api('/api/catalogue/index', { method: 'POST', body: { vehicle_ids: [id] } }); setTick((n) => n + 1); }
     catch (e) { setErr((e as Error).message); }
   };
 
-  const picks: Chosen[] = [...(vehicle && !recent.some((r) => r.vehicle_id === vehicle.vehicle_id) ? [vehicle] : []), ...recent].slice(0, 5);
+  // Nothing typed: the number plate in the middle. Typing a make and model below takes its place.
+  const showPlate = plateOn && !text.trim();
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
-      <Text style={s.q1}>What vehicle are you working on?</Text>
-      {last ? (
-        <Pressable onPress={() => choose({ vehicle_id: last.vehicle_id, label: last.label }, last.id)} style={s.cont}>
-          <MaterialIcons name="chat-bubble-outline" size={18} color={c.blue} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: c.blue, fontWeight: '700', fontSize: 13 }}>Continue last chat</Text>
-            <Text style={t.small} numberOfLines={1}>{last.label} · {last.title}</Text>
-          </View>
-        </Pressable>
-      ) : null}
-      {picks.length ? (
-        <View style={s.recent}>
-          {picks.map((r) => (
-            <Pressable key={r.vehicle_id} onPress={() => choose(r)} style={s.recentBtn}>
-              <Text style={s.recentText}>{r.label}</Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
-      <View style={s.searchRow}>
-        <Field style={{ flex: 1 }} value={text} onChangeText={setText} placeholder="Year, make and model, e.g. 2017 CR-V" autoCorrect={false} returnKeyType="search" />
-        <Mic onText={setText} />
-      </View>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={showPlate ? s.middle : { padding: 16 }} keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="interactive" refreshControl={pull(fresh)}>
+      {showPlate ? <PlateLookup onPick={choose} /> : null}
       {busy && !have.length && !more.length ? <Loading /> : null}
       <ErrorText>{err}</ErrorText>
       {have.length ? <Caps style={s.sect}>In the app</Caps> : null}
@@ -132,6 +118,18 @@ function VehicleStep() {
         <Text style={[t.small, { marginTop: 12 }]}>No vehicle matches. LEMON has US-market models; for others, upload the manual in Upload.</Text>
       ) : null}
     </ScrollView>
+      <View style={s.compose}>
+        <Field style={[s.input, { minHeight: 42 }]} value={text} onChangeText={setText} placeholder="Vehicle: year, make, model"
+               autoCorrect={false} returnKeyType="search" onSubmitEditing={() => search(text)} />
+        <Mic onText={setText} />
+        {text.trim() ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Search" onPress={() => { Keyboard.dismiss(); search(text); }}
+            style={({ pressed }) => [s.send, pressed && { backgroundColor: c.blueHover }]}>
+            <MaterialIcons name="arrow-upward" size={22} color="#fff" />
+          </Pressable>
+        ) : null}
+      </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -139,17 +137,20 @@ function VehicleStep() {
 // Each chat is kept on the phone (lib/chats.ts), so it can be carried on from Chats or Continue.
 function Chat() {
   const { vehicle, chatId } = useApp();
-  const [msgs, setMsgs] = useState<Message[]>([]);
+  const [msgs, setMsgs] = useState<Message[]>(() => (vehicle?.note ? [{ role: 'note', text: vehicle.note }] : []));
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  const input = useRef<TextInput>(null);
+  const mic = useRef<MicHandle>(null);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const answerTop = useRef(0);       // where the newest answer starts, to show its beginning when done
   const showStart = useRef(false);
+  const reopened = useRef(false);    // a saved chat just opened: show it where it was left, at the newest answer
 
   const opened = useRef<Message[] | null>(null);  // as reopened: saving that again would only change its date
   useEffect(() => {   // reopening a chat: what was said
     if (chatId) getChat(chatId).then((ch) => {
-      if (ch) { opened.current = ch.msgs.filter((m) => m.role !== 'note'); setMsgs(opened.current); }
+      if (ch) { opened.current = ch.msgs.filter((m) => m.role !== 'note'); reopened.current = true; setMsgs(opened.current); }
     });
   }, [chatId]);
 
@@ -168,7 +169,10 @@ function Chat() {
   const send = async (question: string) => {
     question = question.trim();
     if (!question || sending || !vehicle) return;
-    setText(''); setSending(true);
+    // Clear the box for good: stop the microphone first (its last words would fill it again), and
+    // clear the native field too (an iOS multiline field can keep or restore text, e.g. dictation).
+    mic.current?.cancel();
+    setText(''); input.current?.clear(); setSending(true);
     // Earlier answered exchanges go back to the server (it keeps no chat state), text only.
     const history: { role: string; text: string }[] = [];
     msgs.forEach((m, i) => {
@@ -179,7 +183,7 @@ function Chat() {
     setMsgs((all) => [...all, { role: 'user', text: question }, { role: 'bot', live: true, steps: [], text: '' }]);
     const t0 = Date.now();
     try {
-      await streamAsk({ vehicle_id: vehicle.vehicle_id, question, history: history.slice(-6) }, (ev) => {
+      await streamAsk({ vehicle_id: vehicle.vehicle_id, question, history: history.slice(-6), registered: vehicle.registered }, (ev) => {
         if (ev.type === 'search') patch((m) => ({ ...m, steps: [...m.steps, { kind: 'search', i: ev.i, query: ev.query, state: 'run' }] }));
         else if (ev.type === 'found') patch((m) => ({ ...m, steps: m.steps.map((st) => st.kind === 'search' && st.i === ev.i ? { ...st, state: 'done', new: ev.new, pages: ev.pages } : st) }));
         else if (ev.type === 'skip') patch((m) => ({ ...m, steps: [...m.steps, { kind: 'skip', query: ev.query, reason: ev.reason }] }));
@@ -199,6 +203,14 @@ function Chat() {
     } finally {
       setSending(false);
     }
+  };
+
+  // A failed answer (no connection, Bedrock busy…): ask the same question again without retyping it.
+  const retry = () => {
+    const q = msgs[msgs.length - 2];
+    if (q?.role !== 'user' || sending) return;
+    setMsgs((all) => all.slice(0, -2));
+    send(q.text);
   };
 
   // A thumbs up / down on answer i (a thumbs down then offers a note: comment undefined = not written yet).
@@ -255,17 +267,24 @@ function Chat() {
           );
           const latest = i === msgs.length - 1;
           return (
-            <View key={i} onLayout={latest ? (e) => { answerTop.current = e.nativeEvent.layout.y; } : undefined}>
-              <BotMsg m={m} latest={latest} onCite={(n) => openHit(m, n)} onSay={send} />
+            <View key={i} onLayout={latest ? (e) => {
+              answerTop.current = e.nativeEvent.layout.y;
+              if (reopened.current) {   // measured only now, so scroll from here rather than on content size
+                reopened.current = false;
+                const y = Math.max(0, answerTop.current - 8);
+                requestAnimationFrame(() => scroll.current?.scrollTo({ y, animated: false }));
+              }
+            } : undefined}>
+              <BotMsg m={m} latest={latest} onCite={(n) => openHit(m, n)} onSay={send} onRetry={retry} />
               {!m.live && !m.error && !m.ask && m.text ? <Vote m={m} onVote={(v, note) => vote(i, v, note)} /> : null}
             </View>
           );
         })}
       </ScrollView>
       <View style={s.compose}>
-        <Field style={s.input} value={text} onChangeText={setText} multiline
+        <Field ref={input} style={s.input} value={text} onChangeText={setText} multiline
                placeholder={msgs.some((m) => m.role === 'user') ? 'Continue the chat' : 'Chat about this vehicle'} />
-        <Mic base="" onText={setText} onDone={(said) => send(said)} />
+        <Mic ref={mic} base="" onText={setText} onDone={(said) => send(said)} />
         <Pressable accessibilityRole="button" accessibilityLabel="Send" onPress={() => send(text)} disabled={sending || !text.trim()}
           style={({ pressed }) => [s.send, (sending || !text.trim()) && { backgroundColor: '#9fbfdc' }, pressed && { backgroundColor: c.blueHover }]}>
           <MaterialIcons name="arrow-upward" size={22} color="#fff" />
@@ -275,14 +294,30 @@ function Chat() {
   );
 }
 
-function BotMsg({ m, latest, onCite, onSay }: { m: Bot; latest: boolean; onCite: (n: number) => void; onSay: (q: string) => void }) {
+/** The nearest folder that says more than the page's own title: "Rear Brake Flexible Hose" for an
+ *  "Installation" page filed under …/Rear Brake Flexible Hose/Installation, so same-titled sources differ. */
+function place(h: Pick<Hit, 'section' | 'title'>) {
+  const own = h.title.replace(/\s*\(part \d+ of \d+\)$/i, '').toLowerCase();
+  const parts = h.section.split(' / ').filter(Boolean);
+  while (parts.length > 1 && parts[parts.length - 1].toLowerCase() === own) parts.pop();
+  return parts[parts.length - 1] ?? '';
+}
+
+function BotMsg({ m, latest, onCite, onSay, onRetry }: {
+  m: Bot; latest: boolean; onCite: (n: number) => void; onSay: (q: string) => void; onRetry: () => void;
+}) {
   const cited = new Set(m.cited ?? []);
   const hits = m.hits ?? [];
   const main = cited.size ? hits.filter((h) => cited.has(h.n)) : hits;
   return (
     <View style={s.msg}>
       <Steps m={m} onPage={onCite} />
-      {m.error ? <ErrorText>{m.error}</ErrorText> : <AnswerText text={m.live ? visible(m.text) : m.text} onCite={onCite} caret={m.live && !!m.text} />}
+      {m.error ? (
+        <View style={{ alignItems: 'flex-start' }}>
+          <ErrorText>{m.error}</ErrorText>
+          {latest ? <Btn ghost title="Try again" onPress={onRetry} /> : null}
+        </View>
+      ) : <AnswerText text={m.live ? visible(m.text) : m.text} onCite={onCite} caret={m.live && !!m.text} />}
       {latest && !m.live && m.ask?.options.length ? (
         <View style={s.wrap}>
           {m.ask.options.map((o) => <Pressable key={o} onPress={() => onSay(o)} style={s.choice}><Text style={s.choiceText}>{o}</Text></Pressable>)}
@@ -302,7 +337,7 @@ function BotMsg({ m, latest, onCite, onSay }: { m: Bot; latest: boolean; onCite:
             <Pressable key={h.n} onPress={() => onCite(h.n)} style={s.srcRow}>
               <Text style={s.srcN}> {h.n} </Text>
               <Text style={[t.small, { flex: 1, color: c.text }]} numberOfLines={2}>
-                {h.section.split(' / ').slice(-1)[0]} / <Text style={{ fontWeight: '700' }}>{h.title}</Text>
+                {place(h)} / <Text style={{ fontWeight: '700' }}>{h.title}</Text>
               </Text>
             </Pressable>
           ))}
@@ -313,16 +348,10 @@ function BotMsg({ m, latest, onCite, onSay }: { m: Bot; latest: boolean; onCite:
 }
 
 const s = StyleSheet.create({
-  q1: { fontSize: 20, color: c.text, marginTop: 4, marginBottom: 12 },
-  recent: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
-  recentBtn: { borderWidth: 1, borderColor: c.line, backgroundColor: '#fff', paddingHorizontal: 10, paddingVertical: 7 },
-  recentText: { fontSize: 13, color: c.text },
-  searchRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   sect: { marginTop: 18, marginBottom: 4 },
   res: { paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line },
   resRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   veh: { color: '#bdbdbd', fontSize: 12, flexShrink: 1, marginRight: 4 },
-  cont: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: c.blue, padding: 10, marginBottom: 10 },
   empty: { ...t.small, textAlign: 'center', marginTop: 24, marginHorizontal: 24 },
   note: { backgroundColor: c.warnBg, color: c.warn, padding: 8, fontSize: 13, marginBottom: 8 },
   msg: { marginBottom: 16 },
@@ -336,5 +365,6 @@ const s = StyleSheet.create({
   srcN: { color: '#fff', backgroundColor: c.blue, fontSize: 12, fontWeight: '700' },
   compose: { flexDirection: 'row', gap: 8, alignItems: 'flex-end', padding: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line, backgroundColor: '#fff' },
   input: { flex: 1, maxHeight: 120, minHeight: 42, paddingTop: 11, paddingBottom: 11 },
+  middle: { flexGrow: 1, justifyContent: 'center', padding: 16, paddingBottom: 60 },
   send: { width: 42, height: 42, backgroundColor: c.blue, alignItems: 'center', justifyContent: 'center' },
 });

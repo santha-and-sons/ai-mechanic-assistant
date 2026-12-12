@@ -26,15 +26,22 @@
     POST /api/feedback?client=web {id, vote: up|down, comment?, vehicle_id, vehicle, question, answer,
                                    history?, sources?, model?}   a thumbs up/down on an answer (feedback.py)
 
-Every /api call needs header `x-app-password` matching the SecureString parameter named
-by APP_PASSWORD_PARAM. Environment:
+Signing in (see auth.py):
+    POST /api/auth/apple {identity_token, name?} -> {token, email, name}; 403 {not_invited, email}
+    GET  /api/me                         who the session token belongs to
+
+Every other /api call needs either `authorization: Bearer <session token>` (the phone app, after
+Sign in with Apple; cookie app_session for <img> tags) or header `x-app-password` matching the
+SecureString parameter named by APP_PASSWORD_PARAM (the web page). Environment:
     DB_URI               s3://bucket/indexes/<slice>
     LEMON_PAGES          s3://bucket/raw/lemon-manuals/lemon/pages.mtbl
     LEMON_IMAGES         s3://bucket/raw/lemon-manuals/lemon/images.mtbl
     MECHANIC_MTBL_INDEX_S3   s3://bucket/indexes/mtbl-index/ (pre-parsed MTBL indexes, faster cold start)
     APP_PASSWORD_PARAM   /mechanic/app-password
+    SESSION_SECRET_PARAM, ALLOWED_USERS_PARAM, APPLE_AUDIENCES   Sign in with Apple (see auth.py)
     CHAT_MODEL_ID, EMBED_MODEL_ID   Bedrock model ids (see ask.py, embed.py)
     REGO_LOOKUP          "on" to allow paid plate lookups (see rego.py)
+    REGO_PROVIDER, PLATEAPI_KEY_PARAM, REGCHECK_USERNAME_PARAM   which lookup service, and its key
     UPLOAD_BUCKET, UPLOAD_QUEUE_URL   manual uploads (off when the queue is not set)
 """
 
@@ -132,8 +139,18 @@ def catalogue_on() -> bool:
     return uploads_on() and bool(os.environ.get("CATALOGUE_URI"))
 
 
-@lru_cache(maxsize=1)
+_catalogue_lock = threading.Lock()
+
+
 def catalogue():
+    """The LEMON catalogue (~280k vehicles, ~10 s to fetch and index on a new container). The lock makes a
+    search that arrives while the start-up warm-up is loading it wait for that copy instead of loading another."""
+    with _catalogue_lock:
+        return _load_catalogue()
+
+
+@lru_cache(maxsize=1)
+def _load_catalogue():
     from ..catalogue import Catalogue
 
     return Catalogue.load(os.environ["CATALOGUE_URI"])
@@ -201,7 +218,10 @@ def upload_article(vehicle_id: str, key: str) -> dict:
 
 def _body(event: dict) -> dict:
     raw = event.get("body") or "{}"
-    return json.loads(base64.b64decode(raw) if event.get("isBase64Encoded") else raw)
+    body = json.loads(base64.b64decode(raw) if event.get("isBase64Encoded") else raw)
+    if not isinstance(body, dict):  # e.g. a JSON list: a 400 (ValueError), not a crash further on
+        raise ValueError("request body must be a JSON object")  # noqa: TRY004 - ValueError is what becomes a 400
+    return body
 
 
 def _cookie(headers: dict, name: str) -> str:
@@ -217,6 +237,9 @@ def _cookie(headers: dict, name: str) -> str:
 @lru_cache(maxsize=1)
 def password() -> str:
     import boto3
+
+    if os.environ.get("APP_PASSWORD") and not os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+        return os.environ["APP_PASSWORD"]  # local dev server only
 
     name = os.environ["APP_PASSWORD_PARAM"]
     return boto3.client("ssm").get_parameter(Name=name, WithDecryption=True)["Parameter"]["Value"]
@@ -242,6 +265,12 @@ def _prewarm(fn):
 _warming = []
 if os.environ.get("AWS_LAMBDA_FUNCTION_NAME") and os.environ.get("DB_URI"):
     _warming = [_prewarm(engine)] + ([_prewarm(password)] if os.environ.get("APP_PASSWORD_PARAM") else [])
+    if os.environ.get("SESSION_SECRET_PARAM"):
+        from .. import auth as _auth
+
+        _warming += [_prewarm(_auth._secret), _prewarm(_auth.approved)]
+    if catalogue_on():  # after the index is open, so it doesn't slow the first question on this container
+        _warming.append(_prewarm(lambda first=_warming[0]: (first.join(), catalogue())))
     for _t in _warming:
         _t.start()
 
@@ -278,6 +307,25 @@ def _handle(event):
     # Lambda Function URLs put cookies in event["cookies"], not the headers.
     if event.get("cookies") and "cookie" not in headers:
         headers["cookie"] = "; ".join(event["cookies"])
+    if path == "/api/auth/apple" and method == "POST":
+        return sign_in_apple(event)
+    auth_header = headers.get("authorization", "")
+    session = auth_header[7:].strip() if auth_header[:7].lower() == "bearer " else _cookie(headers, "app_session")
+    if session:
+        from .. import auth
+
+        try:
+            user = auth.session_user(session)
+        except auth.NotInvited as e:
+            return respond(403, {"error": str(e), "not_invited": True, "email": e.email})
+        except auth.AuthError as e:
+            return respond(401, {"error": str(e)})
+        print(f"user {user.get('email') or user.get('sub', '')[:12]} {method} {path}", flush=True)
+        if path == "/api/me":
+            return respond(200, {k: user.get(k, "") for k in ("email", "name")})
+        return route(method, path, params, event)
+    if path == "/api/me":
+        return respond(401, {"error": "Please sign in."})
     if not os.environ.get("APP_PASSWORD_PARAM"):  # password switched off (MechanicApp context appPassword=off)
         return route(method, path, params, event)
     given = headers.get("x-app-password") or _cookie(headers, "app_pw")  # cookie lets <img> tags load
@@ -293,6 +341,21 @@ def _handle(event):
     if not hmac.compare_digest(given.encode(), expected.encode()):
         return respond(401, {"error": "wrong password"})
     return route(method, path, params, event)
+
+
+def sign_in_apple(event) -> dict:
+    from .. import auth
+
+    try:
+        out = auth.sign_in_apple(_body(event), upload_store() if feedback_on() else None)
+    except auth.NotInvited as e:
+        return respond(403, {"error": str(e), "not_invited": True, "email": e.email})
+    except auth.AuthError as e:
+        return respond(401, {"error": str(e)})
+    except ValueError as e:  # body not JSON
+        return respond(400, {"error": str(e)})
+    print(f"signed in {out['email']}", flush=True)
+    return respond(200, out)
 
 
 def route(method: str, path: str, params: dict, event: dict) -> dict:
@@ -329,13 +392,12 @@ def route(method: str, path: str, params: dict, event: dict) -> dict:
 
             if not rego.enabled():  # each lookup costs money; refuse rather than spend
                 return respond(404, {"error": "Registration lookup is switched off."})
-            raw = event.get("body") or "{}"
-            body = json.loads(base64.b64decode(raw) if event.get("isBase64Encoded") else raw)
+            body = _body(event)
             try:
                 found = rego.lookup(str(body.get("plate") or ""), str(body.get("state") or ""))
             except rego.RegoError as e:
                 return respond(422, {"error": str(e)})
-            rows = engine().vehicles_for(rego.candidate_makes(found), found.get("year") or "")
+            rows = engine().vehicles_for(rego.candidate_makes(found), rego.candidate_years(found))
             return respond(200, {"vehicle": found, "manuals": rego.match(found, rows)})
         if path == "/api/index" and method == "GET":
             return respond(200, engine().index_info())
@@ -348,8 +410,9 @@ def route(method: str, path: str, params: dict, event: dict) -> dict:
             from dataclasses import asdict
             return respond(200, {"hits": [asdict(h) for h in hits]})
         if path in ("/api/ask", "/api/ask/stream") and method == "POST":
-            raw = event.get("body") or "{}"
-            body = json.loads(base64.b64decode(raw) if event.get("isBase64Encoded") else raw)
+            body = _body(event)
+            if not isinstance(body.get("question") or "", str):
+                return respond(400, {"error": "question must be text"})
             question = (body.get("question") or "").strip()[:1000]
             if not question:
                 return respond(400, {"error": "empty question"})

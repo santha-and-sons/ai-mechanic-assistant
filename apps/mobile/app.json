@@ -12,10 +12,13 @@
       "bundleIdentifier": "com.pradeepsanbuilds.mechanic",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryUsageDescription": "Mechanic Assistant only opens your photos if you choose a file to upload.",
+        "NSCameraUsageDescription": "Mechanic Assistant only uses the camera if you choose to take a photo to upload.",
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         }
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "package": "com.mechanicassistant.app",
@@ -40,7 +43,8 @@
           ]
         }
       ],
-      "expo-font"
+      "expo-font",
+      "expo-apple-authentication"
     ],
     "extra": {
       "apiUrl": "https://uuh7l2ygtlpatgzao4jqhcnswq0rmamw.lambda-url.ap-southeast-2.on.aws"

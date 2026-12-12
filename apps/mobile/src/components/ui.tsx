@@ -1,5 +1,5 @@
 // Small shared pieces in the web app's flat, square style.
-import { ReactNode } from 'react';
+import { ReactNode, Ref } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
 
 import { c, t } from '@/lib/theme';
@@ -23,7 +23,7 @@ export function Btn({ title, onPress, ghost, boxed, disabled, small }: {
   );
 }
 
-export function Field(props: TextInputProps) {
+export function Field(props: TextInputProps & { ref?: Ref<TextInput> }) {
   // No AutoFill suggestions unless a field asks for them (the password field does).
   return <TextInput placeholderTextColor={c.muted} autoComplete="off" textContentType="none" {...props} style={[s.field, props.style]} />;
 }
@@ -61,7 +61,8 @@ export function Header({ title, sub, right }: { title: string; sub?: string; rig
   return (
     <View style={s.header}>
       <View style={{ flex: 1 }}>
-        <Text style={t.h1}>{title}</Text>
+        {/* Already large: with the biggest text sizes it would break mid-word ("vehicle / s"). */}
+        <Text style={t.h1} maxFontSizeMultiplier={1.4} numberOfLines={1} adjustsFontSizeToFit>{title}</Text>
         {sub ? <Text style={[t.small, { marginTop: 2 }]}>{sub}</Text> : null}
       </View>
       {right}
@@ -75,7 +76,8 @@ const s = StyleSheet.create({
   ghost: { paddingVertical: 6, paddingHorizontal: 6 },
   boxed: { borderWidth: 1, borderColor: c.blue, backgroundColor: '#fff', paddingVertical: 8, paddingHorizontal: 14 },
   ghostText: { color: c.blue, fontSize: 12, letterSpacing: 0.8, textTransform: 'uppercase', fontWeight: '600' },
-  field: { borderWidth: 1, borderColor: c.line, backgroundColor: '#fff', paddingHorizontal: 10, paddingVertical: 9, fontSize: 15, color: c.text },
+  // letterSpacing 0 spelled out: iOS reuses text boxes, and one that was the plate box keeps its wide spacing otherwise.
+  field: { borderWidth: 1, borderColor: c.line, backgroundColor: '#fff', paddingHorizontal: 10, paddingVertical: 9, fontSize: 15, color: c.text, letterSpacing: 0 },
   row: { paddingVertical: 12, paddingHorizontal: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line, backgroundColor: '#fff' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, gap: 8 },
 });

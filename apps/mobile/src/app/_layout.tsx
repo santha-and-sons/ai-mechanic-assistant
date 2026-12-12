@@ -6,25 +6,30 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SignIn } from '@/components/SignIn';
 import { Loading } from '@/components/ui';
-import { api, AuthError, loadSettings } from '@/lib/api';
+import { api, loadSettings, NotInvited, onSignedOut, settings, signedIn } from '@/lib/api';
 import { AppState } from '@/lib/state';
 import { c } from '@/lib/theme';
 
 export default function RootLayout() {
-  // 'checking' until we know whether the server takes our password; 'signin' asks for it.
+  // 'checking' until we know whether the server takes this phone's sign-in; 'signin' asks for one.
   const [stage, setStage] = useState<'checking' | 'signin' | 'ready'>('checking');
+  const [waiting, setWaiting] = useState(''); // signed in with Apple but not approved yet: their email
 
   const check = useCallback(async () => {
+    if (!signedIn()) { setStage('signin'); return; }
     try {
-      await api('/api/config');
+      await api(settings().session ? '/api/me' : '/api/config');
+      setWaiting('');
       setStage('ready');
     } catch (e) {
-      // Wrong or missing password: ask for it. Anything else (offline...) shows up on the screens.
-      setStage(e instanceof AuthError ? 'signin' : 'ready');
+      // Not signed in (api.ts has cleared the session): ask again. Offline etc. shows on the screens.
+      if (e instanceof NotInvited) setWaiting(e.email);
+      setStage(signedIn() ? 'ready' : 'signin');
     }
   }, []);
 
   useEffect(() => {
+    onSignedOut(() => setStage('signin'));
     loadSettings().finally(check);
   }, [check]);
 
@@ -35,7 +40,7 @@ export default function RootLayout() {
     return (
       <SafeAreaProvider>
         <StatusBar style="light" />
-        <SignIn onDone={check} />
+        <SignIn onDone={check} waiting={waiting} />
       </SafeAreaProvider>
     );
   }
@@ -51,7 +56,7 @@ export default function RootLayout() {
             presentation: 'modal', title: 'Chats',
             headerRight: () => (
               <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={10}>
-                <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>Done</Text>
+                <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }} maxFontSizeMultiplier={1.3}>Done</Text>
               </Pressable>
             ),
           }} />
@@ -59,7 +64,7 @@ export default function RootLayout() {
             presentation: 'modal', title: 'Manual',
             headerRight: () => (
               <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={10}>
-                <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>Done</Text>
+                <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }} maxFontSizeMultiplier={1.3}>Done</Text>
               </Pressable>
             ),
           }} />

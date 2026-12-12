@@ -250,5 +250,14 @@ class ChatTest(unittest.TestCase):
         self.assertEqual(len(a.hits), 2)
 
 
+class TurnTextTest(unittest.TestCase):
+    def test_engine_note_only_when_the_label_names_no_engine(self):
+        note = "don't say the engine"
+        self.assertIn(note, ask._turn_text({"label": "2017 Honda CR-V EX, AWD"}, "oil capacity"))
+        self.assertNotIn(note, ask._turn_text({"label": "2012 Toyota RAV4 Base, 2.5L Eng VIN F, AWD"}, "oil capacity"))
+        # An Australian registration already says what the engine is.
+        self.assertNotIn(note, ask._turn_text({"label": "2017 Honda CR-V EX, AWD"}, "oil capacity", registered="2017 Honda CR-V, engine 1.5L"))
+
+
 if __name__ == "__main__":
     unittest.main()

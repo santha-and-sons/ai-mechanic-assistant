@@ -1,16 +1,30 @@
 // Voice input: iOS/Android speech recognition (en-AU), with words shown as they are heard.
 import { MaterialIcons } from '@expo/vector-icons';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
-import { useRef, useState } from 'react';
+import { Ref, useImperativeHandle, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet } from 'react-native';
 
 import { c } from '@/lib/theme';
 
-/** onText: what has been heard so far (replaces the text); onDone: they stopped talking. */
-export function Mic({ onText, onDone, base = '' }: { onText: (t: string) => void; onDone?: (t: string) => void; base?: string }) {
+export type MicHandle = { cancel: () => void };
+
+/** onText: what has been heard so far (replaces the text); onDone: they stopped talking.
+ *  ref.cancel(): stop listening and drop anything still to come (the question was sent already). */
+export function Mic({ onText, onDone, base = '', ref }:
+  { onText: (t: string) => void; onDone?: (t: string) => void; base?: string; ref?: Ref<MicHandle> }) {
   const [on, setOn] = useState(false);
   const mine = useRef(false); // several Mic buttons share the one recogniser
   const heard = useRef('');
+
+  useImperativeHandle(ref, () => ({
+    cancel: () => {
+      if (!mine.current) return;
+      mine.current = false; // later 'result' / 'end' events are not ours any more: no refill, no second send
+      heard.current = '';
+      setOn(false);
+      ExpoSpeechRecognitionModule.abort();
+    },
+  }), []);
 
   useSpeechRecognitionEvent('result', (e) => {
     if (!mine.current) return;

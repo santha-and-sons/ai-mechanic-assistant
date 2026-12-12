@@ -2,7 +2,8 @@
 
 Triggered by the uploads SQS FIFO queue (one message group, batch size 1), so only one job
 writes to the index at once. Job body: {"upload_id": "...", "action": "process" | "delete"}, or
-{"action": "vehicle", "vehicle_id": "..."} to add a LEMON vehicle from the catalogue
+{"upload_id": "...", "action": "pages"} (page pictures for the reader, see
+uploads.render_pages), or {"action": "vehicle", "vehicle_id": "..."} to add a LEMON vehicle from the catalogue
 (catalogue.py; also needs CATALOGUE_URI, LEMON_PAGES, VECTOR_STORE).
 Environment: DB_URI (the live index), UPLOAD_BUCKET, UPLOAD_QUEUE_URL, EMBED_MODEL_ID, EMBED_REGION,
 CHAT_MODEL_ID (names the vehicle from the PDF, see identify.py).
@@ -64,14 +65,30 @@ def handler(event, context):
         if action == "delete":
             uploads.delete(store, upload_id, os.environ["DB_URI"])
             continue
+        time_left = lambda: context.get_remaining_time_in_millis() / 1000
+        if action == "pages":
+            draw_pages(store, upload_id, time_left)
+            continue
         from ..catalogue import PacedEmbedder
 
         try:
-            uploads.process(store, upload_id, os.environ["DB_URI"], embed=PacedEmbedder.for_regions(),
+            meta = uploads.process(store, upload_id, os.environ["DB_URI"], embed=PacedEmbedder.for_regions(),
                             textract=boto3.client("textract"), workdir=Path("/tmp"),
-                            time_left=lambda: context.get_remaining_time_in_millis() / 1000,
+                            time_left=time_left,
                             chat_client=boto3.client("bedrock-runtime", region_name=CHAT_REGION),
                             chat_model=CHAT_MODEL_ID, vector_store=os.environ.get("VECTOR_STORE", ""))
         except uploads.Resume:  # a long job: carry on in a fresh invocation
             uploads.send(boto3.client("sqs"), os.environ["UPLOAD_QUEUE_URL"], job)
+            continue
+        if meta.get("status") == "ready":  # searchable now; then the page pictures for the reader
+            draw_pages(store, upload_id, time_left)
     return {"ok": True}
+
+
+def draw_pages(store, upload_id: str, time_left) -> None:
+    import boto3
+
+    try:
+        uploads.render_pages(store, upload_id, workdir=Path("/tmp"), time_left=time_left)
+    except uploads.Resume:  # a big manual: carry on in a fresh invocation
+        uploads.send(boto3.client("sqs"), os.environ["UPLOAD_QUEUE_URL"], {"upload_id": upload_id, "action": "pages"})

@@ -28,9 +28,9 @@ class FakeEngine:
     def page_info(self, vid, keys):
         return {"k_ok": {"path": "Repair%20and%20Diagnosis/Brakes/Pad/", "from_other_variant": False}} if "k_ok" in keys else {}
 
-    def vehicles_for(self, makes, year):
+    def vehicles_for(self, makes, years):
         v = self.vehicle(V)
-        return [v] if "test" in makes and year in v["years"] else []
+        return [v] if "test" in makes and set(years) & set(v["years"]) else []
 
     def page_by_path(self, vid, path):
         return {"page_key": "k_ok"} if path.endswith("Pad/") else None
@@ -68,6 +68,13 @@ class HandlerTest(unittest.TestCase):
             r = h.handler(event("POST", "/api/rego", body={"plate": "abc123", "state": "NSW"}))
         self.assertEqual(r["statusCode"], 422)
         self.assertIn("out of credit", json.loads(r["body"])["error"])
+
+    def test_rego_bad_body_is_400_and_spends_nothing(self):
+        from mechanic_rag import rego
+        with mock.patch.object(rego, "lookup") as lk:
+            r = h.handler(event("POST", "/api/rego", body=["abc123", "NSW"]))
+        self.assertEqual(r["statusCode"], 400)
+        lk.assert_not_called()
 
     def test_rego_switched_off_spends_nothing(self):
         from mechanic_rag import rego
@@ -151,6 +158,8 @@ class HandlerTest(unittest.TestCase):
             self.assertEqual(len(r["body"].splitlines()), 3)
             self.assertNotIn("stream", r)
             self.assertEqual(h.handler(event("POST", "/api/ask/stream", body={"vehicle_id": V}))["statusCode"], 400)
+            for bad in ({"vehicle_id": V, "question": 123}, ["not", "an", "object"]):   # a 400, not a crash
+                self.assertEqual(h.handler(event("POST", "/api/ask", body=bad))["statusCode"], 400)
             # a wrong password never starts a stream
             self.assertEqual(h.stream_handler(event("POST", "/api/ask/stream", body={"vehicle_id": V, "question": "q"},
                                                     password="nope"))["statusCode"], 401)

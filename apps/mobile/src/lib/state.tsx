@@ -5,7 +5,8 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useState 
 
 import { newChatId } from './chats';
 
-export type Chosen = { vehicle_id: string; label: string; note?: string };
+// note: shown at the top of the chat; registered: the car from its plate when the manual's engine may differ.
+export type Chosen = { vehicle_id: string; label: string; note?: string; registered?: string };
 
 type State = {
   vehicle: Chosen | null;

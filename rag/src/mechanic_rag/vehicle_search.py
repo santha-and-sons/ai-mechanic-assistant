@@ -53,6 +53,18 @@ def typo_distance(a: str, b: str) -> int:
     return prev[-1]
 
 
+def digits_for_letters(w: str) -> str:
+    """o, i and l typed for 0 and 1 beside a digit in a model code: "f-15o" -> "f-150", "fi50" -> "f150".
+    Digits are never changed, so "f-250" can't turn into "f-150"."""
+    chars, changed = list(w), True
+    while changed:
+        changed = False
+        for k, ch in enumerate(chars):
+            if ch in "oil" and any(0 <= j < len(chars) and chars[j].isdigit() for j in (k - 1, k + 1)):
+                chars[k], changed = "0" if ch == "o" else "1", True
+    return "".join(chars)
+
+
 def squash(s: str) -> str:
     """Lower case, punctuation removed except decimal points ("CR-V" -> "crv", "2.5L" -> "2.5l")."""
     return re.sub(r"[^a-z0-9.]", "", s.lower()).strip(".")
@@ -233,6 +245,8 @@ class VehicleSearch:
                 years |= {str(y) for y in range(int(span[1]), int(span[2]) + 1)}
             elif YEAR.fullmatch(w):
                 years.add(w)
+            elif re.search(r"\d", w) and YEAR.fullmatch(digits_for_letters(w)):  # "2o16", "2oo8"
+                years.add(digits_for_letters(w))
             elif short:
                 years.add(("20" if int(short[1]) < 30 else "19") + short[1])
             elif w and w != "&":
@@ -265,6 +279,10 @@ class VehicleSearch:
                     near = [x for x in near if typo_distance(w, x) <= limit]
                     if near:
                         fixed[k] = min(near, key=lambda x: typo_distance(w, x))
+                elif any(ch.isdigit() for ch in w) and not self._known(w):
+                    alt = digits_for_letters(w)
+                    if alt != w and self._known(alt):
+                        fixed[k] = alt
             if fixed != words:
                 m2, s2 = self._run(fixed, years)
                 if m2.any():

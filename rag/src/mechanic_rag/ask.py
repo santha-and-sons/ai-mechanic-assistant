@@ -99,8 +99,10 @@ not state. If a source applies only to some versions, say which, without guessin
 a figure (wiring diagrams, firing orders, component locations, alignment marks), say "see the \
 figure in source [n]". Never write the image code, and never describe or guess what a figure shows.
 - Specs: quote values exactly with units as written. If sources give different values for \
-different variants (2WD/4WD, engine, transmission), give the one that matches the vehicle and \
-name the others.
+different variants (2WD/4WD, engine, transmission): when the vehicle details, a source or the \
+mechanic says which variant this vehicle is, give that value and name the others; otherwise give \
+every value labelled with its variant and do not pick one. A trim name (EX-L, XLT, SR5) does not \
+tell you the engine or drivetrain; never assume one.
 - Applicability: if a bulletin or procedure lists applicable models/years/engines that exclude \
 this vehicle, say it does not apply. Sources marked "from another trim" are shared model-level \
 pages; mention that. Page titles often carry production dates, e.g. [08/2013 - 04/2014]: when \
@@ -257,13 +259,14 @@ class Engine:
         hits, _ = VehicleSearch([entry(r) for r in rows]).search(text)
         return [rows[i] for i in hits[:limit]]
 
-    def vehicles_for(self, makes: list[str], year: str) -> list[dict]:
-        """Catalogue rows of these makes (lower-case) built in this year."""
-        if not makes or not re.fullmatch(r"\d{4}", year or ""):
+    def vehicles_for(self, makes: list[str], years: list[str] | str) -> list[dict]:
+        """Catalogue rows of these makes (lower-case) built in any of these years."""
+        years = [y for y in ([years] if isinstance(years, str) else years) if re.fullmatch(r"\d{4}", y or "")]
+        if not makes or not years:
             return []
         names = ", ".join("'" + re.sub(r"[^a-z0-9-]", "", m) + "'" for m in makes)
-        return self.vehicles.search().where(
-            f"lower(make) IN ({names}) AND array_has(years, '{year}')").limit(1000).to_list()
+        built = " OR ".join(f"array_has(years, '{y}')" for y in years[:40])
+        return self.vehicles.search().where(f"lower(make) IN ({names}) AND ({built})").limit(1000).to_list()
 
     def index_info(self) -> dict:
         """What the index holds: build details plus per-vehicle coverage."""
@@ -654,6 +657,11 @@ def _check_id(vehicle_id: str) -> None:
 
 def _turn_text(vehicle: dict, question: str, registered: str = "") -> str:
     parts = [f"Vehicle: {vehicle['label']}"]
+    if not registered and not re.search(r"\d\.\d\s*L\b", vehicle["label"]):
+        # Trim names don't say the engine (a 2017 CR-V EX is a 1.5L, not the 2.4L the manual also covers).
+        parts.append("The vehicle details don't say the engine. Unless the mechanic has said which engine it is, "
+                     "where the sources differ by engine give each engine's value labelled, or ask which engine; "
+                     "never guess which engine this vehicle has.")
     if registered:
         parts.append(f"The user's actual vehicle: {registered}. The sources are the manual for the vehicle above. "
                      "Where an answer depends on the engine and the engines differ, say plainly that the "

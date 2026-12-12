@@ -78,8 +78,11 @@ class S3Object:
     def __init__(self, bucket: str, key: str, client=None):
         if client is None:
             import boto3
+            from botocore.config import Config
 
-            client = boto3.client("s3")
+            # Pages are read by many threads at once (ingest's workers): enough connections for
+            # them all, or each read beyond 10 opens a new one ("Connection pool is full").
+            client = boto3.client("s3", config=Config(max_pool_connections=64))
         self.bucket, self.key, self._s3 = bucket, key, client
         head = client.head_object(Bucket=bucket, Key=key)
         self.size = head["ContentLength"]

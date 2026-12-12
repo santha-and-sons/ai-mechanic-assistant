@@ -6,6 +6,7 @@ import { FlatList, Text, View } from 'react-native';
 import { TopBar } from '@/components/TopBar';
 import { Btn, Empty, ErrorText, Field, Header, Loading, Row } from '@/components/ui';
 import { api, fmt, q } from '@/lib/api';
+import { pull, useFresh } from '@/lib/fresh';
 import { useApp } from '@/lib/state';
 import { c, t } from '@/lib/theme';
 import type { Vehicle } from '@/lib/types';
@@ -16,14 +17,15 @@ export default function Vehicles() {
   const [rows, setRows] = useState<Vehicle[] | null>(null);
   const [err, setErr] = useState('');
 
+  const load = () => api<{ vehicles: Vehicle[] }>('/api/vehicles' + q({ q: text, limit: 1000 }))
+    .then((r) => { setRows(r.vehicles); setErr(''); })
+    .catch((e) => setErr(e.message));
+  const fresh = useFresh(load);  // vehicles finish indexing while you are elsewhere
+
   useEffect(() => {
-    const id = setTimeout(() => {
-      api<{ vehicles: Vehicle[] }>('/api/vehicles' + q({ q: text, limit: 1000 }))
-        .then((r) => { setRows(r.vehicles); setErr(''); })
-        .catch((e) => setErr(e.message));
-    }, 250);
+    const id = setTimeout(load, 250);
     return () => clearTimeout(id);
-  }, [text]);
+  }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <View style={{ flex: 1, backgroundColor: c.canvas }}>
@@ -46,6 +48,7 @@ export default function Vehicles() {
           ListEmptyComponent={<Empty>No vehicles match. Add one from the LEMON catalogue with + Add.</Empty>}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
+          refreshControl={pull(fresh)}
         />
       )}
     </View>

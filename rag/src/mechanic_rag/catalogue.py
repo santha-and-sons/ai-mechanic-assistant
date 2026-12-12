@@ -30,6 +30,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -40,8 +41,10 @@ MAX_PER_REQUEST = 20    # vehicles one click can queue
 MAX_ACTIVE = 40         # queued + indexing at once, across everyone
 ACTIVE = ("queued", "indexing")
 STOP_SECONDS = 120      # stop and queue again when the Lambda has less time left than this
-# Background embedding is paced per region below Bedrock's per-minute quotas, leaving room for
-# live questions (which embed one short query each).
+# Background embedding: two regions, each well under Cohere Embed English's on-demand limits
+# (300k tokens and 20 requests a minute per region). Don't spread over many regions at full rate:
+# that looks like account abuse to AWS fraud checks, which suspended Bedrock on 5 Dec 2026 when
+# eight regions were used at once. For more speed, ask AWS for a higher limit in these regions.
 BULK_REGIONS = [r for r in os.environ.get("BULK_EMBED_REGIONS", "us-east-1,ap-southeast-2").split(",") if r]
 BULK_RPM = float(os.environ.get("BULK_EMBED_RPM", "15"))
 BULK_TPM = float(os.environ.get("BULK_EMBED_TPM", "200000"))
@@ -189,30 +192,36 @@ def queue(store, sqs, queue_url: str, catalogue: Catalogue, indexed: set[str], v
 # -- embedding at a paced rate --------------------------------------------------------------
 class PacedEmbedder:
     """Cohere Embed calls spread over regions, each kept under its requests- and tokens-per-minute
-    budget (tokens estimated at 3.5 characters, on the safe side); throttling is retried."""
+    budget (tokens estimated at 3.5 characters, on the safe side); throttling is retried. Safe to
+    call from several threads: `workers` is how many calls can usefully be in flight at once."""
 
     def __init__(self, clients: list, rpm: float = BULK_RPM, tpm: float = BULK_TPM):
         self.lanes = [{"client": c, "next_at": 0.0} for c in clients]
         self.rpm, self.tpm = rpm, tpm
+        self.workers = 2 * len(self.lanes)  # a call takes a second or two; a lane's turn comes every few
+        self._lock = threading.Lock()
 
     @classmethod
     def for_regions(cls, regions: list[str] = BULK_REGIONS) -> "PacedEmbedder":
         import boto3
         from botocore.config import Config
 
-        cfg = Config(retries={"max_attempts": 10, "mode": "adaptive"}, connect_timeout=10, read_timeout=120)
+        cfg = Config(retries={"max_attempts": 10, "mode": "adaptive"}, connect_timeout=10, read_timeout=120,
+                     max_pool_connections=4)
         return cls([boto3.client("bedrock-runtime", region_name=r, config=cfg) for r in regions])
 
     def __call__(self, texts: list[str]) -> list[list[float]]:
         from .embed import MAX_INPUT_CHARS, embed_texts
 
-        lane = min(self.lanes, key=lambda x: x["next_at"])
-        wait = lane["next_at"] - time.monotonic()
-        if wait > 0:
-            time.sleep(wait)
         cost = max(60.0 / self.rpm if self.rpm else 0.0,
                    sum(min(len(t), MAX_INPUT_CHARS) for t in texts) / 3.5 * 60.0 / self.tpm if self.tpm else 0.0)
-        lane["next_at"] = max(lane["next_at"], time.monotonic()) + cost
+        with self._lock:  # take the lane that is free soonest and book this call's share of its minute
+            lane = min(self.lanes, key=lambda x: x["next_at"])
+            start = max(lane["next_at"], time.monotonic())
+            lane["next_at"] = start + cost
+        wait = start - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
         for attempt in range(8):
             try:
                 return embed_texts(lane["client"], texts)
@@ -220,7 +229,8 @@ class PacedEmbedder:
                 if "hrottl" not in f"{type(e).__name__} {e}" or attempt == 7:
                     raise
                 time.sleep(10 * (attempt + 1))
-                lane["next_at"] = time.monotonic() + cost
+                with self._lock:
+                    lane["next_at"] = max(lane["next_at"], time.monotonic() + cost)
         raise RuntimeError("unreachable")
 
 
@@ -262,7 +272,7 @@ def index_vehicle(store, vehicle_id: str, db_uri: str, *, catalogue: Catalogue, 
         else:
             vehicle = Vehicle(v["make"], tuple(v["years"]), v["model"], v["engine"] or None,
                               "", v["root_uri_table"], v["root_link_table"])
-            stats = ingest(lemon, [vehicle], work, workers=16)
+            stats = ingest(lemon, [vehicle], work, workers=32)
             if not stats["chunks"]:
                 raise UploadError("LEMON has no readable pages for this vehicle")
             for f in files:

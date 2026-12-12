@@ -84,6 +84,14 @@ class VehicleSearchTest(unittest.TestCase):
         self.assertEqual(self.find("camery 2018"), (["2018 Camry"], "Showing results for “camry”."))
         self.assertEqual(self.find("silverodo")[1], "Showing results for “silverado”.")
 
+    def test_letters_typed_for_digits_in_a_model_code(self):
+        self.assertEqual(self.find("2018 f-15o"), (["2018 F-150"], "Showing results for “f-150”."))
+        self.assertEqual(self.labels("fi50 2018"), ["2018 F-150"])
+        self.assertEqual(self.labels("rav4 2019"), ["2019 RAV4"])           # a right code is left alone
+        self.assertEqual(self.find("2018 f-25o"), ([], ""))                 # never another model: F-250 isn't listed
+        self.assertEqual(self.labels("rav4 2o19"), ["2019 RAV4"])           # and in a year
+        self.assertEqual(VehicleSearch.parse("2oo8 l200")[1], {"2008"})       # a model code never becomes a year
+
     def test_typo_distance(self):
         self.assertEqual(typo_distance("camery", "camry"), 1)
         self.assertEqual(typo_distance("accrod", "accord"), 1)  # swapped letters

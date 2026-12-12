@@ -34,8 +34,8 @@ export default function History() {
       renderItem={({ item: ch }) => (
         <Pressable onPress={() => open(ch)} style={({ pressed }) => [s.row, pressed && { backgroundColor: c.rowHover }, ch.id === chatId && { backgroundColor: c.rowOn }]}>
           <View style={{ flex: 1 }}>
-            <Text style={t.body} numberOfLines={1}>{ch.title}</Text>
-            <Text style={t.small} numberOfLines={1}>{ch.label} · {when(ch.at)}</Text>
+            <Text style={t.body} numberOfLines={2}>{ch.title}</Text>
+            <Text style={t.small} numberOfLines={2}>{ch.label} · {when(ch.at)}</Text>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Delete chat" hitSlop={8} onPress={() => remove(ch.id)} style={s.del}>
             <MaterialIcons name="delete-outline" size={20} color={c.muted} />

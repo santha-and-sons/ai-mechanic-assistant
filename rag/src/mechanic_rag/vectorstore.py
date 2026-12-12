@@ -124,18 +124,35 @@ def embed_missing(uri: str, texts: dict, embed, *, should_stop=lambda: False,
         new_ids.clear()
         new_vecs.clear()
 
+    # Several calls in flight at once when `embed` can take them (PacedEmbedder.workers): it keeps
+    # each region under its limits, so this only fills the gaps while calls are on the way.
+    from collections import deque
+    from concurrent.futures import ThreadPoolExecutor
+
     size = COHERE_BATCH if COHERE else 1
-    for i in range(0, len(todo), size):
-        if should_stop():
-            save()
-            raise Stopped(i, len(todo), reused)
-        part = todo[i:i + size]
-        for cid, vec in zip(part, embed([texts[c] for c in part])):
-            vectors[cid] = np.asarray(vec, dtype=np.float32)
-            new_ids.append(cid)
-            new_vecs.append(vec)
-        if len(new_ids) >= save_every:
-            save()
-        progress(i + len(part), len(todo), reused)
+    parts = deque(todo[i:i + size] for i in range(0, len(todo), size))
+    done, workers = 0, max(1, int(getattr(embed, "workers", 1)))
+    with ThreadPoolExecutor(workers) as pool:
+        flying: deque = deque()
+
+        def send():
+            while parts and len(flying) < workers and not should_stop():
+                part = parts.popleft()
+                flying.append((part, pool.submit(embed, [texts[c] for c in part])))
+
+        send()
+        while flying:
+            part, fut = flying.popleft()
+            for cid, vec in zip(part, fut.result()):
+                vectors[cid] = np.asarray(vec, dtype=np.float32)
+                new_ids.append(cid)
+                new_vecs.append(vec)
+            done += len(part)
+            if len(new_ids) >= save_every:
+                save()
+            progress(done, len(todo), reused)
+            send()
     save()
+    if done < len(todo):  # stopped near the time limit: what was made is kept
+        raise Stopped(done, len(todo), reused)
     return vectors, reused, len(todo)

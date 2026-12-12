@@ -10,9 +10,9 @@ import { c } from '@/lib/theme';
 
 export default function Reader() {
   const req = takeReader();
-  const { base, password } = settings();
-  // Handed to the page before it loads; it then calls the API with the same password.
-  const inject = `window.__READER__ = ${JSON.stringify({ ...req, password })}; true;`;
+  const { base, session, devPassword } = settings();
+  // Handed to the page before it loads; it then calls the API with the same sign-in.
+  const inject = `window.__READER__ = ${JSON.stringify({ ...req, token: session, password: devPassword })}; true;`;
   if (!req) return <Empty>Nothing to show.</Empty>;
   return (
     <View style={{ flex: 1, backgroundColor: c.paper }}>

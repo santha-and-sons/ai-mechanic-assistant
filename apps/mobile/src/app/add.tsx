@@ -4,6 +4,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Btn, Caps, Empty, ErrorText, Field, Status } from '@/components/ui';
 import { api, fmt, q } from '@/lib/api';
+import { pull, useFresh } from '@/lib/fresh';
 import { c, t } from '@/lib/theme';
 import type { Job, Vehicle } from '@/lib/types';
 
@@ -20,7 +21,6 @@ export default function Add() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
-  const [tick, setTick] = useState(0); // bumped to look at the jobs again
 
   const search = useCallback(async (query: string) => {
     if (!query.trim()) { setRows([]); setTotal(0); setNote(''); return; }
@@ -30,15 +30,18 @@ export default function Add() {
     } catch (e) { setErr((e as Error).message); }
   }, []);
 
-  useEffect(() => {
-    let again: ReturnType<typeof setTimeout> | undefined;
-    api<{ jobs: Job[] }>('/api/catalogue/jobs').then((r) => {
-      setJobs(r.jobs);
-      if (r.jobs.some((j) => j.status === 'queued' || j.status === 'indexing')) again = setTimeout(() => setTick((n) => n + 1), 5000);
-    }).catch((e) => setErr(e.message));
-    return () => clearTimeout(again);
-  }, [tick]);
+  const loadJobs = useCallback(() => api<{ jobs: Job[] }>('/api/catalogue/jobs')
+    .then((r) => setJobs(r.jobs))
+    .catch((e) => setErr(e.message)), []);
+  useEffect(() => { loadJobs(); }, [loadJobs]);
+  const going = jobs.some((j) => j.status === 'queued' || j.status === 'indexing');
+  useEffect(() => {  // while vehicles are being indexed, look again every few seconds, list and statuses
+    if (!going) return;
+    const id = setTimeout(() => { loadJobs(); search(text); }, 5000);
+    return () => clearTimeout(id);
+  }, [jobs, going, loadJobs, search, text]);
   useEffect(() => { const id = setTimeout(() => search(text), 300); return () => clearTimeout(id); }, [text, search]);
+  const fresh = useFresh(() => Promise.all([loadJobs(), search(text)]));
 
   const toggle = (id: string) => setSel((s) => {
     const n = new Set(s);
@@ -49,7 +52,7 @@ export default function Add() {
     try {
       const r = await api<{ jobs: Job[] }>('/api/catalogue/index', { method: 'POST', body: { vehicle_ids: [...sel] } });
       setMsg(`Queued ${r.jobs.filter((j) => j.status === 'queued').length} vehicle(s). They are indexed one at a time.`);
-      setSel(new Set()); search(text); setTick((n) => n + 1);
+      setSel(new Set()); search(text); loadJobs();
     } catch (e) { setErr((e as Error).message); }
   };
 
@@ -107,6 +110,7 @@ export default function Add() {
         }
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
+        refreshControl={pull(fresh)}
       />
     </View>
   );

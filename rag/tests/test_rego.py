@@ -47,7 +47,7 @@ CATALOGUE = [
 class RegoTest(unittest.TestCase):
     def setUp(self):
         rego._CACHE.clear()
-        self.env = mock.patch.dict("os.environ", {"REGCHECK_USERNAME": "user1"})
+        self.env = mock.patch.dict("os.environ", {"REGCHECK_USERNAME": "user1", "REGO_PROVIDER": "regcheck"})
         self.env.start()
         rego.username.cache_clear()
 
@@ -107,6 +107,92 @@ class RegoTest(unittest.TestCase):
 
     def test_no_us_equivalent(self):
         self.assertEqual(rego.match({"make": "TOYOTA", "model": "HILUX", "year": "2012"}, CATALOGUE), [])
+
+
+# PlateAPI answers (shapes from its docs; TEST123 is its free sandbox plate).
+HILUX = {"success": True, "match": "exact", "alternatives": [], "source": "plateapi", "sandbox": True,
+         "vehicle": {"year_range": "2015-2020", "lowest_year": 2015, "highest_year": 2020, "make": "TOYOTA",
+                     "model": "HILUX", "description": "15~20 TOYOTA HILUX SR 2.8L DIESEL", "body": "UTE",
+                     "engine": "2.8L", "vehicle_id": 1380801, "detailed_description": "HILUX SR GUN126R 1GD-FTV 2.8L"}}
+
+
+def rav4(lo, hi, engine="2.4L"):
+    return {"year_range": f"{lo}-{hi or 'ON'}", "lowest_year": lo, "highest_year": hi, "make": "TOYOTA",
+            "model": "RAV4", "description": "RAV4", "body": "WAGON", "engine": engine, "vehicle_id": 1}
+
+
+def http_error(status: int, body: dict) -> HTTPError:
+    return HTTPError(rego.PLATEAPI, status, "err", {}, io.BytesIO(json.dumps(body).encode()))
+
+
+class PlateApiTest(unittest.TestCase):
+    def setUp(self):
+        rego._CACHE.clear()
+        self.env = mock.patch.dict("os.environ", {"PLATEAPI_KEY": "pk_test", "REGO_PROVIDER": "plateapi"})
+        self.env.start()
+        rego.api_key.cache_clear()
+
+    def tearDown(self):
+        self.env.stop()
+        rego.api_key.cache_clear()
+
+    def test_lookup_sends_key_and_agent_and_parses_the_range(self):
+        with mock.patch.object(rego, "urlopen", return_value=Resp(json.dumps(HILUX).encode())) as op:
+            v = rego.lookup("test 123", "vic")
+            rego.lookup("TEST123", "VIC")
+        self.assertEqual(op.call_count, 1)  # cached
+        req = op.call_args.args[0]
+        self.assertIn("plate=TEST123", req.full_url)
+        self.assertIn("state=VIC", req.full_url)
+        self.assertIn("detailed=true", req.full_url)
+        self.assertEqual(req.get_header("X-api-key"), "pk_test")
+        self.assertNotIn("urllib", req.get_header("User-agent"))  # PlateAPI blocks Python-urllib
+        self.assertEqual((v["make"], v["model"], v["year"], v["engine_litres"]), ("TOYOTA", "HILUX", "", "2.8"))
+        self.assertEqual(v["years"], [str(y) for y in range(2015, 2021)])
+        self.assertIn("1GD-FTV", v["description"])  # the detailed description, with the engine code
+        self.assertEqual((v["plate"], v["state"]), ("TEST123", "VIC"))
+
+    def test_single_year_and_still_on_sale(self):
+        self.assertEqual(rego.parse_plateapi(rav4(2012, 2012))["year"], "2012")
+        on_sale = rego.parse_plateapi(rav4(2024, None))
+        self.assertEqual(on_sale["years"][0], "2024")
+        self.assertEqual(on_sale["year"], "")
+
+    def test_not_found_is_remembered_so_it_isnt_paid_for_twice(self):
+        nf = {"success": False, "vehicle": None, "code": "not_found", "error": "Vehicle not found."}
+        with mock.patch.object(rego, "urlopen", return_value=Resp(json.dumps(nf).encode())) as op:
+            for _ in range(2):
+                with self.assertRaisesRegex(rego.RegoError, "No vehicle found for ZZZ999 in NSW"):
+                    rego.lookup("ZZZ999", "NSW")
+        self.assertEqual(op.call_count, 1)
+
+    def test_errors_are_explained(self):
+        cases = [(http_error(429, {"code": "quota_exceeded"}), "used up"),
+                 (http_error(429, {"code": "rate_limited"}), "last minute"),
+                 (http_error(401, {"code": "invalid_api_key"}), "not set up correctly"),
+                 (http_error(400, {"code": "invalid_request"}), "valid Australian registration"),
+                 (http_error(503, {"code": "lookup_failed"}), "unavailable")]
+        for err, msg in cases:
+            with mock.patch.object(rego, "urlopen", side_effect=err):
+                with self.assertRaisesRegex(rego.RegoError, msg):
+                    rego.lookup("ABC123", "NSW")
+
+    def test_year_range_matches_any_year_in_it(self):
+        v = rego.parse_plateapi(rav4(2011, 2012))
+        m = rego.match(v, CATALOGUE)
+        self.assertEqual([r["vehicle_id"] for r in m], ["b" * 16, "a" * 16])  # 2012 rows; 2013 excluded
+        self.assertIn("range of years", m[0]["note"])
+        self.assertEqual(rego.candidate_years(v), ["2011", "2012"])
+
+    def test_ambiguous_answer_offers_manuals_for_every_candidate(self):
+        body = {"success": True, "match": "ambiguous", "vehicle": rav4(2012, 2012) | {"vehicle_id": None},
+                "alternatives": [{"year_range": "2015-2015", "lowest_year": 2015, "highest_year": 2015,
+                                  "make": "NISSAN", "model": "X-TRAIL", "engine": "2.5L"}]}
+        with mock.patch.object(rego, "urlopen", return_value=Resp(json.dumps(body).encode())):
+            v = rego.lookup("AMB1", "QLD")
+        self.assertEqual(rego.candidate_makes(v), ["nissan", "nissan-datsun", "toyota"])
+        self.assertEqual(rego.candidate_years(v), ["2012", "2015"])
+        self.assertEqual({r["vehicle_id"] for r in rego.match(v, CATALOGUE)}, {"a" * 16, "b" * 16, "d" * 16})
 
 
 if __name__ == "__main__":

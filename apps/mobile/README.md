@@ -37,18 +37,15 @@ simulator).
 
 ## Ship it
 
-Builds and store submission run on Expo's build service (an Expo account and, for iOS, an Apple
-Developer account):
+TestFlight (internal testers) is built and uploaded from this Mac with Xcode; see
+[TESTFLIGHT.md](TESTFLIGHT.md) for the App Store Connect steps:
 
 ```bash
-npx eas-cli@latest build --platform ios --profile production   # signed .ipa
-npx eas-cli@latest submit --platform ios                        # to App Store Connect / TestFlight
-npx eas-cli@latest build --platform ios --profile preview       # ad-hoc build for registered devices
+TEAM_ID=<paid team id> ./scripts/testflight.sh
 ```
 
-Change `ios.bundleIdentifier` / `android.package` in `app.json` (`com.mechanicassistant.app`) to
-your own before the first store build. Android: `npx expo run:android`, and
-`--platform android` for the build commands.
+Android: `npx expo run:android`; store builds can use Expo's build service
+(`npx eas-cli@latest build --platform android`).
 
 ## Checks
 

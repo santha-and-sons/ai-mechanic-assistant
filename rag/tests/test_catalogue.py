@@ -107,6 +107,32 @@ class QueueTest(unittest.TestCase):
 
 
 class RoutesTest(unittest.TestCase):
+    def test_catalogue_loads_once_when_asked_for_at_once(self):
+        # The start-up warm-up and a first search can ask together: one load, both get the same copy.
+        import threading
+        import time
+
+        from mechanic_rag.app import handler as h
+
+        calls = []
+
+        def slow_load(uri):
+            calls.append(uri)
+            time.sleep(0.2)
+            return catalogue.Catalogue(DOC)
+
+        h._load_catalogue.cache_clear()
+        try:
+            with mock.patch.dict("os.environ", {"CATALOGUE_URI": "x"}), mock.patch.object(catalogue.Catalogue, "load", side_effect=slow_load):
+                got = []
+                threads = [threading.Thread(target=lambda: got.append(h.catalogue())) for _ in range(3)]
+                [t.start() for t in threads]
+                [t.join() for t in threads]
+            self.assertEqual(calls, ["x"])
+            self.assertEqual(len({id(c) for c in got}), 1)
+        finally:
+            h._load_catalogue.cache_clear()
+
     def test_search_shows_status_and_index_queues(self):
         from test_app_handler import event
 

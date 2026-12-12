@@ -2,12 +2,13 @@
 // (a workshop manual in sections), in an order you can change; more sections can be added later.
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { TopBar } from '@/components/TopBar';
 import { Btn, Caps, ErrorText, Header, Status } from '@/components/ui';
 import { api, fmt, sendToStorage } from '@/lib/api';
+import { pull, useFresh } from '@/lib/fresh';
 import { useApp } from '@/lib/state';
 import { c, t } from '@/lib/theme';
 import type { Post, Upload } from '@/lib/types';
@@ -24,16 +25,16 @@ export default function UploadScreen() {
   const [asOne, setAsOne] = useState(true);
   const [progress, setProgress] = useState('');
   const [err, setErr] = useState('');
-  const [tick, setTick] = useState(0); // bumped to look at the list again
-  const load = () => setTick((n) => n + 1);
-  useEffect(() => {
-    let again: ReturnType<typeof setTimeout> | undefined;
-    api<{ uploads: Upload[] }>('/api/uploads').then((r) => {
-      setList(r.uploads);
-      if (r.uploads.some((u) => BUSY.includes(u.status))) again = setTimeout(() => setTick((n) => n + 1), 4000);
-    }).catch((e) => setErr(e.message));
-    return () => clearTimeout(again);
-  }, [tick]);
+  const load = useCallback(() => api<{ uploads: Upload[] }>('/api/uploads')
+    .then((r) => { setList(r.uploads); setErr(''); })
+    .catch((e) => setErr(e.message)), []);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {  // while a manual is being read, look again every few seconds
+    if (!list.some((u) => BUSY.includes(u.status))) return;
+    const id = setTimeout(load, 4000);
+    return () => clearTimeout(id);
+  }, [list, load]);
+  const fresh = useFresh(load);
 
   const sendAll = async (posts: Post[], files: File[]) => {
     const total = files.reduce((a, f) => a + (f.size ?? 0), 0) || 1;
@@ -82,7 +83,7 @@ export default function UploadScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.canvas }}>
       <TopBar />
-      <ScrollView contentContainerStyle={{ paddingBottom: 30 }} keyboardDismissMode="interactive">
+      <ScrollView contentContainerStyle={{ paddingBottom: 30 }} keyboardDismissMode="interactive" refreshControl={pull(fresh)}>
         <Header title="upload" sub="Add your own PDF manuals. The vehicle is read from the manual itself; scanned PDFs are read with text recognition. Everyone using the app can see them." />
         <View style={{ paddingHorizontal: 16 }}>
           <Pressable onPress={() => pick()} style={s.drop}>

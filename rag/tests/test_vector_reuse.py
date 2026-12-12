@@ -70,6 +70,48 @@ class VectorStoreTest(unittest.TestCase):
         self.assertNotEqual(vectorstore.table_name("amazon.titan-embed-text-v2:0", 512),
                             vectorstore.table_name("cohere.embed-english-v3", 1024))
 
+    def test_embed_missing_in_parallel_keeps_every_vector_and_stops_cleanly(self):
+        import threading
+        import time as _time
+
+        class Slow:
+            """Answers out of order (later calls quicker) and counts calls in flight at once."""
+            workers = 4
+
+            def __init__(self):
+                self.lock, self.now, self.most, self.n = threading.Lock(), 0, 0, 0
+
+            def __call__(self, texts):
+                with self.lock:
+                    self.n += 1
+                    self.now += 1
+                    self.most = max(self.most, self.now)
+                    wait = 0.02 * (self.n % 3)
+                _time.sleep(wait)
+                with self.lock:
+                    self.now -= 1
+                return [vec(t).tolist() for t in texts]
+
+        texts = {f"c{i}": f"text {i}" for i in range(500)}
+        e = Slow()
+        got, reused, made = vectorstore.embed_missing(self.store, texts, e)
+        self.assertEqual((reused, made, len(got)), (0, 500, 500))
+        self.assertGreater(e.most, 1)  # calls overlapped
+        for cid, t in texts.items():
+            np.testing.assert_allclose(got[cid], vec(t))  # each vector matched to its own text
+        self.assertEqual(vectorstore.count(self.store), 500)
+
+        # Stopping part way keeps what was made; the next run only does the rest.
+        more = {f"d{i}": f"more {i}" for i in range(500)}
+        calls = []
+        with self.assertRaises(vectorstore.Stopped) as cm:
+            vectorstore.embed_missing(self.store, more, lambda ts: calls.append(ts) or [vec(t).tolist() for t in ts],
+                                      should_stop=lambda: len(calls) >= 2)
+        self.assertLess(cm.exception.done, 500)
+        self.assertEqual(vectorstore.count(self.store), 500 + cm.exception.done)
+        _, reused, made = vectorstore.embed_missing(self.store, more, lambda ts: [vec(t).tolist() for t in ts])
+        self.assertEqual((reused, made), (cm.exception.done, 500 - cm.exception.done))
+
     def test_ondemand_embeds_each_text_once_and_reuses_store(self):
         d = Path(self.tmp.name)
         vectorstore.put(self.store, ["old"], vec("old text")[None, :])

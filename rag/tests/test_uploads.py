@@ -101,7 +101,7 @@ class FakeStore:
     def get_bytes(self, key):
         return self.objects[key]
 
-    def put_bytes(self, key, data):
+    def put_bytes(self, key, data, content_type=""):
         self.objects[key] = data
 
     def download(self, key, path):
@@ -124,6 +124,9 @@ class FakeStore:
 
     def presigned_get(self, key, filename):
         return f"https://s3.example/{key}"
+
+    def presigned_image(self, key):
+        return f"https://s3.example/{key}?img"
 
 
 class FakeSQS:
@@ -283,6 +286,34 @@ class IndexFixture(unittest.TestCase):
 
 class ProcessTest(IndexFixture):
     """End to end on a small local index built the same way as the real one."""
+
+    def test_ready_manual_gets_page_pictures_for_the_reader(self):
+        m = self.upload(["Hilux front hub nut torque 260 Nm", "Rear diff <oil> capacity"],
+                        {"filename": "Hilux.pdf", "size": 10, "vehicle_id": V1})
+        with self.assertRaises(ValueError):  # not before the manual is ready
+            uploads.queue_job(self.store, FakeSQS(), "q", m["id"], "pages")
+        uploads.process(self.store, m["id"], self.db, embed=as_embed(FakeEmbed()), workdir=self.dir, log=lambda s: None)
+        before = uploads.page_html(self.store, m["id"], 1, 1, "Hilux.pdf", ["Hilux front hub nut torque 260 Nm"])
+        self.assertNotIn("<img", before)  # no picture yet: the page's text, as before
+        # a long job stops near the time limit and carries on where it left off
+        clock = iter([1e9, 0] + [1e9] * 10)
+        with self.assertRaises(uploads.Resume):
+            uploads.render_pages(self.store, m["id"], workdir=self.dir, time_left=lambda: next(clock), log=lambda s: None)
+        self.assertIn(uploads.page_lines_key(m["id"], 1, 1), self.store.objects)
+        self.assertNotIn(uploads.page_lines_key(m["id"], 1, 2), self.store.objects)
+        done = uploads.render_pages(self.store, m["id"], workdir=self.dir, time_left=lambda: next(clock), log=lambda s: None)
+        self.assertEqual((done["status"], done["stage"], done["parts"][0]["drawn"]), ("ready", "Ready", 2))
+        self.assertEqual(self.store.objects[uploads.page_image_key(m["id"], 1, 2)][:4], b"RIFF")  # WebP
+        lines = json.loads(self.store.objects[uploads.page_lines_key(m["id"], 1, 1)])
+        self.assertEqual([ln[4] for ln in lines["lines"]], ["Hilux front hub nut torque 260 Nm"])
+        x, y, w, hgt, _ = lines["lines"][0]
+        self.assertTrue(0 <= x < 0.5 and 0 <= y < 0.5 and 0 < w < 1 and 0 < hgt < 0.1, lines)
+        page = uploads.page_html(self.store, m["id"], 1, 2, "Hilux.pdf", ["Rear diff <oil> capacity"])
+        self.assertIn(f'<img src="https://s3.example/{uploads.page_image_key(m["id"], 1, 2)}?img"', page)
+        self.assertIn("Rear diff &lt;oil&gt; capacity</span>", page)  # the text layer is escaped
+        self.assertNotIn("#page=", page)
+        uploads.delete(self.store, m["id"], self.db)
+        self.assertFalse([k for k in self.store.objects if "/pages/" in k])
 
     def test_new_vehicle_upload_is_searchable_browsable_then_deletable(self):
         m = self.upload(["Hilux front hub nut torque 260 Nm", "Rear diff oil capacity 2.5 L\nUse 85W-90"],

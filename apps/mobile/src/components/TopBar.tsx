@@ -11,7 +11,8 @@ export function TopBar({ right }: { right?: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[s.bar, { paddingTop: insets.top + 6 }]}>
-      <Text style={s.brand}>Mechanic Assistant</Text>
+      {/* Only a label: with very large text it would push the bar's buttons off, so it grows a little at most. */}
+      <Text style={s.brand} maxFontSizeMultiplier={1.3} numberOfLines={1}>Mechanic Assistant</Text>
       <View style={s.right}>{right}</View>
     </View>
   );

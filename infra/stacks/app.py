@@ -9,6 +9,12 @@ SecureString in Parameter Store (on by default; -c appPassword=off removes it). 
 
     aws ssm put-parameter --name /mechanic/app-password --type SecureString --value '<password>'
 
+The phone app signs in with Apple instead (rag/src/mechanic_rag/auth.py). Its session key, once:
+
+    aws ssm put-parameter --name /mechanic/session-secret --type SecureString --value "$(openssl rand -hex 32)"
+
+and who may sign in: python -m mechanic_rag.auth allow <email>.
+
 Context: stream (on/off, default on), catalogue (on/off, default on: pick LEMON vehicles to index), indexName (default starter_v3: the 10-vehicle Cohere index; tables keep their headers when split), chatModelId, embedModelId, appPassword (on/off),
 rerank (on/off, default on: Cohere Rerank 3.5 re-orders search results; it runs in rerankRegion,
 default ap-northeast-1, as Bedrock has no reranker in ap-southeast-2), uploads (on/off, default on).
@@ -33,7 +39,10 @@ from constructs import Construct
 
 RAG_DIR = Path(__file__).resolve().parents[2] / "rag"
 PASSWORD_PARAM = "/mechanic/app-password"
-# CarRegistrationAPI (RegCheck) username for plate lookups, a SecureString created by hand.
+# Plate lookup keys, SecureStrings created by hand: PlateAPI (default) and CarRegistrationAPI (RegCheck).
+PLATEAPI_PARAM = "/mechanic/plateapi-key"
+SESSION_SECRET_PARAM = "/mechanic/session-secret"  # signs the phone app's sessions (Sign in with Apple)
+ALLOWED_USERS_PARAM = "/mechanic/allowed-users"    # who may sign in: python -m mechanic_rag.auth allow <email>
 REGCHECK_PARAM = "/mechanic/regcheck-username"
 
 
@@ -48,8 +57,11 @@ class AppStack(cdk.Stack):
         # On by default: Bedrock answers are live and a public URL could run up a bill.
         # Local testing without it: cdk deploy MechanicApp -c appPassword=off
         require_password = (self.node.try_get_context("appPassword") or "on") == "on"
-        # Off by default: each plate lookup costs AUD 0.30. Turn on with -c regoLookup=on.
+        # Off by default: each plate lookup uses PlateAPI's monthly quota (20 free) or costs money.
+        # Turn on with -c regoLookup=on; -c regoProvider=regcheck uses RegCheck (AUD 0.30, gives the VIN).
         rego_lookup = self.node.try_get_context("regoLookup") == "on"
+        rego_provider = self.node.try_get_context("regoProvider") or "plateapi"
+        rego_param = PLATEAPI_PARAM if rego_provider == "plateapi" else REGCHECK_PARAM
         # Search results re-ordered by Cohere Rerank 3.5. Not offered in Sydney: the question and
         # ~30 manual passages per search go to rerankRegion (Tokyo). -c rerank=off keeps all in AU.
         rerank = (self.node.try_get_context("rerank") or "on") == "on"
@@ -83,8 +95,12 @@ class AppStack(cdk.Stack):
                 "MECHANIC_MTBL_INDEX_S3": f"s3://{bucket_name}/indexes/mtbl-index/",
                 # Empty = no password (only with -c appPassword=off).
                 "APP_PASSWORD_PARAM": PASSWORD_PARAM if require_password else "",
+                "SESSION_SECRET_PARAM": SESSION_SECRET_PARAM,
+                "ALLOWED_USERS_PARAM": ALLOWED_USERS_PARAM,
                 "REGO_LOOKUP": "on" if rego_lookup else "off",
-                "REGCHECK_USERNAME_PARAM": REGCHECK_PARAM if rego_lookup else "",
+                "REGO_PROVIDER": rego_provider,
+                "PLATEAPI_KEY_PARAM": PLATEAPI_PARAM if rego_lookup and rego_provider == "plateapi" else "",
+                "REGCHECK_USERNAME_PARAM": REGCHECK_PARAM if rego_lookup and rego_provider != "plateapi" else "",
                 # LanceDB's Rust S3 client otherwise probes EC2 instance metadata (absent in
                 # Lambda) before using the function's credentials: ~45 s on cold start.
                 "AWS_EC2_METADATA_DISABLED": "true",
@@ -115,7 +131,7 @@ class AppStack(cdk.Stack):
             ]))
         fn.add_to_role_policy(iam.PolicyStatement(
             actions=["ssm:GetParameter"],
-            resources=[f"arn:aws:ssm:{self.region}:{self.account}:parameter{p}" for p in (PASSWORD_PARAM, *([REGCHECK_PARAM] if rego_lookup else []))]))
+            resources=[f"arn:aws:ssm:{self.region}:{self.account}:parameter{p}" for p in (PASSWORD_PARAM, SESSION_SECRET_PARAM, ALLOWED_USERS_PARAM, *([rego_param] if rego_lookup else []))]))
 
         if uploads:
             self._uploads(fn, bucket_name=bucket_name, index_name=index_name, db_uri=db_uri, image_dir=image_dir,
@@ -190,6 +206,12 @@ class AppStack(cdk.Stack):
             actions=["s3:ListBucket"], resources=[bucket_arn], conditions={"StringLike": {"s3:prefix": ["uploads/*"]}}))
         # Thumbs up/down on answers (rag/src/mechanic_rag/feedback.py): write-only from the app.
         api.add_to_role_policy(iam.PolicyStatement(actions=["s3:PutObject"], resources=[f"{bucket_arn}/feedback/*"]))
+        # Sign-ins waiting for approval (auth.note_request; `python -m mechanic_rag.auth requests`).
+        # ListBucket on the prefix makes a first sign-in read as "no such key" rather than "access denied".
+        api.add_to_role_policy(iam.PolicyStatement(
+            actions=["s3:GetObject", "s3:PutObject"], resources=[f"{bucket_arn}/auth/requests/*"]))
+        api.add_to_role_policy(iam.PolicyStatement(
+            actions=["s3:ListBucket"], resources=[bucket_arn], conditions={"StringLike": {"s3:prefix": ["auth/requests/*"]}}))
         cdk.CfnOutput(self, "UploadQueueUrl", value=queue.queue_url)
         if catalogue:
             self._catalogue(api, worker, bucket_name=bucket_name)

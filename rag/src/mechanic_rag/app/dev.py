@@ -4,7 +4,8 @@
         python -m mechanic_rag.app.dev [--port 8008]
 
 No password (APP_PASSWORD_PARAM unset). Serves on 127.0.0.1 only. Registration lookup (paid)
-is off unless REGO_LOOKUP=on; its username then comes from REGCHECK_USERNAME, or else the repo's .env.
+is off unless REGO_LOOKUP=on; its key then comes from PLATEAPI_KEY (or REGCHECK_USERNAME with
+REGO_PROVIDER=regcheck), or else the repo's .env.
 """
 
 from __future__ import annotations
@@ -23,12 +24,13 @@ REPO_ENV = Path(__file__).resolve().parents[4] / ".env"
 
 
 def _dotenv_regcheck() -> None:
-    if os.environ.get("REGO_LOOKUP", "").lower() != "on" or os.environ.get("REGCHECK_USERNAME") or not REPO_ENV.is_file():
+    if os.environ.get("REGO_LOOKUP", "").lower() != "on" or not REPO_ENV.is_file():
         return
     for line in REPO_ENV.read_text().splitlines():
         key, _, value = line.partition("=")
-        if key.strip() == "REGCHECK_USERNAME" and value.strip():
-            os.environ["REGCHECK_USERNAME"] = value.strip().strip("'\"")
+        key = key.strip()
+        if key in ("REGCHECK_USERNAME", "PLATEAPI_KEY") and value.strip() and not os.environ.get(key):
+            os.environ[key] = value.strip().strip("'\"")
 
 
 class Dev(BaseHTTPRequestHandler):

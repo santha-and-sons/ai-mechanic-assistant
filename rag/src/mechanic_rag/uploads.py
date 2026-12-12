@@ -9,6 +9,8 @@ Storage (one folder per manual, keyed by its id; the vehicle is recorded in manu
     uploads/<id>/source/<nn>.pdf      each section's PDF as uploaded (01, 02, ...)
     uploads/<id>/text/<nn>.json.gz    each section's page text and bookmarks, read once (OCR included)
     uploads/<id>/rows.jsonl.gz        the index rows with vectors, to add back after a rebuild
+    uploads/<id>/pages/<nn>/<pppp>.webp  each page drawn as a picture, for the reader only
+    uploads/<id>/pages/<nn>/<pppp>.json  where each line of text sits on that picture
 Page keys are up_<id>_<nn>_p<page>, so pages keep their section and page number; in the Manual
 tab they are Uploaded manuals / <title> / <nn section> / Page 0001.
 
@@ -24,6 +26,9 @@ Flow (the app and the worker Lambda share this module):
    with the index's Cohere model (reusing the vector store) and added to `chunks` and
    `vehicle_pages` (and `vehicles`, for a vehicle that is not in the catalogue). Long jobs stop
    before the Lambda limit and queue themselves again; read sections and vectors are kept.
+   Once the manual is searchable, the worker draws every page as a picture (`render_pages`, a
+   "pages" job when it runs long) so a cited page opens as it looks in the PDF: diagrams, photos
+   and layout. Search stays text only; the pictures are never read or indexed.
 4. POST /api/uploads/<id>/parts adds sections to a manual (then process again); DELETE removes it.
 
 Uploads are shared: everyone with the app password can search and browse them.
@@ -57,6 +62,7 @@ FOLDER = "Uploaded manuals"
 KIND = "upload"
 ID_RE = re.compile(r"[0-9a-f]{12}")
 KEY_RE = re.compile(r"up_([0-9a-f]{12})_(\d{2})_p(\d{4})")
+PAGE_PX = 1400                  # page pictures are this wide (sharp on a phone, about 30-60 KB as WebP)
 ACTIVE = ("waiting", "queued", "processing", "deleting")
 
 
@@ -86,6 +92,14 @@ def text_key(upload_id: str, part: int) -> str:
 
 def rows_key(upload_id: str) -> str:
     return f"{PREFIX}{upload_id}/rows.jsonl.gz"
+
+
+def page_image_key(upload_id: str, part: int, n: int) -> str:
+    return f"{PREFIX}{upload_id}/pages/{part:02d}/{n:04d}.webp"
+
+
+def page_lines_key(upload_id: str, part: int, n: int) -> str:
+    return f"{PREFIX}{upload_id}/pages/{part:02d}/{n:04d}.json"
 
 
 def page_key(upload_id: str, part: int, n: int) -> str:
@@ -120,8 +134,9 @@ class S3Store:
     def get_bytes(self, key: str) -> bytes:
         return self.s3.get_object(Bucket=self.bucket, Key=key)["Body"].read()
 
-    def put_bytes(self, key: str, data: bytes) -> None:
-        self.s3.put_object(Bucket=self.bucket, Key=key, Body=data)
+    def put_bytes(self, key: str, data: bytes, content_type: str = "") -> None:
+        extra = {"ContentType": content_type} if content_type else {}
+        self.s3.put_object(Bucket=self.bucket, Key=key, Body=data, **extra)
 
     def download(self, key: str, path: Path) -> None:
         self.s3.download_file(self.bucket, key, str(path))
@@ -157,6 +172,10 @@ class S3Store:
         return self.s3.generate_presigned_url("get_object", ExpiresIn=3600, Params={
             "Bucket": self.bucket, "Key": key, "ResponseContentType": "application/pdf",
             "ResponseContentDisposition": f'inline; filename="{filename}"'})
+
+    def presigned_image(self, key: str) -> str:
+        return self.s3.generate_presigned_url("get_object", ExpiresIn=6 * 3600, Params={
+            "Bucket": self.bucket, "Key": key, "ResponseContentType": "image/webp"})
 
 
 def update(store, upload_id: str, **fields) -> dict:
@@ -281,6 +300,9 @@ def queue_job(store, sqs, queue_url: str, upload_id: str, action: str) -> dict:
         if missing:
             raise ValueError(f"{len(missing)} file(s) have not reached storage yet ({', '.join(missing[:3])}); upload again")
         meta = update(store, upload_id, status="queued", stage="Queued", error="")
+    elif action == "pages":
+        if meta["status"] != "ready":
+            raise ValueError(f"pages are drawn once the manual is ready (it is {meta['status']})")
     elif action == "delete":
         if meta["status"] == "processing":
             raise ValueError("wait for processing to finish, then delete")
@@ -653,12 +675,143 @@ def delete(store, upload_id: str, db_uri: str) -> dict:
 
 
 def page_html(store, upload_id: str, part: int, n: int, filename: str, texts: list[str]) -> str:
-    """One uploaded page as simple HTML, with a link to the original PDF at that page."""
+    """One uploaded page as the reader shows it: the page's picture with its text laid invisibly on
+    top, where it sits on the page (so the cited passage can be highlighted, and found by the
+    browser). A page with no picture yet (drawing still running, or it failed) shows its text."""
+    try:
+        lines = json.loads(store.get_bytes(page_lines_key(upload_id, part, n)))
+    except Exception:  # noqa: BLE001 - not drawn yet (S3 NoSuchKey) or unreadable: show the text instead
+        lines = None
+    if lines and not lines.get("failed"):
+        url = store.presigned_image(page_image_key(upload_id, part, n))
+        spans = "".join(
+            f'<span style="left:{x:.2%};top:{y:.2%};width:{w:.2%};height:{h:.2%};font-size:{h * lines["h"] / lines["w"] * 100:.3f}cqw">'
+            f"{html.escape(t)}</span>" for x, y, w, h, t in lines["lines"])
+        return (f'<div class="pdfpage" style="aspect-ratio:{lines["w"]:.1f}/{lines["h"]:.1f}">'
+                f'<img src="{html.escape(url)}" alt="Page {n} of {html.escape(filename)}" loading="lazy">'
+                f'<div class="tl">{spans}</div></div>')
     text = texts[n - 1] if 0 < n <= len(texts) else ""
     paras = "".join(f"<p>{html.escape(p)}</p>" for p in text.split("\n") if p.strip())
     url = store.presigned_get(source_key(upload_id, part), filename) + f"#page={n}"
     return (f'<p class="upl-src"><a href="{html.escape(url)}" target="_blank" rel="noopener">'
             f"Open page {n} of {html.escape(filename)}</a> (diagrams and layout are only in the original)</p>{paras}")
+
+
+# -- page pictures for the reader --------------------------------------------------------
+def text_lines(page) -> list[list]:
+    """Where each line of text sits on a pdfium page: [x, y, w, h, text], as shares of the page
+    (top left origin). pdfium's own text order and word spaces are kept; a line ends at its line
+    breaks, and where the next letter jumps back left or off the line."""
+    pw, ph = page.get_size()
+    left, bottom = page.get_cropbox()[:2]
+    tp = page.get_textpage()
+    try:
+        n = tp.count_chars()
+        full = tp.get_text_range(0, n) if n else ""
+        if len(full) != n:  # letters outside the basic plane: read them one by one
+            full = "".join(tp.get_text_range(i, 1)[:1] or " " for i in range(n))
+        lines, text, box = [], "", None
+
+        def close():
+            if box and text.strip():
+                lines.append([*box, text.strip()])
+
+        for i, ch in enumerate(full):
+            if ch in "\r\n":
+                close(); text, box = "", None
+                continue
+            if ch.isspace():
+                text += " " if text and not text.endswith(" ") else ""
+                continue
+            x0, y0, x1, y1 = tp.get_charbox(i)
+            if box:
+                hgt = max(box[3] - box[1], y1 - y0, 0.5)
+                same_line = min(box[3], y1) - max(box[1], y0) > 0.3 * min(box[3] - box[1], y1 - y0, hgt)
+                if not same_line or x0 < box[2] - hgt or x0 - box[2] > 3 * hgt:
+                    close(); text, box = "", None
+            box = [x0, y0, x1, y1] if not box else [min(box[0], x0), min(box[1], y0), max(box[2], x1), max(box[3], y1)]
+            text += ch
+        close()
+    finally:
+        tp.close()
+    return [[round((x0 - left) / pw, 4), round((ph - (y1 - bottom)) / ph, 4), round((x1 - x0) / pw, 4),
+             round((y1 - y0) / ph, 4), t] for x0, y0, x1, y1, t in lines]
+
+
+def _save_page(store, upload_id: str, part: int, n: int, image, size: tuple[float, float], lines: list) -> None:
+    import io
+
+    buf = io.BytesIO()
+    image.save(buf, "WEBP", quality=72, method=3)
+    store.put_bytes(page_image_key(upload_id, part, n), buf.getvalue(), "image/webp")
+    # the lines file goes last: when it is there, so is the picture
+    store.put_bytes(page_lines_key(upload_id, part, n), json.dumps({"w": size[0], "h": size[1], "lines": lines}).encode(),
+                    "application/json")
+
+
+def render_part(store, meta: dict, part: dict, *, workdir: Path, time_left, log=print) -> int:
+    """Draw every page of one section that has no picture yet. Raises Resume near the time limit
+    (pages done so far are kept). Returns the number of pages drawn."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    import pypdfium2 as pdfium
+
+    upload_id, pn = meta["id"], part["n"]
+    have = set(store.list_keys(f"{PREFIX}{upload_id}/pages/{pn:02d}/"))
+    path = workdir / f"{upload_id}-{pn:02d}-pages.pdf"
+    drawn, stopped = 0, False
+    try:
+        store.download(source_key(upload_id, pn), path)
+        pdf = pdfium.PdfDocument(str(path))
+        try:
+            with ThreadPoolExecutor(4) as pool:   # pdfium draws on this thread; encoding and saving in the pool
+                pending = []
+                for i in range(len(pdf)):
+                    n = i + 1
+                    if page_lines_key(upload_id, pn, n) in have:
+                        continue
+                    if time_left() < STOP_SECONDS:
+                        stopped = True
+                        break
+                    page = pdf[i]
+                    try:
+                        image = page.render(scale=PAGE_PX / page.get_size()[0]).to_pil()
+                        size = (float(image.width), float(image.height))
+                        lines = [] if page.get_rotation() else text_lines(page)   # turned pages: boxes would not line up
+                    except Exception as e:  # noqa: BLE001 - one odd page must not stop the manual
+                        log(f"upload {upload_id}: page {pn}/{n} could not be drawn ({type(e).__name__})")
+                        store.put_bytes(page_lines_key(upload_id, pn, n), json.dumps({"failed": True}).encode())
+                        continue
+                    finally:
+                        page.close()
+                    pending.append(pool.submit(_save_page, store, upload_id, pn, n, image, size, lines))
+                    drawn += 1
+                    if len(pending) >= 12:   # keep only a few pictures in memory
+                        pending.pop(0).result()
+                for f in pending:
+                    f.result()
+        finally:
+            pdf.close()
+    finally:
+        path.unlink(missing_ok=True)
+    if stopped:
+        raise Resume()
+    return drawn
+
+
+def render_pages(store, upload_id: str, *, workdir: Path = Path("/tmp"), time_left=lambda: 1e9, log=print) -> dict:
+    """Pictures of every page of a ready manual, for the reader (skips pages already drawn)."""
+    meta = store.get_json(meta_key(check_id(upload_id)))
+    if not meta or meta.get("status") != "ready":
+        return meta or {}
+    for p in meta["parts"]:
+        if p.get("pages") and p.get("drawn") == p["pages"]:
+            continue
+        update(store, upload_id, stage=f"Ready (drawing pages for the reader: {p['filename']})")
+        render_part(store, meta, p, workdir=workdir, time_left=time_left, log=log)
+        meta = _set_part(store, upload_id, p["n"], drawn=p.get("pages"))
+    log(f"upload {upload_id}: page pictures done")
+    return update(store, upload_id, stage="Ready")
 
 
 def replay(store, db_uri: str, log=print) -> int:
@@ -682,9 +835,17 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("--bucket", required=True)
     r.add_argument("--db", required=True)
     sub.add_parser("list", help="list uploads").add_argument("--bucket", required=True)
+    d = sub.add_parser("pages", help="queue drawing the page pictures of a ready manual (one made before they existed)")
+    d.add_argument("--bucket", required=True)
+    d.add_argument("--queue-url", required=True)
+    d.add_argument("upload_id")
     args = ap.parse_args(argv)
     store = S3Store(args.bucket)
-    if args.cmd == "replay":
+    if args.cmd == "pages":
+        import boto3
+
+        print(queue_job(store, boto3.client("sqs"), args.queue_url, args.upload_id, "pages")["stage"])
+    elif args.cmd == "replay":
         print(f"re-added {replay(store, args.db)} uploads")
     else:
         for m in list_uploads(store):
