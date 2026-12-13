@@ -327,11 +327,11 @@ if os.environ.get("AWS_LAMBDA_FUNCTION_NAME") and os.environ.get("DB_URI"):
         from .. import auth as _auth
 
         _warming += [_prewarm(_auth._secret), _prewarm(_auth.approved)]
+    for _t in _warming:
+        _t.start()
     if catalogue_on():  # after the index is open, so it doesn't slow the first question on this container
         _catalogue_warming = _prewarm(lambda first=_warming[0]: (first.join(), catalogue()))
         _catalogue_warming.start()
-    for _t in _warming:
-        _t.start()
 
 
 def handler(event, context=None):
