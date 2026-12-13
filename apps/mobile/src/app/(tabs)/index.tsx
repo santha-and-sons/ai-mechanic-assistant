@@ -2,22 +2,25 @@
 // (searches, notes, the answer as it is written), with its sources, follow-ups and questions.
 import { MaterialIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
+import { ComponentRef, useEffect, useRef, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { AnswerText, visible } from '@/components/AnswerText';
 import { Mic, MicHandle } from '@/components/Mic';
-import { PlateLookup, usePlateLookupOn } from '@/components/Plate';
+import { PlateLookup } from '@/components/Plate';
 import { Steps } from '@/components/Steps';
 import { BarIcon, TopBar } from '@/components/TopBar';
+import { VehicleResults } from '@/components/VehicleResults';
 import { Vote } from '@/components/Vote';
-import { Btn, Caps, ErrorText, Field, Loading, Status } from '@/components/ui';
-import { api, q, streamAsk } from '@/lib/api';
+import { Btn, Caps, ErrorText, Field } from '@/components/ui';
+import { api, streamAsk } from '@/lib/api';
 import { getChat, saveChat } from '@/lib/chats';
+import { useConfig } from '@/lib/config';
+import { useAdding, useVehicleFind } from '@/lib/find';
 import { pull, useFresh } from '@/lib/fresh';
 import { setReader, useApp } from '@/lib/state';
 import { c, t } from '@/lib/theme';
-import type { Hit, Message, Vehicle } from '@/lib/types';
+import type { Hit, Message } from '@/lib/types';
 
 type Bot = Extract<Message, { role: 'bot' }>;
 
@@ -41,89 +44,28 @@ export default function Ask() {
 function VehicleStep() {
   const { choose } = useApp();
   const [text, setText] = useState('');
-  const [have, setHave] = useState<Vehicle[]>([]);
-  const [more, setMore] = useState<Vehicle[]>([]);
-  const [note, setNote] = useState(''); // how loosely the catalogue read the words, e.g. a typo corrected
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const [catalogueOn, setCatalogueOn] = useState(false);
-  const [tick, setTick] = useState(0); // bumped to check again on vehicles being added
-  const plateOn = usePlateLookupOn();
+  const cfg = useConfig();
+  const { found, busy, err, again } = useVehicleFind(text, 8);
+  const adding = useAdding(again);
 
-  useEffect(() => {
-    api<{ catalogue: boolean }>('/api/config').then((c) => setCatalogueOn(!!c.catalogue)).catch(() => {});
-  }, []);
-
-  const search = useCallback(async (query: string): Promise<boolean> => {
-    if (!query.trim()) { setHave([]); setMore([]); setNote(''); return false; }
-    setBusy(true); setErr('');
-    try {
-      const [h, m] = await Promise.all([
-        api<{ vehicles: Vehicle[] }>('/api/vehicles' + q({ q: query, limit: 8 })),
-        catalogueOn ? api<{ vehicles: Vehicle[]; note?: string }>('/api/catalogue' + q({ q: query, limit: 8 })).catch(() => ({ vehicles: [] as Vehicle[], note: '' })) : { vehicles: [] as Vehicle[], note: '' },
-      ]);
-      const ids = new Set(h.vehicles.map((v) => v.vehicle_id));
-      const add = m.vehicles.filter((v) => !ids.has(v.vehicle_id) && v.status !== 'indexed');
-      setHave(h.vehicles); setMore(add); setNote(m.note || '');
-      return add.some((v) => v.status === 'queued' || v.status === 'indexing'); // being added: check back
-    } catch (e) { setErr((e as Error).message); return false; }
-    finally { setBusy(false); }
-  }, [catalogueOn]);
-
-  useEffect(() => {
-    let again: ReturnType<typeof setTimeout> | undefined;
-    const id = setTimeout(async () => {
-      if (await search(text)) again = setTimeout(() => setTick((n) => n + 1), 5000);
-    }, tick ? 0 : 300);
-    return () => { clearTimeout(id); clearTimeout(again); };
-  }, [text, search, tick]);
-
-  // Back on this screen, back in the app, or swiped down: the vehicles' progress again.
-  const fresh = useFresh(async () => {
-    if (await search(text)) setTick((n) => n + 1);  // keep checking until they are added
-  });
-
-  const add = async (id: string) => {
-    try { await api('/api/catalogue/index', { method: 'POST', body: { vehicle_ids: [id] } }); setTick((n) => n + 1); }
-    catch (e) { setErr((e as Error).message); }
-  };
+  // Back on this screen, back in the app, or swiped down: search again (vehicles being added move up).
+  const fresh = useFresh(async () => { if (text.trim()) await again(); });
 
   // Nothing typed: the number plate in the middle. Typing a make and model below takes its place.
-  const showPlate = plateOn && !text.trim();
+  const showPlate = !!cfg?.rego_lookup && !text.trim();
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={showPlate ? s.middle : { padding: 16 }} keyboardShouldPersistTaps="handled"
                 keyboardDismissMode="interactive" refreshControl={pull(fresh)}>
       {showPlate ? <PlateLookup onPick={choose} /> : null}
-      {busy && !have.length && !more.length ? <Loading /> : null}
-      <ErrorText>{err}</ErrorText>
-      {have.length ? <Caps style={s.sect}>In the app</Caps> : null}
-      {have.map((v) => (
-        <Pressable key={v.vehicle_id} onPress={() => choose({ vehicle_id: v.vehicle_id, label: v.label })} style={s.res}>
-          <Text style={t.body}>{v.label}</Text>
-        </Pressable>
-      ))}
-      {more.length ? <Caps style={s.sect}>Can be added from the LEMON manuals</Caps> : null}
-      {more.length && note ? <Text style={[t.small, { marginBottom: 4 }]}>{note}</Text> : null}
-      {more.map((v) => {
-        const going = v.status === 'queued' || v.status === 'indexing';
-        return (
-          <View key={v.vehicle_id} style={[s.res, s.resRow]}>
-            <Text style={[t.body, { flex: 1 }]}>{v.label}</Text>
-            {going ? <Status status="indexing" label={v.stage || 'Indexing'} /> : <Btn ghost small title="Add" onPress={() => add(v.vehicle_id)} />}
-          </View>
-        );
-      })}
-      {text.trim() && !busy && !have.length && !more.length ? (
-        <Text style={[t.small, { marginTop: 12 }]}>No vehicle matches. LEMON has US-market models; for others, upload the manual in Upload.</Text>
-      ) : null}
+      {text.trim() ? <VehicleResults found={found} busy={busy} err={err} adding={adding} onPick={choose} /> : null}
     </ScrollView>
       <View style={s.compose}>
         <Field style={[s.input, { minHeight: 42 }]} value={text} onChangeText={setText} placeholder="Vehicle: year, make, model"
-               autoCorrect={false} returnKeyType="search" onSubmitEditing={() => search(text)} />
+               autoCorrect={false} returnKeyType="search" onSubmitEditing={again} />
         <Mic onText={setText} />
         {text.trim() ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Search" onPress={() => { Keyboard.dismiss(); search(text); }}
+          <Pressable accessibilityRole="button" accessibilityLabel="Search" onPress={() => { Keyboard.dismiss(); again(); }}
             style={({ pressed }) => [s.send, pressed && { backgroundColor: c.blueHover }]}>
             <MaterialIcons name="arrow-upward" size={22} color="#fff" />
           </Pressable>

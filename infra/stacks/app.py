@@ -30,6 +30,8 @@ from pathlib import Path
 
 import aws_cdk as cdk
 from aws_cdk import aws_ecr_assets as ecr_assets
+from aws_cdk import aws_events as events
+from aws_cdk import aws_events_targets as targets
 from aws_cdk import aws_iam as iam
 from aws_cdk import aws_lambda as lambda_
 from aws_cdk import aws_lambda_event_sources as event_sources
@@ -136,6 +138,12 @@ class AppStack(cdk.Stack):
         if uploads:
             self._uploads(fn, bucket_name=bucket_name, index_name=index_name, db_uri=db_uri, image_dir=image_dir,
                           embed_model=embed_model, chat_model=chat_model, catalogue=catalogue)
+
+        # Keep one server warm: a new one takes ~10 s to open the index and the catalogue, which people
+        # felt as searches that hang after the app sat idle. One tiny call every 5 minutes (a few cents a month).
+        events.Rule(self, "KeepWarm", schedule=events.Schedule.rate(cdk.Duration.minutes(5)),
+                    targets=[targets.LambdaFunction(fn, event=events.RuleTargetInput.from_object({"warm": True}),
+                                                    retry_attempts=0)])
 
         url = fn.add_function_url(auth_type=lambda_.FunctionUrlAuthType.NONE,
                                   invoke_mode=lambda_.InvokeMode.RESPONSE_STREAM if stream else lambda_.InvokeMode.BUFFERED)

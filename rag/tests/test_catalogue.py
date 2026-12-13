@@ -157,6 +157,52 @@ class RoutesTest(unittest.TestCase):
 
 
 class PacedEmbedderTest(unittest.TestCase):
+    def test_find_and_plate_offer_vehicles_to_add(self):
+        from test_app_handler import event
+
+        from mechanic_rag import rego
+        from mechanic_rag.app import handler as h
+
+        store, sqs = FakeStore(), FakeSQS()
+        in_app = {"vehicle_id": A, "label": "2010 Make Alpha Base", "make": "Make", "model": "Alpha", "years": ["2010"]}
+        eng = mock.Mock()
+        eng.find_vehicles.return_value = [in_app]
+        eng.vehicles_for.return_value = []
+        env = {"UPLOAD_QUEUE_URL": "q", "UPLOAD_BUCKET": "b", "CATALOGUE_URI": "x", "APP_PASSWORD_PARAM": "", "REGO_LOOKUP": "on"}
+        with mock.patch.dict("os.environ", env), mock.patch.object(h, "catalogue", return_value=catalogue.Catalogue(DOC)), \
+                mock.patch.object(h, "upload_store", return_value=store), mock.patch.object(h, "sqs", return_value=sqs), \
+                mock.patch.object(h, "indexed_ids", return_value={A}), mock.patch.object(h, "engine", return_value=eng):
+            h.handler(event("POST", "/api/catalogue/index", body={"vehicle_ids": [B]}, password=None))
+            # one request: what's in the app, then what LEMON can add (not repeating the app's), with status
+            r = json.loads(h.handler(event("GET", "/api/find", {"q": "make"}, password=None))["body"])
+            self.assertEqual([v["vehicle_id"] for v in r["vehicles"]], [A])
+            self.assertEqual([(v["vehicle_id"], v["status"]) for v in r["lemon"]], [(B, "queued")])
+            # a plate LEMON has but the app doesn't: offered to add, same make/model/year first
+            found = {"plate": "X", "state": "NSW", "make": "MAKE", "model": "BETA", "year": "2012", "engine_litres": "2.0"}
+            with mock.patch.object(rego, "lookup", return_value=found):
+                r = json.loads(h.handler(event("POST", "/api/rego", body={"plate": "x", "state": "nsw"}, password=None))["body"])
+            self.assertEqual(r["manuals"], [])
+            self.assertEqual([(v["vehicle_id"], v["fit"]) for v in r["lemon"]], [(B, "same")])
+            self.assertEqual(r["lemon_kind"], "match")
+            # a year LEMON lacks: the same model in the years it has
+            with mock.patch.object(rego, "lookup", return_value={**found, "year": "2014"}):
+                r = json.loads(h.handler(event("POST", "/api/rego", body={"plate": "x", "state": "nsw"}, password=None))["body"])
+            self.assertEqual(([v["vehicle_id"] for v in r["lemon"]], r["lemon_kind"]), ([B], "other-years"))
+            # only years near the registered one: a 1973 model is no help for a 2015 one
+            with mock.patch.object(rego, "lookup", return_value={**found, "year": "2016"}):
+                r = json.loads(h.handler(event("POST", "/api/rego", body={"plate": "x", "state": "nsw"}, password=None))["body"])
+            self.assertEqual(r["lemon"], [])
+            # nothing like it in LEMON
+            with mock.patch.object(rego, "lookup", return_value={**found, "model": "NAVARA"}):
+                r = json.loads(h.handler(event("POST", "/api/rego", body={"plate": "x", "state": "nsw"}, password=None))["body"])
+            self.assertEqual((r["lemon"], r["lemon_kind"]), ([], ""))
+
+    def test_keep_warm_call_needs_no_sign_in(self):
+        from mechanic_rag.app import handler as h
+
+        r = h.handler({"warm": True})
+        self.assertEqual((r["statusCode"], r["body"]), (200, "warm"))
+
     def test_spreads_over_regions_and_retries_throttling(self):
         class Client:
             def __init__(self, name, fail=0):

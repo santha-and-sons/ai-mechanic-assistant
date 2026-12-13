@@ -51,7 +51,6 @@ export default function RootLayout() {
         <Stack screenOptions={{ headerStyle: { backgroundColor: c.chrome }, headerTintColor: '#fff', contentStyle: { backgroundColor: c.canvas },
                                 headerBackButtonDisplayMode: 'minimal' }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="add" options={{ title: 'Add vehicles' }} />
           <Stack.Screen name="history" options={{
             presentation: 'modal', title: 'Chats',
             headerRight: () => (

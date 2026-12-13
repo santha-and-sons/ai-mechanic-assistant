@@ -1,6 +1,5 @@
 // More: who is signed in, what the index holds, and about.
 import Constants from 'expo-constants';
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -46,9 +45,6 @@ export default function More() {
               <Text style={t.small}>Last updated {info.meta.built_at ? new Date(String(info.meta.built_at)).toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'unknown'}</Text>
             </>
           ) : null}
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-            <Btn ghost title="+ Add vehicles" onPress={() => router.push('/add')} />
-          </View>
         </View>
         <View style={st.box}>
           <Caps>About</Caps>

@@ -6,10 +6,14 @@ import * as SecureStore from 'expo-secure-store';
 import { useEffect, useRef, useState } from 'react';
 import { ActionSheetIOS, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Btn, ErrorText, Loading } from '@/components/ui';
+import { Btn, Caps, ErrorText, Loading } from '@/components/ui';
+import { LemonRow } from '@/components/VehicleResults';
 import { api } from '@/lib/api';
+import { useConfig } from '@/lib/config';
+import { useAdding } from '@/lib/find';
 import type { Chosen } from '@/lib/state';
 import { c, t } from '@/lib/theme';
+import type { Vehicle } from '@/lib/types';
 
 const STATES = ['NSW', 'VIC', 'QLD', 'WA', 'SA', 'TAS', 'ACT', 'NT'] as const;
 const FIT: Record<string, { label: string; color: string }> = {
@@ -22,30 +26,27 @@ type Found = {
   vehicle: { make: string; model: string; year: string; year_range?: string; description: string; engine: string;
              body: string; plate: string; state: string };
   manuals: { vehicle_id: string; label: string; fit: string; note: string }[];
+  // LEMON vehicles it could be that aren't in the app yet ("match": same make, model and year;
+  // "other-years": the same model, other years), each one tap from being added.
+  lemon?: (Vehicle & { fit: string; note: string })[];
+  lemon_kind?: string;
 };
 
 /** Whether the server has plate lookup switched on (it costs a lookup each time, so it can be off). */
 export function usePlateLookupOn() {
-  const [on, setOn] = useState(false);
-  useEffect(() => { api<{ rego_lookup: boolean }>('/api/config').then((cfg) => setOn(!!cfg.rego_lookup)).catch(() => {}); }, []);
-  return on;
-}
-
-/** Whether people can add their own PDF manuals, for vehicles the library doesn't have. */
-function useUploadsOn() {
-  const [on, setOn] = useState(false);
-  useEffect(() => { api<{ uploads: boolean }>('/api/config').then((cfg) => setOn(!!cfg.uploads)).catch(() => {}); }, []);
-  return on;
+  return !!useConfig()?.rego_lookup;
 }
 
 export function PlateLookup({ onPick, onClose }: { onPick: (v: Chosen) => void; onClose?: () => void }) {
   const [plate, setPlate] = useState('');
+  const typed = useRef('');  // what's in the box now: Return can come before the last letter's re-render
   const [state, setState] = useState<string>('NSW');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [found, setFound] = useState<Found | null>(null);
   const input = useRef<TextInput>(null);
-  const uploads = useUploadsOn();
+  const uploads = !!useConfig()?.uploads;
+  const adding = useAdding();
 
   useEffect(() => {
     SecureStore.getItemAsync('plateState').then((st) => st && setState(st)).catch(() => {});
@@ -62,16 +63,17 @@ export function PlateLookup({ onPick, onClose }: { onPick: (v: Chosen) => void; 
   };
 
   const look = async () => {
-    const p = plate.replace(/[^a-z0-9]/gi, '').toUpperCase();
+    const p = typed.current.replace(/[^a-z0-9]/gi, '').toUpperCase();
     if (!p) { input.current?.focus(); return; }
     setBusy(true); setErr(''); setFound(null);
     SecureStore.setItemAsync('plateState', state).catch(() => {});
-    try { setFound(await api<Found>('/api/rego', { method: 'POST', body: { plate: p, state } })); }
+    try { setFound(await api<Found>('/api/rego', { method: 'POST', body: { plate: p, state }, timeout: 40_000 })); }
     catch (e) { setErr((e as Error).message); }
     finally { setBusy(false); }
   };
 
   const v = found?.vehicle;
+  const lemon = found?.lemon ?? [];
   const name = v ? [v.year || v.year_range, v.make, v.model].filter(Boolean).join(' ') : '';
   return (
     <View style={[s.box, close && { paddingTop: 28 }]}>
@@ -88,7 +90,7 @@ export function PlateLookup({ onPick, onClose }: { onPick: (v: Chosen) => void; 
         <TextInput
           ref={input}
           value={plate}
-          onChangeText={(x) => { setPlate(x.toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 9)); setFound(null); setErr(''); }}
+          onChangeText={(x) => { typed.current = x.toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 9); setPlate(typed.current); setFound(null); setErr(''); }}
           placeholder="ABC123"
           placeholderTextColor="#c4c4c4"
           autoCapitalize="characters"
@@ -121,7 +123,7 @@ export function PlateLookup({ onPick, onClose }: { onPick: (v: Chosen) => void; 
         <View style={{ marginTop: 12 }}>
           <Text style={[t.body, { fontWeight: '700' }]}>{name}</Text>
           <Text style={t.small}>{[v.engine, v.body].filter(Boolean).join(' · ')}</Text>
-          {found!.manuals.length ? found!.manuals.map((m) => (
+          {found!.manuals.map((m) => (
             <Pressable key={m.vehicle_id} style={s.res} onPress={() => onPick({
               vehicle_id: m.vehicle_id, label: m.label, note: m.fit === 'same' ? undefined : m.note,
               registered: m.fit === 'same' ? undefined : `${name}, engine ${v.engine || 'unknown'} (Australian registration)`,
@@ -130,16 +132,33 @@ export function PlateLookup({ onPick, onClose }: { onPick: (v: Chosen) => void; 
               <Text style={[s.fit, { color: FIT[m.fit]?.color ?? c.muted }]}>{FIT[m.fit]?.label ?? m.fit}</Text>
               <MaterialIcons name="chevron-right" size={20} color={c.muted} />
             </Pressable>
-          )) : (
+          ))}
+          {lemon.length ? (
+            <>
+              <Caps style={{ marginTop: 14 }}>{found!.manuals.length ? 'Also in the LEMON manuals' : 'In the LEMON manuals: tap Add'}</Caps>
+              {found!.lemon_kind === 'other-years' ? (
+                <Text style={[t.small, { marginTop: 2 }]}>{`LEMON has no ${name}; these are the same model in other years.`}</Text>
+              ) : null}
+              {lemon.map((m) => (
+                <LemonRow key={m.vehicle_id} v={m} adding={adding} note={FIT[m.fit]?.label}
+                  onPick={() => onPick({
+                    vehicle_id: m.vehicle_id, label: m.label, note: m.fit === 'same' ? undefined : m.note,
+                    registered: m.fit === 'same' ? undefined : `${name}, engine ${v.engine || 'unknown'} (Australian registration)`,
+                  })} />
+              ))}
+              <ErrorText>{adding.err}</ErrorText>
+            </>
+          ) : null}
+          {!found!.manuals.length && !lemon.length ? (
             <View style={s.none}>
-              <Text style={s.noneText}>No manual for this vehicle yet</Text>
+              <Text style={s.noneText}>No manual for this vehicle yet. LEMON has US-market models only.</Text>
               {uploads ? (
                 <Pressable accessibilityRole="link" onPress={() => router.navigate('/upload')} hitSlop={8}>
                   <Text style={s.noneLink}>Upload its manual (PDF)</Text>
                 </Pressable>
               ) : null}
             </View>
-          )}
+          ) : null}
         </View>
       ) : null}
     </View>

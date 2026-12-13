@@ -21,6 +21,7 @@ ROWS = [  # (year, make, model, trim) as LEMON lists them
     ("2015", "Mercedes Benz", "E350", "Base"),
     ("2012", "BMW", "328i", "2D Convertible"),
     ("2012", "BMW", "528i", "Base"),
+    ("2015", "BMW", "S 1000 RR", "K46"),
     ("2018", "Toyota", "Camry", "XLE, 2.5L Eng VIN 1"),
     ("2016", "Toyota", "Tacoma", "SR, 4WD"),
     ("2012", "Toyota", "Corolla", "LE"),
@@ -56,6 +57,9 @@ class VehicleSearchTest(unittest.TestCase):
         self.assertEqual(self.labels("2017civic"), ["2017 Civic"])
         self.assertEqual(self.labels("town and country"), ["2012 Town & Country"])
         self.assertEqual(self.labels("ram 1500"), ["2016 1500"])
+        self.assertEqual(self.labels("s1000rr"), ["2015 S 1000 RR"])
+        self.assertEqual(self.labels("bmw s1000rr 2015"), ["2015 S 1000 RR"])
+        self.assertEqual(self.labels("s1000 rr"), ["2015 S 1000 RR"])
 
     def test_ranger_is_not_range_rover(self):
         self.assertEqual(self.labels("ranger"), ["2018 Ranger"])
