@@ -59,13 +59,13 @@ export function Mic({ onText, onDone, base = '', ref }:
   };
 
   return (
-    <Pressable accessibilityLabel={on ? 'Stop listening' : 'Speak'} onPress={press} style={[s.mic, on && s.on]}>
-      <MaterialIcons name="mic" size={20} color={on ? '#fff' : c.muted} />
+    <Pressable accessibilityRole="button" accessibilityLabel={on ? 'Stop listening' : 'Speak'} onPress={press} hitSlop={4} style={[s.mic, on && s.on]}>
+      <MaterialIcons name="mic" size={22} color={on ? '#fff' : c.muted} />
     </Pressable>
   );
 }
 
 const s = StyleSheet.create({
-  mic: { width: 42, height: 42, borderWidth: 1, borderColor: c.line, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  on: { backgroundColor: c.err, borderColor: c.err },
+  mic: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  on: { backgroundColor: c.err },
 });

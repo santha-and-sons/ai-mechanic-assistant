@@ -1,20 +1,19 @@
-// Vehicles: everything in the app (tap one to chat about it). Searching also finds LEMON vehicles
-// that aren't in the app yet, each added with one tap, so there's no separate Add page.
+// Vehicles: everything in the app (tap one to chat about it). Searching also finds library (LEMON)
+// vehicles that aren't in the app yet, each added with one tap, so there's no separate Add page.
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { FlatList, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
+import { Mic } from '@/components/Mic';
 import { TopBar } from '@/components/TopBar';
 import { VehicleResults } from '@/components/VehicleResults';
-import { Empty, ErrorText, Field, Header, Loading, Row } from '@/components/ui';
-import { api, fmt, q } from '@/lib/api';
+import { Cell, ErrorText, Group, Header, Loading, SearchField } from '@/components/ui';
+import { api, q } from '@/lib/api';
 import { useAdding, useVehicleFind } from '@/lib/find';
 import { pull, useFresh } from '@/lib/fresh';
 import { type Chosen, useApp } from '@/lib/state';
 import { c, t } from '@/lib/theme';
 import type { Vehicle } from '@/lib/types';
-
-const passages = (v: Vehicle) => `${fmt(v.chunks_indexed)} passages searchable`;
 
 export default function Vehicles() {
   const { choose } = useApp();
@@ -33,36 +32,25 @@ export default function Vehicles() {
 
   const pick = (v: Chosen) => { choose(v); router.navigate('/'); };
   return (
-    <View style={{ flex: 1, backgroundColor: c.canvas }}>
-      <TopBar />
-      <Header title="vehicles" />
-      <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
-        <Field value={text} onChangeText={setText} placeholder="Find or add: year, make, model, engine" autoCorrect={false}
-               clearButtonMode="while-editing" returnKeyType="search" onSubmitEditing={again} />
-        {!searching ? <ErrorText>{err}</ErrorText> : null}
-      </View>
-      {searching ? (
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled"
-                    keyboardDismissMode="interactive" refreshControl={pull(fresh)}>
-          <VehicleResults found={found} busy={busy} err={findErr} adding={adding} onPick={pick} sub={passages} />
-        </ScrollView>
-      ) : all === null ? <Loading /> : (
-        <FlatList
-          data={all}
-          keyExtractor={(v) => v.vehicle_id}
-          renderItem={({ item: v }) => (
-            <Row onPress={() => pick({ vehicle_id: v.vehicle_id, label: v.label })}>
-              <Text style={t.body}>{v.label}</Text>
-              <Text style={t.small}>{passages(v)}</Text>
-            </Row>
+    <View style={{ flex: 1, backgroundColor: c.group }}>
+      <TopBar bg={c.group} />
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="interactive" refreshControl={pull(fresh)}>
+        <Header title="Vehicles" />
+        <View style={{ paddingHorizontal: 16 }}>
+          <SearchField value={text} onChangeText={setText} placeholder="Find or add a vehicle" onSubmitEditing={again}
+                       right={<Mic onText={setText} />} accessibilityLabel="Find or add a vehicle" />
+        </View>
+        {searching ? <VehicleResults found={found} busy={busy} err={findErr} adding={adding} onPick={pick} />
+          : all === null ? (err ? <View style={{ marginHorizontal: 32 }}><ErrorText>{err}</ErrorText></View> : <Loading />) : (
+            <>
+              <Group title={`In the app · ${all.length}`} foot="To add another, search for it above.">
+                {all.map((v) => <Cell key={v.vehicle_id} title={v.label} chevron onPress={() => pick({ vehicle_id: v.vehicle_id, label: v.label })} />)}
+              </Group>
+              {!all.length ? <Text style={[t.small, { textAlign: 'center', marginTop: 24 }]}>No vehicles yet. Search above to add one.</Text> : null}
+            </>
           )}
-          ListEmptyComponent={<Empty>No vehicles yet. Search above to add one from the LEMON manuals.</Empty>}
-          ListFooterComponent={all.length ? <Empty>Need another? Search above: anything in the LEMON manuals can be added in one tap.</Empty> : null}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="interactive"
-          refreshControl={pull(fresh)}
-        />
-      )}
+      </ScrollView>
     </View>
   );
 }

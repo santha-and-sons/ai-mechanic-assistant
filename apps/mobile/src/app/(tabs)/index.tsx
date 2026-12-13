@@ -3,16 +3,17 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { ComponentRef, useEffect, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { AnswerText, visible } from '@/components/AnswerText';
+import { ALL, AnswerText, visible } from '@/components/AnswerText';
 import { Mic, MicHandle } from '@/components/Mic';
 import { PlateLookup } from '@/components/Plate';
+import { Sources } from '@/components/Sources';
 import { Steps } from '@/components/Steps';
 import { BarIcon, TopBar } from '@/components/TopBar';
 import { VehicleResults } from '@/components/VehicleResults';
 import { Vote } from '@/components/Vote';
-import { Btn, Caps, ErrorText, Field } from '@/components/ui';
+import { Btn, Cell, ErrorText, Field, Group, Header, SearchField } from '@/components/ui';
 import { api, streamAsk } from '@/lib/api';
 import { getChat, saveChat } from '@/lib/chats';
 import { useConfig } from '@/lib/config';
@@ -20,29 +21,26 @@ import { useAdding, useVehicleFind } from '@/lib/find';
 import { pull, useFresh } from '@/lib/fresh';
 import { setReader, useApp } from '@/lib/state';
 import { c, t } from '@/lib/theme';
-import type { Hit, Message } from '@/lib/types';
+import type { Message } from '@/lib/types';
 
 type Bot = Extract<Message, { role: 'bot' }>;
 
 export default function Ask() {
   const { ready, vehicle, chatId, newChat } = useApp();
+  const chatting = !!(ready && chatId);
   return (
-    <View style={{ flex: 1, backgroundColor: c.canvas }}>
-      <TopBar right={
-        <>
-          {ready && vehicle ? <Text style={s.veh} numberOfLines={1} maxFontSizeMultiplier={1.3}>{vehicle.label}</Text> : null}
-          <BarIcon name="history" label="Chats" onPress={() => router.push('/history')} />
-          {ready ? <BarIcon name="add-comment" label="New chat" onPress={newChat} /> : null}
-        </>
-      } />
-      {ready && chatId ? <Chat key={chatId} /> : <VehicleStep />}
+    <View style={{ flex: 1, backgroundColor: chatting ? c.canvas : c.group }}>
+      <TopBar bg={chatting ? c.canvas : c.group} line={chatting} title={chatting ? vehicle?.label : undefined}
+        left={<BarIcon name="history" label="Chats" onPress={() => router.push('/history')} />}
+        right={chatting ? <BarIcon name="edit-square" label="New chat" onPress={newChat} /> : null} />
+      {chatting ? <Chat key={chatId} /> : <VehicleStep />}
     </View>
   );
 }
 
 // -- step 1: the vehicle ----------------------------------------------------------------------
 function VehicleStep() {
-  const { choose } = useApp();
+  const { choose, recent } = useApp();
   const [text, setText] = useState('');
   const cfg = useConfig();
   const { found, busy, err, again } = useVehicleFind(text, 8);
@@ -51,26 +49,33 @@ function VehicleStep() {
   // Back on this screen, back in the app, or swiped down: search again (vehicles being added move up).
   const fresh = useFresh(async () => { if (text.trim()) await again(); });
 
-  // Nothing typed: the number plate in the middle. Typing a make and model below takes its place.
-  const showPlate = !!cfg?.rego_lookup && !text.trim();
+  // Nothing typed: the number plate and recent vehicles. Typing finds vehicles, in the app or to add.
+  const searching = !!text.trim();
+  // A plate's result shows under the plate, mostly below the screen: bring it up once it's there.
+  const list = useRef<ComponentRef<typeof ScrollView>>(null);
+  const plateTop = useRef(0);
+  const showPlate = () => setTimeout(() => list.current?.scrollTo({ y: Math.max(0, plateTop.current - 8), animated: true }), 50);
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={showPlate ? s.middle : { padding: 16 }} keyboardShouldPersistTaps="handled"
-                keyboardDismissMode="interactive" refreshControl={pull(fresh)}>
-      {showPlate ? <PlateLookup onPick={choose} /> : null}
-      {text.trim() ? <VehicleResults found={found} busy={busy} err={err} adding={adding} onPick={choose} /> : null}
-    </ScrollView>
-      <View style={s.compose}>
-        <Field style={[s.input, { minHeight: 42 }]} value={text} onChangeText={setText} placeholder="Vehicle: year, make, model"
-               autoCorrect={false} returnKeyType="search" onSubmitEditing={again} />
-        <Mic onText={setText} />
-        {text.trim() ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Search" onPress={() => { Keyboard.dismiss(); again(); }}
-            style={({ pressed }) => [s.send, pressed && { backgroundColor: c.blueHover }]}>
-            <MaterialIcons name="arrow-upward" size={22} color="#fff" />
-          </Pressable>
-        ) : null}
-      </View>
+      <ScrollView ref={list} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="interactive" refreshControl={pull(fresh)}>
+        <Header title="New chat" sub="Which vehicle are you working on?" />
+        <View style={{ paddingHorizontal: 16 }}>
+          <SearchField value={text} onChangeText={setText} placeholder="Year, make or model" onSubmitEditing={again}
+                       right={<Mic onText={setText} />} accessibilityLabel="Find a vehicle" />
+        </View>
+        {searching ? <VehicleResults found={found} busy={busy} err={err} adding={adding} onPick={choose} /> : (
+          <>
+            {recent.length ? (
+              <Group title="Recent">
+                {recent.map((v) => <Cell key={v.vehicle_id} title={v.label} chevron onPress={() => choose(v)} />)}
+              </Group>
+            ) : null}
+            {cfg?.rego_lookup ? <View onLayout={(e) => { plateTop.current = e.nativeEvent.layout.y; }}><PlateLookup onPick={choose} onFound={showPlate} /></View> : null}
+            <Text style={s.tip}>Not in the app yet? Search for it above and tap Add.</Text>
+          </>
+        )}
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -203,9 +208,9 @@ function Chat() {
         }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
         {!msgs.length ? <Text style={s.empty}>Ask anything about this vehicle: specs, procedures, wiring, labour times.</Text> : null}
         {msgs.map((m, i) => {
-          if (m.role === 'note') return <Text key={i} style={s.note}>{m.text}</Text>;
+          if (m.role === 'note') return <Text key={i} style={s.note} numberOfLines={ALL}>{m.text}</Text>;
           if (m.role === 'user') return (
-            <View key={i} style={s.msg}><Caps>You</Caps><Text style={s.user}>{m.text}</Text></View>
+            <View key={i} style={s.userRow}><Text style={s.user} numberOfLines={ALL}>{m.text}</Text></View>
           );
           const latest = i === msgs.length - 1;
           return (
@@ -224,25 +229,18 @@ function Chat() {
         })}
       </ScrollView>
       <View style={s.compose}>
-        <Field ref={input} style={s.input} value={text} onChangeText={setText} multiline
-               placeholder={msgs.some((m) => m.role === 'user') ? 'Continue the chat' : 'Chat about this vehicle'} />
-        <Mic ref={mic} base="" onText={setText} onDone={(said) => send(said)} />
+        <View style={s.pill}>
+          <Field ref={input} style={s.input} value={text} onChangeText={setText} multiline
+                 placeholder={msgs.some((m) => m.role === 'user') ? 'Ask a follow-up' : 'Ask about this vehicle'} />
+          <Mic ref={mic} base="" onText={setText} onDone={(said) => send(said)} />
+        </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Send" onPress={() => send(text)} disabled={sending || !text.trim()}
-          style={({ pressed }) => [s.send, (sending || !text.trim()) && { backgroundColor: '#9fbfdc' }, pressed && { backgroundColor: c.blueHover }]}>
+          style={({ pressed }) => [s.send, (sending || !text.trim()) && { backgroundColor: '#c7c7cc' }, pressed && { backgroundColor: c.blueHover }]}>
           <MaterialIcons name="arrow-upward" size={22} color="#fff" />
         </Pressable>
       </View>
     </KeyboardAvoidingView>
   );
-}
-
-/** The nearest folder that says more than the page's own title: "Rear Brake Flexible Hose" for an
- *  "Installation" page filed under …/Rear Brake Flexible Hose/Installation, so same-titled sources differ. */
-function place(h: Pick<Hit, 'section' | 'title'>) {
-  const own = h.title.replace(/\s*\(part \d+ of \d+\)$/i, '').toLowerCase();
-  const parts = h.section.split(' / ').filter(Boolean);
-  while (parts.length > 1 && parts[parts.length - 1].toLowerCase() === own) parts.pop();
-  return parts[parts.length - 1] ?? '';
 }
 
 function BotMsg({ m, latest, onCite, onSay, onRetry }: {
@@ -268,45 +266,33 @@ function BotMsg({ m, latest, onCite, onSay, onRetry }: {
       ) : null}
       {latest && !m.live && m.followups?.length ? (
         <View style={s.wrap}>
-          <Text style={t.small}>Ask next:</Text>
-          {m.followups.map((f) => <Pressable key={f} onPress={() => onSay(f)} style={s.fchip}><Text style={{ fontSize: 13 }}>{f}</Text></Pressable>)}
-        </View>
-      ) : null}
-      {!m.live && !m.ask && main.length ? (
-        <View style={s.sources}>
-          <Caps>{cited.size ? 'Cited' : 'Searched'}</Caps>
-          {main.map((h: Hit) => (
-            <Pressable key={h.n} onPress={() => onCite(h.n)} style={s.srcRow}>
-              <Text style={s.srcN}> {h.n} </Text>
-              <Text style={[t.small, { flex: 1, color: c.text }]} numberOfLines={2}>
-                {place(h)} / <Text style={{ fontWeight: '700' }}>{h.title}</Text>
-              </Text>
+          {m.followups.map((f) => (
+            <Pressable key={f} onPress={() => onSay(f)} style={({ pressed }) => [s.fchip, pressed && { backgroundColor: c.rowHover }]}>
+              <Text style={s.fchipText}>{f}</Text>
             </Pressable>
           ))}
         </View>
       ) : null}
+      {!m.live && !m.ask && main.length ? <Sources hits={main} cited={cited} onOpen={onCite} /> : null}
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  sect: { marginTop: 18, marginBottom: 4 },
-  res: { paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line },
-  resRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  veh: { color: '#bdbdbd', fontSize: 12, flexShrink: 1, marginRight: 4 },
-  empty: { ...t.small, textAlign: 'center', marginTop: 24, marginHorizontal: 24 },
-  note: { backgroundColor: c.warnBg, color: c.warn, padding: 8, fontSize: 13, marginBottom: 8 },
-  msg: { marginBottom: 16 },
-  user: { ...t.body, backgroundColor: '#f2f2f2', padding: 10, borderLeftWidth: 3, borderLeftColor: '#9e9e9e', marginTop: 3 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginTop: 6 },
-  choice: { borderWidth: 1, borderColor: c.blue, paddingHorizontal: 12, paddingVertical: 7 },
-  choiceText: { color: c.blue, fontWeight: '700', fontSize: 14 },
-  fchip: { borderWidth: 1, borderColor: c.line, backgroundColor: c.paper, paddingHorizontal: 9, paddingVertical: 5 },
-  sources: { marginTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.lineSoft, paddingTop: 6 },
-  srcRow: { flexDirection: 'row', gap: 6, alignItems: 'flex-start', paddingVertical: 5 },
-  srcN: { color: '#fff', backgroundColor: c.blue, fontSize: 12, fontWeight: '700' },
-  compose: { flexDirection: 'row', gap: 8, alignItems: 'flex-end', padding: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line, backgroundColor: '#fff' },
-  input: { flex: 1, maxHeight: 120, minHeight: 42, paddingTop: 11, paddingBottom: 11 },
-  middle: { flexGrow: 1, justifyContent: 'center', padding: 16, paddingBottom: 60 },
-  send: { width: 42, height: 42, backgroundColor: c.blue, alignItems: 'center', justifyContent: 'center' },
+  tip: { fontSize: 13, color: c.muted, textAlign: 'center', marginTop: 24, marginHorizontal: 32 },
+  empty: { ...t.small, fontSize: 15, textAlign: 'center', marginTop: 32, marginHorizontal: 32 },
+  note: { backgroundColor: c.warnBg, color: c.warn, padding: 10, borderRadius: 10, fontSize: 14, lineHeight: 19, marginBottom: 12, overflow: 'hidden' },
+  msg: { marginBottom: 20 },
+  userRow: { alignItems: 'flex-end', marginBottom: 14, marginLeft: 48 },
+  user: { fontSize: 16, lineHeight: 21, color: '#fff', backgroundColor: c.blue, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9, overflow: 'hidden' },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: 10 },
+  choice: { borderWidth: 1, borderColor: c.blue, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8 },
+  choiceText: { color: c.blue, fontWeight: '600', fontSize: 15, lineHeight: 20 },
+  fchip: { backgroundColor: c.fill, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7 },
+  fchipText: { fontSize: 14, lineHeight: 19, color: c.text },
+  compose: { flexDirection: 'row', gap: 8, alignItems: 'flex-end', paddingHorizontal: 10, paddingVertical: 8,
+             borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line, backgroundColor: '#fff' },
+  pill: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', backgroundColor: c.fill, borderRadius: 20, paddingRight: 2, paddingBottom: 1, minHeight: 38 },
+  input: { flex: 1, maxHeight: 120, minHeight: 38, paddingTop: 9, paddingBottom: 9, paddingHorizontal: 14, backgroundColor: 'transparent', fontSize: 16 },
+  send: { width: 38, height: 38, borderRadius: 19, backgroundColor: c.blue, alignItems: 'center', justifyContent: 'center' },
 });

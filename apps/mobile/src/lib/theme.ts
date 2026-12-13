@@ -1,27 +1,31 @@
-// The web app's look: dark chrome, white canvas, one blue, square corners.
+// An iPhone look: white and grouped-grey backgrounds, the system blue, rounded corners, sentence-case labels.
 export const c = {
-  chrome: '#1f1f1f',
-  nav: '#2d2d30',
+  chrome: '#1c1c1e',   // the sign-in screen and the number plate's ink
   canvas: '#ffffff',
-  paper: '#fafafa',
-  text: '#262626',
-  muted: '#737373',
-  line: '#d4d4d4',
-  lineSoft: '#ececec',
-  blue: '#0072c6',
-  blueHover: '#005a9e',
-  rowHover: '#e5f1fb',
-  rowOn: '#cce4f7',
-  warn: '#9a6700',
-  warnBg: '#fff8e1',
-  err: '#c50f1f',
-  ok: '#107c10',
-  okBg: '#dff6dd',
+  group: '#f2f2f7',    // behind grouped lists (Vehicles, Upload, More)
+  fill: '#f2f2f7',     // fields, chips and cards on white
+  paper: '#f9f9fb',
+  text: '#000000',
+  text2: '#3c3c43',
+  muted: '#8e8e93',
+  line: '#c6c6c8',
+  lineSoft: '#e5e5ea',
+  blue: '#007aff',
+  blueHover: '#0062cc',
+  blueSoft: '#e8f1ff',
+  rowHover: '#e5e5ea',
+  rowOn: '#e8f1ff',
+  warn: '#9a5b00',
+  warnBg: '#fff5e0',
+  err: '#d70015',
+  ok: '#248a3d',
+  okBg: '#e6f6ea',
 };
 
 export const t = {
-  caps: { fontSize: 11, letterSpacing: 0.9, textTransform: 'uppercase' as const, color: c.muted },
-  h1: { fontSize: 30, fontWeight: '300' as const, color: c.text, textTransform: 'lowercase' as const },
-  body: { fontSize: 15, lineHeight: 22, color: c.text },
-  small: { fontSize: 12, color: c.muted },
+  caps: { fontSize: 13, lineHeight: 18, color: c.muted },   // section labels and small captions
+  h1: { fontSize: 34, lineHeight: 41, fontWeight: '700' as const, color: c.text },
+  title: { fontSize: 17, lineHeight: 22, fontWeight: '600' as const, color: c.text },
+  body: { fontSize: 16, lineHeight: 22, color: c.text },
+  small: { fontSize: 13, lineHeight: 18, color: c.muted },
 };

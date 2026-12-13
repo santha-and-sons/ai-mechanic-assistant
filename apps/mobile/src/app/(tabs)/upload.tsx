@@ -1,22 +1,36 @@
 // Upload: PDFs only — the vehicle is read from the manual itself. Several PDFs can be one manual
 // (a workshop manual in sections), in an order you can change; more sections can be added later.
+// Each upload's actions (ask, add sections, delete) are behind a tap, to keep the list plain.
+import { MaterialIcons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActionSheetIOS, ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { TopBar } from '@/components/TopBar';
-import { Btn, Caps, ErrorText, Header, Status } from '@/components/ui';
+import { Btn, Cell, ErrorText, Group, Header } from '@/components/ui';
 import { api, fmt, sendToStorage } from '@/lib/api';
 import { pull, useFresh } from '@/lib/fresh';
 import { useApp } from '@/lib/state';
-import { c, t } from '@/lib/theme';
+import { c } from '@/lib/theme';
 import type { Post, Upload } from '@/lib/types';
 
 type File = DocumentPicker.DocumentPickerAsset;
-const STATUS: Record<string, string> = { waiting: 'Not uploaded', queued: 'Queued', processing: 'Processing', ready: 'Ready', failed: 'Failed', deleting: 'Removing' };
+const STATUS: Record<string, string> = { waiting: 'Not uploaded', queued: 'Queued', processing: 'Reading', ready: 'Ready', failed: 'Failed', deleting: 'Removing' };
 const BUSY = ['queued', 'processing', 'deleting'];
 const natural = (a: File, b: File) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+
+/** A menu of actions: an action sheet on iPhone, an alert elsewhere. */
+function menu(title: string, items: { text: string; destructive?: boolean; onPress: () => void }[]) {
+  if (Platform.OS === 'ios') {
+    ActionSheetIOS.showActionSheetWithOptions({
+      title, options: [...items.map((i) => i.text), 'Cancel'], cancelButtonIndex: items.length,
+      destructiveButtonIndex: items.findIndex((i) => i.destructive),
+    }, (i) => items[i]?.onPress());
+  } else {
+    Alert.alert(title, undefined, [...items.map((i) => ({ text: i.text, onPress: i.onPress, style: i.destructive ? 'destructive' as const : 'default' as const })), { text: 'Cancel', style: 'cancel' }]);
+  }
+}
 
 export default function UploadScreen() {
   const { choose } = useApp();
@@ -68,49 +82,57 @@ export default function UploadScreen() {
         const res = await api<{ upload: Upload; posts: Post[] }>(`/api/uploads/${more.id}/parts`, { method: 'POST', body: { parts: parts(files) } });
         await sendAll(res.posts, files);
         await api(`/api/uploads/${more.id}/process`, { method: 'POST' });
-      }, `Added ${files.length} section(s) to "${more.title}". It is read again in the background.`);
+      }, `Added ${files.length} section${files.length > 1 ? 's' : ''}. It's being read again.`);
     }
-    if (files.length === 1) return run(() => uploadManual(files), `Uploaded ${files[0].name}. The vehicle and progress appear below.`);
+    if (files.length === 1) return run(() => uploadManual(files), 'Uploaded. It appears below while it’s read.');
     setStaged(files);
   };
 
   const move = (i: number, d: number) => setStaged((s) => { const n = [...s]; [n[i], n[i + d]] = [n[i + d], n[i]]; return n; });
-  const remove = (u: Upload) => Alert.alert('Remove manual', `Remove "${u.title}" from the index? Its pages will no longer be searchable.`, [
+  const remove = (u: Upload) => Alert.alert('Delete manual?', `“${u.title || u.filename}” will no longer be searchable.`, [
     { text: 'Cancel', style: 'cancel' },
-    { text: 'Remove', style: 'destructive', onPress: () => api(`/api/uploads/${u.id}`, { method: 'DELETE' }).then(load).catch((e) => setErr(e.message)) },
+    { text: 'Delete', style: 'destructive', onPress: () => api(`/api/uploads/${u.id}`, { method: 'DELETE' }).then(load).catch((e) => setErr(e.message)) },
+  ]);
+  const actions = (u: Upload) => menu(u.title || u.filename, [
+    ...(u.status === 'ready' ? [{ text: 'Ask about this vehicle', onPress: () => { choose({ vehicle_id: u.vehicle_id, label: u.vehicle_label }); router.navigate('/'); } }] : []),
+    ...(['ready', 'failed'].includes(u.status) ? [{ text: 'Add sections (PDFs)', onPress: () => pick(u) }] : []),
+    ...(['ready', 'failed', 'waiting'].includes(u.status) ? [{ text: 'Delete', destructive: true, onPress: () => remove(u) }] : []),
   ]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.canvas }}>
-      <TopBar />
-      <ScrollView contentContainerStyle={{ paddingBottom: 30 }} keyboardDismissMode="interactive" refreshControl={pull(fresh)}>
-        <Header title="upload" sub="Add your own PDF manuals. The vehicle is read from the manual itself; scanned PDFs are read with text recognition. Everyone using the app can see them." />
-        <View style={{ paddingHorizontal: 16 }}>
-          <Pressable onPress={() => pick()} style={s.drop}>
-            <Text style={{ fontSize: 26, color: c.blue }}>⇪</Text>
-            <Text style={t.body}>Choose PDF manuals</Text>
-            <Text style={[t.small, { textAlign: 'center' }]}>A manual in several PDFs (one per section) can be chosen together.</Text>
-          </Pressable>
-          {staged.length ? (
-            <View style={s.stage}>
-              <Text style={{ fontWeight: '700' }}>{staged.length} PDFs</Text>
-              <View style={s.seg}>
-                {[['Sections of one manual', true], ['Separate manuals', false]].map(([label, v]) => (
-                  <Pressable key={String(label)} onPress={() => setAsOne(v as boolean)} style={[s.segBtn, asOne === v && s.segOn]}>
-                    <Text style={[{ fontSize: 13 }, asOne === v && { color: '#fff' }]}>{label as string}</Text>
-                  </Pressable>
-                ))}
-              </View>
-              {staged.map((f, i) => (
-                <View key={f.uri} style={s.file}>
-                  <Text style={{ flex: 1, fontSize: 13 }} numberOfLines={1}>{i + 1}. {f.name}</Text>
-                  <Text style={t.small}>{((f.size ?? 0) / 1048576).toFixed(1)} MB</Text>
-                  <Btn ghost small title="▲" onPress={() => move(i, -1)} disabled={!i} />
-                  <Btn ghost small title="▼" onPress={() => move(i, 1)} disabled={i === staged.length - 1} />
-                  <Btn ghost small title="✕" onPress={() => setStaged(staged.filter((_, j) => j !== i))} />
-                </View>
+    <View style={{ flex: 1, backgroundColor: c.group }}>
+      <TopBar bg={c.group} />
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardDismissMode="interactive" refreshControl={pull(fresh)}>
+        <Header title="Upload" sub="Add a PDF manual for a vehicle that isn't in the library." />
+        <View style={{ paddingHorizontal: 16, marginTop: 8 }}>
+          {!staged.length ? <Btn title="Choose PDFs" onPress={() => pick()} /> : null}
+          {progress ? <Text style={s.progress}>{progress}</Text> : null}
+          <ErrorText>{err}</ErrorText>
+        </View>
+
+        {staged.length ? (
+          <>
+            <View style={s.seg}>
+              {([['Sections of one manual', true], ['Separate manuals', false]] as const).map(([label, v]) => (
+                <Pressable key={label} onPress={() => setAsOne(v)} style={[s.segBtn, asOne === v && s.segOn]}>
+                  <Text style={[s.segText, asOne === v && { fontWeight: '600' }]}>{label}</Text>
+                </Pressable>
               ))}
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+            </View>
+            <Group title={`${staged.length} PDFs`}>
+              {staged.map((f, i) => (
+                <Cell key={f.uri} title={<Text numberOfLines={1}>{asOne ? `${i + 1}. ` : ''}{f.name}</Text>} sub={`${((f.size ?? 0) / 1048576).toFixed(1)} MB`}
+                  right={
+                    <View style={{ flexDirection: 'row' }}>
+                      {asOne ? <Icon name="arrow-upward" label="Move up" onPress={() => move(i, -1)} disabled={!i} /> : null}
+                      {asOne ? <Icon name="arrow-downward" label="Move down" onPress={() => move(i, 1)} disabled={i === staged.length - 1} /> : null}
+                      <Icon name="close" label="Remove" onPress={() => setStaged(staged.filter((_, j) => j !== i))} />
+                    </View>
+                  } />
+              ))}
+            </Group>
+            <View style={{ flexDirection: 'row', gap: 12, marginHorizontal: 16, marginTop: 16, alignItems: 'center' }}>
+              <View style={{ flex: 1 }}>
                 <Btn title="Upload" onPress={() => {
                   const files = [...staged];
                   run(async () => {
@@ -118,46 +140,43 @@ export default function UploadScreen() {
                     else for (const f of files) await uploadManual([f]);
                   }, asOne ? `Uploaded ${files.length} sections as one manual.` : `Uploaded ${files.length} manuals.`);
                 }} />
-                <Btn ghost title="Cancel" onPress={() => setStaged([])} />
               </View>
+              <Btn ghost title="Cancel" onPress={() => setStaged([])} />
             </View>
-          ) : null}
-          {progress ? <Text style={[t.small, { marginTop: 8 }]}>{progress}</Text> : null}
-          <ErrorText>{err}</ErrorText>
-          <Caps style={{ marginTop: 16, marginBottom: 4 }}>Uploaded manuals</Caps>
-          {list.length ? list.map((u) => {
-            const d = u.detected ?? {};
-            const how = d.matched === 'catalogue' ? 'matched to the catalogue' : d.matched === 'new' ? 'added as a new vehicle' : d.matched === 'filename' ? 'named after the file' : '';
+          </>
+        ) : null}
+
+        {list.length ? <Group title="Your uploads" foot="Everyone using the app can see uploaded manuals.">
+          {list.map((u) => {
+            const busy = BUSY.includes(u.status);
+            const tone = u.status === 'ready' ? c.ok : u.status === 'failed' ? c.err : busy ? c.warn : c.muted;
+            const detail = u.status === 'failed' ? u.error : busy ? u.stage : u.status === 'ready' && u.pages ? `${fmt(u.pages)} pages` : '';
             return (
-              <View key={u.id} style={s.up}>
-                <Text style={t.body}>{u.title || u.filename}</Text>
-                <Text style={t.small}>{u.parts?.length > 1 ? `${u.parts.length} PDFs · ` : ''}{(u.size / 1048576).toFixed(1)} MB{u.pages ? ` · ${fmt(u.pages)} pages` : ''}</Text>
-                <Text style={[t.small, { color: c.text, marginTop: 4 }]}>{u.vehicle_label || 'Vehicle: read from the PDF…'}</Text>
-                {how || d.evidence ? <Text style={t.small}>{how}{d.evidence ? ` · “${d.evidence}”` : ''}</Text> : null}
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
-                  <Status status={u.status} label={STATUS[u.status] ?? u.status} />
-                  <Text style={[t.small, { flex: 1 }]} numberOfLines={2}>{u.status === 'failed' ? u.error : BUSY.includes(u.status) ? u.stage : u.status === 'ready' ? `${fmt(u.chunks)} passages` : ''}</Text>
-                </View>
-                <View style={{ flexDirection: 'row', gap: 4 }}>
-                  {u.status === 'ready' ? <Btn ghost small title="Ask" onPress={() => { choose({ vehicle_id: u.vehicle_id, label: u.vehicle_label }); router.navigate('/'); }} /> : null}
-                  {['ready', 'failed'].includes(u.status) ? <Btn ghost small title="Add sections" onPress={() => pick(u)} /> : null}
-                  {['ready', 'failed', 'waiting'].includes(u.status) ? <Btn ghost small title="Delete" onPress={() => remove(u)} /> : null}
-                </View>
-              </View>
+              <Cell key={u.id} title={<Text numberOfLines={1}>{u.vehicle_label || u.title || u.filename}</Text>} onPress={() => actions(u)}
+                sub={<Text numberOfLines={2}><Text style={{ color: tone }}>{STATUS[u.status] ?? u.status}</Text>{detail ? ` · ${detail}` : ''}</Text>}
+                right={busy ? <ActivityIndicator color={c.muted} /> : <MaterialIcons name="more-horiz" size={22} color={c.muted} />} />
             );
-          }) : <Text style={t.small}>No uploaded manuals yet.</Text>}
-        </View>
+          })}
+        </Group> : <Text style={s.none}>Manuals you upload can be used by everyone in the app.</Text>}
       </ScrollView>
     </View>
   );
 }
 
+function Icon({ name, label, onPress, disabled }: { name: keyof typeof MaterialIcons.glyphMap; label: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={disabled} hitSlop={4}
+               style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.25 : 1 }}>
+      <MaterialIcons name={name} size={20} color={c.blue} />
+    </Pressable>
+  );
+}
+
 const s = StyleSheet.create({
-  drop: { borderWidth: 2, borderStyle: 'dashed', borderColor: c.line, backgroundColor: c.paper, padding: 22, alignItems: 'center', gap: 4 },
-  stage: { borderWidth: 1, borderColor: '#b9d7f0', backgroundColor: c.rowHover, padding: 10, marginTop: 10, gap: 4 },
-  seg: { flexDirection: 'row', marginVertical: 6 },
-  segBtn: { borderWidth: 1, borderColor: c.blue, paddingHorizontal: 10, paddingVertical: 6 },
-  segOn: { backgroundColor: c.blue },
-  file: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  up: { paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line },
+  progress: { fontSize: 15, color: c.muted, marginTop: 10, textAlign: 'center' },
+  seg: { flexDirection: 'row', backgroundColor: '#e3e3e8', borderRadius: 9, padding: 2, marginHorizontal: 16, marginTop: 8 },
+  segBtn: { flex: 1, paddingVertical: 7, borderRadius: 7, alignItems: 'center' },
+  segOn: { backgroundColor: '#fff', shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 2, shadowOffset: { width: 0, height: 1 } },
+  segText: { fontSize: 13, color: c.text },
+  none: { fontSize: 13, lineHeight: 18, color: c.muted, textAlign: 'center', marginTop: 4, marginHorizontal: 24 },
 });
