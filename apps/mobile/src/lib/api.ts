@@ -89,6 +89,11 @@ async function send(input: string, init: Parameters<typeof fetch>[1]) {
   }
 }
 
+/** The server answered with an error status. */
+export class HttpError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
 /** timeout (ms): give up and throw TimeoutError, e.g. so a search can be asked again. */
 export class TimeoutError extends Error {}
 
@@ -104,7 +109,7 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
     });
     await checkAuth(res as unknown as Response);
     const data = await res.json().catch(() => ({ error: res.statusText }));
-    if (!res.ok) throw new Error((data as { error?: string }).error || res.statusText);
+    if (!res.ok) throw new HttpError(res.status, (data as { error?: string }).error || res.statusText);
     return data as T;
   } catch (e) {
     if (ctl?.signal.aborted) throw new TimeoutError('The server is taking too long. Try again.');

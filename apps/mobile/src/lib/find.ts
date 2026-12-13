@@ -6,7 +6,7 @@
 // remembered so going back to earlier words shows them at once.
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { api, isAuthError, q } from './api';
+import { api, HttpError, isAuthError, q } from './api';
 import type { Job, Vehicle } from './types';
 
 export type Found = { vehicles: Vehicle[]; lemon: Vehicle[]; total: number; note: string };
@@ -15,6 +15,23 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const keyOf = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ');
 const remembered = new Map<string, Found>();  // shared by the Ask and Vehicles screens
 const GOING = new Set(['queued', 'indexing']);
+
+let oldServer = false;  // a server from before /api/find: ask its two searches instead
+
+async function findOn(key: string, limit: number): Promise<Found> {
+  if (!oldServer) {
+    try { return await api<Found>('/api/find' + q({ q: key, limit }), { timeout: 15_000 }); }
+    catch (e) { if (!(e instanceof HttpError && e.status === 404)) throw e; oldServer = true; }
+  }
+  const [h, m] = await Promise.all([
+    api<{ vehicles: Vehicle[] }>('/api/vehicles' + q({ q: key, limit }), { timeout: 15_000 }),
+    api<{ vehicles: Vehicle[]; total: number; note?: string }>('/api/catalogue' + q({ q: key, limit: limit * 2 }), { timeout: 15_000 })
+      .catch(() => ({ vehicles: [] as Vehicle[], total: 0, note: '' })),
+  ]);
+  const ids = new Set(h.vehicles.map((v) => v.vehicle_id));
+  const lemon = m.vehicles.filter((v) => !ids.has(v.vehicle_id) && v.status !== 'indexed').slice(0, limit);
+  return { vehicles: h.vehicles, lemon, total: m.total, note: m.note || '' };
+}
 
 export function useVehicleFind(text: string, limit = 12) {
   const [found, setFound] = useState<Found | null>(null);
@@ -31,7 +48,7 @@ export function useVehicleFind(text: string, limit = 12) {
     setBusy(true);
     for (let i = 0; ; i++) {
       try {
-        const r = await api<Found>('/api/find' + q({ q: key, limit }), { timeout: 15_000 });
+        const r = await findOn(key, limit);
         remembered.set(`${limit}|${key}`, r);
         if (id === seq.current) { setFound(r); setErr(''); }
         break;
