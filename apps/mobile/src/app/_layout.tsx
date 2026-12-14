@@ -34,7 +34,7 @@ export default function RootLayout() {
   }, [check]);
 
   if (stage === 'checking') {
-    return <View style={{ flex: 1, backgroundColor: c.chrome, justifyContent: 'center' }}><Loading /></View>;
+    return <View style={{ flex: 1, backgroundColor: c.canvas, justifyContent: 'center' }}><Loading /></View>;
   }
   if (stage === 'signin') {
     return (
@@ -47,16 +47,16 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AppState>
-        <StatusBar style="light" />
-        <Stack screenOptions={{ headerStyle: { backgroundColor: c.chrome }, headerTintColor: '#fff', contentStyle: { backgroundColor: c.canvas },
+        <StatusBar style="dark" />
+        <Stack screenOptions={{ headerStyle: { backgroundColor: c.canvas }, headerTintColor: c.blue, headerTitleStyle: { color: c.text },
+                                contentStyle: { backgroundColor: c.canvas },
                                 headerBackButtonDisplayMode: 'minimal' }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="add" options={{ title: 'Add vehicles' }} />
           <Stack.Screen name="history" options={{
             presentation: 'modal', title: 'Chats',
             headerRight: () => (
               <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={10}>
-                <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }} maxFontSizeMultiplier={1.3}>Done</Text>
+                <Text style={{ color: c.blue, fontSize: 17, fontWeight: '600' }} maxFontSizeMultiplier={1.3}>Done</Text>
               </Pressable>
             ),
           }} />
@@ -64,7 +64,7 @@ export default function RootLayout() {
             presentation: 'modal', title: 'Manual',
             headerRight: () => (
               <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={10}>
-                <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }} maxFontSizeMultiplier={1.3}>Done</Text>
+                <Text style={{ color: c.blue, fontSize: 17, fontWeight: '600' }} maxFontSizeMultiplier={1.3}>Done</Text>
               </Pressable>
             ),
           }} />

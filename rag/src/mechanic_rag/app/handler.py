@@ -5,7 +5,10 @@
     POST /api/ask      {vehicle_id, question, history?: [{role, text}], registered?}
     POST /api/ask/stream   the same, answered as it happens: one JSON event per line (see
                            ask.Engine.chat_stream); the last is {"type": "done", "answer"} or {"type": "error"}
-    POST /api/rego     {plate, state}    registration lookup (paid, cached) + matching manuals; off unless REGO_LOOKUP=on
+    POST /api/rego     {plate, state}    registration lookup (paid, cached) + matching manuals in the app, and
+                                         LEMON vehicles it could be (lemon, lemon_kind); off unless REGO_LOOKUP=on
+    GET  /api/find?q=hilux 2015&limit=12   one search for the phone: {vehicles (in the app), lemon (can be
+                                         added, with status), total, note}
     GET  /api/config                     which optional features are on: {rego_lookup}
     GET  /api/index                      what the index holds (build details, per-vehicle coverage)
     GET  /api/search?vehicle_id=..&q=..&mode=hybrid|vector|text&k=10   raw search hits, no answer
@@ -160,6 +163,66 @@ def indexed_ids() -> set[str]:
     return {r["vehicle_id"] for r in engine().vehicles.search().select(["vehicle_id"]).limit(1_000_000).to_list()}
 
 
+def with_status(rows: list[dict], have: set[str]) -> list[dict]:
+    """Each catalogue row's status: indexed (in the app), queued / indexing / failed, or available."""
+    from .. import catalogue as cat
+
+    store = upload_store()
+    job_files = set(store.list_keys(cat.JOBS)) if rows else set()
+    for r in rows:
+        job = store.get_json(cat.job_key(r["vehicle_id"])) if cat.job_key(r["vehicle_id"]) in job_files else None
+        r["status"] = "indexed" if r["vehicle_id"] in have else (job or {}).get("status") or "available"
+        if job and r["status"] != "indexed":
+            r["stage"], r["error"] = job.get("stage", ""), job.get("error", "")
+    return rows
+
+
+VEHICLE_KEYS = ("vehicle_id", "label", "make", "model", "years", "engine", "chunks_total", "chunks_indexed")
+
+
+def find(text: str, limit: int) -> dict:
+    """GET /api/find: one search for the phone's vehicle box, so one request (one warm server) answers
+    it: the vehicles in the app, then LEMON vehicles that can be added (with their status)."""
+    have = [{k: v.get(k) for k in VEHICLE_KEYS} for v in engine().find_vehicles(text, limit)]
+    out = {"vehicles": have, "lemon": [], "total": 0, "note": ""}
+    if catalogue_on() and text.strip():
+        total, rows, note = catalogue().find(text, limit + len(have))
+        in_app = indexed_ids()
+        shown = {v["vehicle_id"] for v in have}
+        rows = [r for r in rows if r["vehicle_id"] not in shown and r["vehicle_id"] not in in_app][:limit]
+        out.update(lemon=with_status(rows, in_app), total=total, note=note)
+    return out
+
+
+def rego_lemon(found: dict, in_app: list[dict]) -> tuple[list[dict], str]:
+    """LEMON vehicles (not in the app yet) that a looked-up plate could be, best first, so one tap adds
+    it: the same make, model and year (rego.match), or failing that the same model in other years."""
+    from .. import rego
+
+    if not catalogue_on():
+        return [], ""
+    cat = catalogue()
+    makes, years = set(rego.candidate_makes(found)), set(rego.candidate_years(found))
+    rows = [cat.vehicle(r) for r in cat.rows if r[1].lower() in makes and r[2] in years]
+    have = indexed_ids() | {m["vehicle_id"] for m in in_app}
+    out = [m for m in rego.match(found, rows) if m["vehicle_id"] not in have]
+    kind = "match"
+    if not out:  # e.g. a year LEMON lacks: the same model in the years it does have
+        kind = "other-years"
+        wanted = [int(y) for y in years]
+
+        def apart(r):  # years from the registered one; only near ones (a 1973 Hi-Lux isn't a 2015 Hilux)
+            return min((abs(int(y) - w) for y in r["years"] for w in wanted), default=99)
+
+        for v in [found] + list(found.get("alternatives") or []):
+            if v.get("make") and v.get("model") and wanted:
+                _, near, _ = cat.find(f"{v['make']} {v['model']}", 500)
+                out += [{**r, "fit": "other-year", "note": "A different model year from your vehicle; check it matches."}
+                        for r in near if r["vehicle_id"] not in have and apart(r) <= 3]
+        out = sorted({r["vehicle_id"]: r for r in out}.values(), key=apart)[:12]
+    return with_status(out[:30], indexed_ids()), kind if out else ""
+
+
 def catalogue_route(method: str, path: str, params: dict, event: dict) -> dict:
     from .. import catalogue as cat
 
@@ -169,13 +232,7 @@ def catalogue_route(method: str, path: str, params: dict, event: dict) -> dict:
     if path == "/api/catalogue" and method == "GET":
         limit = max(1, min(int(params.get("limit") or 100), 500))
         total, rows, note = catalogue().find((params.get("q") or "").strip()[:200], limit)
-        have = indexed_ids()
-        job_files = set(store.list_keys(cat.JOBS))
-        for r in rows:
-            job = store.get_json(cat.job_key(r["vehicle_id"])) if cat.job_key(r["vehicle_id"]) in job_files else None
-            r["status"] = "indexed" if r["vehicle_id"] in have else (job or {}).get("status") or "available"
-            if job and r["status"] != "indexed":
-                r["stage"], r["error"] = job.get("stage", ""), job.get("error", "")
+        with_status(rows, indexed_ids())
         return respond(200, {"total": total, "size": len(catalogue()), "vehicles": rows, "note": note})
     if path == "/api/catalogue/index" and method == "POST":
         ids = _body(event).get("vehicle_ids") or []
@@ -263,16 +320,18 @@ def _prewarm(fn):
 # On a new Lambda container, open the index and fetch the password side by side while the
 # container boots, instead of one after the other inside the first request (~2 s saved).
 _warming = []
+_catalogue_warming = None  # the catalogue (~10 s): only vehicle searches wait for it, via catalogue()'s lock
 if os.environ.get("AWS_LAMBDA_FUNCTION_NAME") and os.environ.get("DB_URI"):
     _warming = [_prewarm(engine)] + ([_prewarm(password)] if os.environ.get("APP_PASSWORD_PARAM") else [])
     if os.environ.get("SESSION_SECRET_PARAM"):
         from .. import auth as _auth
 
         _warming += [_prewarm(_auth._secret), _prewarm(_auth.approved)]
-    if catalogue_on():  # after the index is open, so it doesn't slow the first question on this container
-        _warming.append(_prewarm(lambda first=_warming[0]: (first.join(), catalogue())))
     for _t in _warming:
         _t.start()
+    if catalogue_on():  # after the index is open, so it doesn't slow the first question on this container
+        _catalogue_warming = _prewarm(lambda first=_warming[0]: (first.join(), catalogue()))
+        _catalogue_warming.start()
 
 
 def handler(event, context=None):
@@ -291,6 +350,10 @@ def stream_handler(event, context=None) -> dict:
     Used by the streaming runtime (runtime.py)."""
     while _warming:  # first request on this container: let the warm-up finish
         _warming.pop().join()
+    if event.get("warm"):  # the 5-minute keep-warm call (infra/stacks/app.py): be ready for real requests
+        if _catalogue_warming:
+            _catalogue_warming.join()
+        return {"statusCode": 200, "headers": {"content-type": "text/plain"}, "body": "warm"}
     return _handle(event)
 
 
@@ -367,11 +430,7 @@ def route(method: str, path: str, params: dict, event: dict) -> dict:
                 found = [one] if one else []
             else:
                 found = engine().find_vehicles(params.get("q", ""), limit)
-            return respond(200, {"vehicles": [
-                {k: v.get(k) for k in ("vehicle_id", "label", "make", "model", "years", "engine",
-                                        "chunks_total", "chunks_indexed")}
-                for v in found
-            ]})
+            return respond(200, {"vehicles": [{k: v.get(k) for k in VEHICLE_KEYS} for v in found]})
         if path == "/api/config" and method == "GET":
             from .. import rego
 
@@ -398,7 +457,12 @@ def route(method: str, path: str, params: dict, event: dict) -> dict:
             except rego.RegoError as e:
                 return respond(422, {"error": str(e)})
             rows = engine().vehicles_for(rego.candidate_makes(found), rego.candidate_years(found))
-            return respond(200, {"vehicle": found, "manuals": rego.match(found, rows)})
+            manuals = rego.match(found, rows)
+            lemon, kind = rego_lemon(found, manuals)
+            return respond(200, {"vehicle": found, "manuals": manuals, "lemon": lemon, "lemon_kind": kind})
+        if path == "/api/find" and method == "GET":
+            return respond(200, find((params.get("q") or "").strip()[:200],
+                                     max(1, min(int(params.get("limit") or 12), 200))))
         if path == "/api/index" and method == "GET":
             return respond(200, engine().index_info())
         if path == "/api/search" and method == "GET":

@@ -1,56 +1,56 @@
-// Vehicles in the app: tap one to chat about it; + Add for anything else in LEMON.
+// Vehicles: everything in the app (tap one to chat about it). Searching also finds library (LEMON)
+// vehicles that aren't in the app yet, each added with one tap, so there's no separate Add page.
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { FlatList, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
+import { Mic } from '@/components/Mic';
 import { TopBar } from '@/components/TopBar';
-import { Btn, Empty, ErrorText, Field, Header, Loading, Row } from '@/components/ui';
-import { api, fmt, q } from '@/lib/api';
+import { VehicleResults } from '@/components/VehicleResults';
+import { Cell, ErrorText, Group, Header, Loading, SearchField } from '@/components/ui';
+import { api, q } from '@/lib/api';
+import { useAdding, useVehicleFind } from '@/lib/find';
 import { pull, useFresh } from '@/lib/fresh';
-import { useApp } from '@/lib/state';
+import { type Chosen, useApp } from '@/lib/state';
 import { c, t } from '@/lib/theme';
 import type { Vehicle } from '@/lib/types';
 
 export default function Vehicles() {
   const { choose } = useApp();
   const [text, setText] = useState('');
-  const [rows, setRows] = useState<Vehicle[] | null>(null);
+  const [all, setAll] = useState<Vehicle[] | null>(null);
   const [err, setErr] = useState('');
-
-  const load = () => api<{ vehicles: Vehicle[] }>('/api/vehicles' + q({ q: text, limit: 1000 }))
-    .then((r) => { setRows(r.vehicles); setErr(''); })
+  const searching = !!text.trim();
+  const { found, busy, err: findErr, again } = useVehicleFind(text, 30);
+  const load = () => api<{ vehicles: Vehicle[] }>('/api/vehicles' + q({ limit: 1000 }), { timeout: 20_000 })
+    .then((r) => { setAll(r.vehicles); setErr(''); })
     .catch((e) => setErr(e.message));
-  const fresh = useFresh(load);  // vehicles finish indexing while you are elsewhere
+  const adding = useAdding(() => { load(); again(); });
+  useEffect(() => { load(); }, []);
+  // Back on this screen, back in the app, or swiped down: load again (vehicles finish adding meanwhile).
+  const fresh = useFresh(() => (searching ? again() : load()));
 
-  useEffect(() => {
-    const id = setTimeout(load, 250);
-    return () => clearTimeout(id);
-  }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
-
+  const pick = (v: Chosen) => { choose(v); router.navigate('/'); };
   return (
-    <View style={{ flex: 1, backgroundColor: c.canvas }}>
-      <TopBar />
-      <Header title="vehicles" right={<Btn boxed title="+ Add" onPress={() => router.push('/add')} />} />
-      <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
-        <Field value={text} onChangeText={setText} placeholder="Search by year, make, model or engine" autoCorrect={false} clearButtonMode="while-editing" />
-        <ErrorText>{err}</ErrorText>
-      </View>
-      {rows === null ? <Loading /> : (
-        <FlatList
-          data={rows}
-          keyExtractor={(v) => v.vehicle_id}
-          renderItem={({ item: v }) => (
-            <Row onPress={() => { choose({ vehicle_id: v.vehicle_id, label: v.label }); router.navigate('/'); }}>
-              <Text style={t.body}>{v.label}</Text>
-              <Text style={t.small}>{fmt(v.chunks_indexed)} passages searchable</Text>
-            </Row>
+    <View style={{ flex: 1, backgroundColor: c.group }}>
+      <TopBar bg={c.group} />
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="interactive" refreshControl={pull(fresh)}>
+        <Header title="Vehicles" />
+        <View style={{ paddingHorizontal: 16 }}>
+          <SearchField value={text} onChangeText={setText} placeholder="Find or add a vehicle" onSubmitEditing={again}
+                       right={<Mic onText={setText} />} accessibilityLabel="Find or add a vehicle" />
+        </View>
+        {searching ? <VehicleResults found={found} busy={busy} err={findErr} adding={adding} onPick={pick} />
+          : all === null ? (err ? <View style={{ marginHorizontal: 32 }}><ErrorText>{err}</ErrorText></View> : <Loading />) : (
+            <>
+              <Group title={`In the app · ${all.length}`} foot="To add another, search for it above.">
+                {all.map((v) => <Cell key={v.vehicle_id} title={v.label} chevron onPress={() => pick({ vehicle_id: v.vehicle_id, label: v.label })} />)}
+              </Group>
+              {!all.length ? <Text style={[t.small, { textAlign: 'center', marginTop: 24 }]}>No vehicles yet. Search above to add one.</Text> : null}
+            </>
           )}
-          ListEmptyComponent={<Empty>No vehicles match. Add one from the LEMON catalogue with + Add.</Empty>}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="interactive"
-          refreshControl={pull(fresh)}
-        />
-      )}
+      </ScrollView>
     </View>
   );
 }

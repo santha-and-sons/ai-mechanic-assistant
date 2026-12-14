@@ -85,9 +85,12 @@ def tokens_of(words: list[str]) -> set[str]:
 
 
 def pairs_of(words: list[str]) -> set[tuple[str, str]]:
-    """Neighbouring words, for matching words typed together ("2500 HD" <- "2500hd")."""
+    """Neighbouring words, for matching words typed together ("2500 HD" <- "2500hd"); after a short
+    word, the next two as well, for model codes in three parts ("S 1000 RR" <- "s1000rr")."""
     seq = [s for s in (squash(w) for w in words if w != "and") if s]
-    return set(zip(seq, seq[1:]))
+    out = set(zip(seq, seq[1:]))
+    out |= {(a, b + c) for a, b, c in zip(seq, seq[1:], seq[2:]) if len(a) <= 2 and any(ch.isdigit() for ch in b)}
+    return out
 
 
 class VehicleSearch:

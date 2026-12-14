@@ -49,6 +49,6 @@ export default function History() {
 
 const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12, paddingLeft: 16, paddingRight: 8,
-         borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line, backgroundColor: '#fff' },
+         borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.lineSoft, backgroundColor: '#fff' },
   del: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
 });

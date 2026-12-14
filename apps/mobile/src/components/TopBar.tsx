@@ -1,5 +1,5 @@
-// The dark strip across the top: the brand on the left, whatever the screen puts on the right
-// (the Ask screen puts the vehicle, Chats and New chat there; other screens put nothing).
+// The bar across the top, iPhone style: buttons on the left and right, an optional title in the middle
+// (the Ask screen puts Chats, the vehicle and New chat there; other screens only need the space).
 import { MaterialIcons } from '@expo/vector-icons';
 import { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -7,13 +7,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { c } from '@/lib/theme';
 
-export function TopBar({ right }: { right?: ReactNode }) {
+export function TopBar({ title, left, right, bg = c.canvas, line }: {
+  title?: string; left?: ReactNode; right?: ReactNode; bg?: string; line?: boolean;
+}) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[s.bar, { paddingTop: insets.top + 6 }]}>
+    // Whole points only (inset rounded, the line drawn over the bar rather than under it): a bar
+    // 0.33 pt taller leaves everything below at fractional positions, and far down a long chat iOS
+    // then draws a paragraph a hair shorter than its text and drops the last line.
+    <View style={[s.bar, { paddingTop: Math.ceil(insets.top) + 2, backgroundColor: bg }]}>
+      <View style={[s.side, { justifyContent: 'flex-start' }]}>{left}</View>
       {/* Only a label: with very large text it would push the bar's buttons off, so it grows a little at most. */}
-      <Text style={s.brand} maxFontSizeMultiplier={1.3} numberOfLines={1}>Mechanic Assistant</Text>
-      <View style={s.right}>{right}</View>
+      <Text style={s.title} maxFontSizeMultiplier={1.2} numberOfLines={1}>{title ?? ''}</Text>
+      <View style={[s.side, { justifyContent: 'flex-end' }]}>{right}</View>
+      {line ? <View style={s.line} /> : null}
     </View>
   );
 }
@@ -22,16 +29,16 @@ export function TopBar({ right }: { right?: ReactNode }) {
 export function BarIcon({ name, label, onPress }: { name: keyof typeof MaterialIcons.glyphMap; label: string; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={8}
-      style={({ pressed }) => [s.icon, pressed && { backgroundColor: '#3a3a3a' }]}>
-      <MaterialIcons name={name} size={22} color="#fff" />
+      style={({ pressed }) => [s.icon, pressed && { opacity: 0.4 }]}>
+      <MaterialIcons name={name} size={24} color={c.blue} />
     </Pressable>
   );
 }
 
 const s = StyleSheet.create({
-  bar: { backgroundColor: c.chrome, paddingLeft: 16, paddingRight: 10, paddingBottom: 6, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  brand: { color: '#fff', fontSize: 12, letterSpacing: 1, textTransform: 'uppercase' },
-  // the same height on every tab, with or without icons
-  right: { flex: 1, minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
-  icon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  bar: { paddingHorizontal: 8, paddingBottom: 4, flexDirection: 'row', alignItems: 'center' },
+  line: { position: 'absolute', left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth, backgroundColor: c.line },
+  side: { width: 88, minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 2 },
+  title: { flex: 1, textAlign: 'center', fontSize: 17, lineHeight: 22, fontWeight: '600', color: c.text },
+  icon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
 });

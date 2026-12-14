@@ -17,7 +17,7 @@ export function Vote({ m, onVote }: { m: VoteState; onVote: (vote: 'up' | 'down'
     return (
       <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }} hitSlop={6}
         onPress={() => { if (!on) onVote(v); }}
-        style={[s.thumb, on && { backgroundColor: v === 'up' ? c.ok : c.err, borderColor: v === 'up' ? c.ok : c.err }]}>
+        style={[s.thumb, on && { backgroundColor: v === 'up' ? c.ok : c.err }]}>
         <MaterialIcons name={v === 'up' ? 'thumb-up' : 'thumb-down'} size={16} color={on ? '#fff' : c.muted} />
       </Pressable>
     );
@@ -48,5 +48,5 @@ export function Vote({ m, onVote }: { m: VoteState; onVote: (vote: 'up' | 'down'
 const s = StyleSheet.create({
   row: { marginTop: 10, gap: 6 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  thumb: { borderWidth: 1, borderColor: c.line, backgroundColor: '#fff', width: 38, height: 32, alignItems: 'center', justifyContent: 'center' },
+  thumb: { backgroundColor: c.fill, borderRadius: 16, width: 40, height: 32, alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,16 +1,17 @@
-// More: who is signed in, what the index holds, and about.
+// More: who is signed in, what the library holds, sign out, and the version.
 import Constants from 'expo-constants';
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, Text, View } from 'react-native';
 
 import { TopBar } from '@/components/TopBar';
-import { Btn, Caps, ErrorText, Header } from '@/components/ui';
+import { Cell, ErrorText, Group, Header } from '@/components/ui';
 import { api, fmt, settings, signOut } from '@/lib/api';
 import { pull, useFresh } from '@/lib/fresh';
-import { c, t } from '@/lib/theme';
+import { c } from '@/lib/theme';
 
 type Info = { meta: Record<string, string | number>; vehicles: { vehicle_id: string; label: string; chunks_indexed: number }[] };
+
+const value = (text: string) => <Text style={{ fontSize: 17, color: c.muted }}>{text}</Text>;
 
 export default function More() {
   const [me, setMe] = useState<{ email: string; name: string } | null>(null);
@@ -23,45 +24,29 @@ export default function More() {
   };
   useEffect(() => { refresh(); }, []);
   const fresh = useFresh(refresh);
+  const built = info?.meta.built_at ? new Date(String(info.meta.built_at)).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const askSignOut = () => Alert.alert('Sign out?', undefined, [
+    { text: 'Cancel', style: 'cancel' }, { text: 'Sign out', style: 'destructive', onPress: signOut },
+  ]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.canvas }}>
-      <TopBar />
-      <ScrollView contentContainerStyle={{ paddingBottom: 30 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" refreshControl={pull(fresh)}>
-        <Header title="more" />
-        <View style={st.box}>
-          <Caps>Signed in</Caps>
-          <Text style={[t.body, { marginTop: 6 }]}>{settings().devPassword ? 'Developer mode' : me ? me.name || me.email : ' '}</Text>
-          {me?.name ? <Text style={t.small}>{me.email}</Text> : null}
-          <View style={{ flexDirection: 'row', marginTop: 10 }}>
-            <Btn ghost title="Sign out" onPress={signOut} />
-          </View>
-          <ErrorText>{err}</ErrorText>
-        </View>
-        <View style={st.box}>
-          <Caps>The index</Caps>
-          {info ? (
-            <>
-              <Text style={[t.body, { marginTop: 6 }]}>{fmt(Number(info.meta.chunks))} passages · {fmt(info.vehicles.length)} vehicles</Text>
-              <Text style={t.small}>Last updated {info.meta.built_at ? new Date(String(info.meta.built_at)).toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'unknown'}</Text>
-            </>
-          ) : null}
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-            <Btn ghost title="+ Add vehicles" onPress={() => router.push('/add')} />
-          </View>
-        </View>
-        <View style={st.box}>
-          <Caps>About</Caps>
-          <Text style={[t.small, { marginTop: 6 }]}>
-            {`Mechanic Assistant ${Constants.expoConfig?.version}. Answers come only from the manuals, with the pages they used. `}
-            {"Voice input uses the phone's speech recognition."}
-          </Text>
-        </View>
+    <View style={{ flex: 1, backgroundColor: c.group }}>
+      <TopBar bg={c.group} />
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 }} refreshControl={pull(fresh)}>
+        <Header title="More" />
+        <Group title="Account">
+          <Cell title={settings().devPassword ? 'Developer mode' : me ? me.name || me.email : ' '} sub={me?.name ? me.email : undefined} />
+          <Cell title="Sign out" titleStyle={{ color: c.err }} onPress={askSignOut} />
+        </Group>
+        <Group title="Library" foot={built ? `Updated ${built}` : undefined}>
+          <Cell title="Vehicles" right={value(info ? fmt(info.vehicles.length) : '–')} />
+          <Cell title="Manual passages" right={value(info ? fmt(Number(info.meta.chunks)) : '–')} />
+        </Group>
+        {err ? <View style={{ marginHorizontal: 32 }}><ErrorText>{err}</ErrorText></View> : null}
+        <Text style={{ fontSize: 13, color: c.muted, textAlign: 'center', marginTop: 28, marginHorizontal: 32, lineHeight: 18 }}>
+          {`Mechanic Assistant ${Constants.expoConfig?.version}\nAnswers come only from the manuals.`}
+        </Text>
       </ScrollView>
     </View>
   );
 }
-
-const st = StyleSheet.create({
-  box: { marginHorizontal: 16, marginTop: 12, padding: 12, borderWidth: 1, borderColor: c.lineSoft, backgroundColor: c.paper },
-});

@@ -89,17 +89,38 @@ async function send(input: string, init: Parameters<typeof fetch>[1]) {
   }
 }
 
-export async function api<T>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
-  const res = await send(url(path), {
-    method: opts.method ?? 'GET',
-    headers: headers(),
-    body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
-  });
-  await checkAuth(res as unknown as Response);
-  const data = await res.json().catch(() => ({ error: res.statusText }));
-  if (!res.ok) throw new Error((data as { error?: string }).error || res.statusText);
-  return data as T;
+/** The server answered with an error status. */
+export class HttpError extends Error {
+  constructor(public status: number, message: string) { super(message); }
 }
+
+/** timeout (ms): give up and throw TimeoutError, e.g. so a search can be asked again. */
+export class TimeoutError extends Error {}
+
+export async function api<T>(path: string, opts: { method?: string; body?: unknown; timeout?: number } = {}): Promise<T> {
+  const ctl = opts.timeout ? new AbortController() : undefined;
+  const timer = ctl ? setTimeout(() => ctl.abort(), opts.timeout) : undefined;
+  try {
+    const res = await send(url(path), {
+      method: opts.method ?? 'GET',
+      headers: headers(),
+      body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+      signal: ctl?.signal,
+    });
+    await checkAuth(res as unknown as Response);
+    const data = await res.json().catch(() => ({ error: res.statusText }));
+    if (!res.ok) throw new HttpError(res.status, (data as { error?: string }).error || res.statusText);
+    return data as T;
+  } catch (e) {
+    if (ctl?.signal.aborted) throw new TimeoutError('The server is taking too long. Try again.');
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** A sign-in problem: asking again won't help. */
+export const isAuthError = (e: unknown) => e instanceof AuthError || e instanceof NotInvited;
 
 export const q = (params: Record<string, string | number>) =>
   '?' + Object.entries(params).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&');

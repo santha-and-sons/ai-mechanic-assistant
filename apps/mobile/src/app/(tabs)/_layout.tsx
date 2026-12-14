@@ -16,10 +16,10 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarStyle: { backgroundColor: c.nav, borderTopColor: c.nav },
-        tabBarActiveTintColor: '#fff',
-        tabBarInactiveTintColor: '#a8a8a8',
-        tabBarLabelStyle: { fontSize: 10, letterSpacing: 0.6, textTransform: 'uppercase' },
+        tabBarStyle: { backgroundColor: '#f9f9f9' },
+        tabBarActiveTintColor: c.blue,
+        tabBarInactiveTintColor: c.muted,
+        tabBarLabelStyle: { fontSize: 10, fontWeight: '500' },
       }}>
       <Tabs.Screen name="index" options={{ title: 'Ask', tabBarIcon: icon('chat-bubble-outline') }} />
       <Tabs.Screen name="vehicles" options={{ title: 'Vehicles', tabBarIcon: icon('directions-car') }} />

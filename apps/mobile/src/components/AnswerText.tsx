@@ -1,4 +1,5 @@
-// The answer: light Markdown (headings, lists, bold) with [n] citations as tappable chips.
+// The answer: light Markdown (headings, lists, bold) with [n] citations as tappable chips that open
+// the manual page (the same numbers as the source cards under the answer).
 import { Fragment } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -35,6 +36,11 @@ function Inline({ text, onCite }: { text: string; onCite: (n: number) => void })
   );
 }
 
+/** "No limit" as a number: iOS reuses text boxes, and one that had a line limit (a one-line title,
+ *  say) keeps it when the new text asks for none (0 is the default, so it isn't sent), cutting the
+ *  answer off mid-word. A limit no answer reaches is always sent. */
+export const ALL = 100000;
+
 export function AnswerText({ text, onCite, caret }: { text: string; onCite: (n: number) => void; caret?: boolean }) {
   const blocks: { kind: 'h' | 'p' | 'li' | 'ol'; text: string; n?: number }[] = [];
   for (const line of text.split('\n')) {
@@ -51,12 +57,12 @@ export function AnswerText({ text, onCite, caret }: { text: string; onCite: (n: 
       {blocks.map((b, i) => {
         const last = i === blocks.length - 1;
         const tail = caret && last ? <Text style={{ color: c.blue }}> ▍</Text> : null;
-        if (b.kind === 'h') return <Text key={i} style={s.h}><Inline text={b.text} onCite={onCite} />{tail}</Text>;
-        if (b.kind === 'p') return <Text key={i} style={s.p}><Inline text={b.text} onCite={onCite} />{tail}</Text>;
+        if (b.kind === 'h') return <Text key={i} style={s.h} numberOfLines={ALL}><Inline text={b.text} onCite={onCite} />{tail}</Text>;
+        if (b.kind === 'p') return <Text key={i} style={s.p} numberOfLines={ALL}><Inline text={b.text} onCite={onCite} />{tail}</Text>;
         return (
           <View key={i} style={s.li}>
             <Text style={s.bullet}>{b.kind === 'ol' ? `${b.n}.` : '•'}</Text>
-            <Text style={[s.p, { flex: 1, marginBottom: 2 }]}><Inline text={b.text} onCite={onCite} />{tail}</Text>
+            <Text style={[s.p, { flex: 1, marginBottom: 2 }]} numberOfLines={ALL}><Inline text={b.text} onCite={onCite} />{tail}</Text>
           </View>
         );
       })}
@@ -66,9 +72,9 @@ export function AnswerText({ text, onCite, caret }: { text: string; onCite: (n: 
 }
 
 const s = StyleSheet.create({
-  h: { ...t.caps, fontWeight: '600', marginTop: 10, marginBottom: 4 },
+  h: { fontSize: 17, lineHeight: 22, fontWeight: '600', color: c.text, marginTop: 10, marginBottom: 4 },
   p: { ...t.body, marginBottom: 8 },
   li: { flexDirection: 'row', gap: 6, paddingLeft: 2 },
   bullet: { ...t.body, width: 20, color: c.muted },
-  cite: { color: '#fff', backgroundColor: c.blue, fontSize: 12, fontWeight: '700' },
+  cite: { color: c.blue, backgroundColor: c.blueSoft, fontSize: 13, fontWeight: '700' },
 });
