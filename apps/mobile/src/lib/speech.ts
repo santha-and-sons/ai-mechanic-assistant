@@ -181,6 +181,19 @@ export function wake(text: string): { woke: boolean; rest: string } {
 }
 
 /** Words that help the recogniser with workshop talk (Apple's contextualStrings), plus the vehicle's. */
+/**
+ * Fix the recogniser's regular mishearings of workshop words in a spoken question before it is
+ * searched (measured on the recorded eval questions). Only fixes that cannot change a real question:
+ * "talk" means torque unless it is "talk me through", fault codes are rejoined, F1 150 is the F-150.
+ */
+export function fixHeard(text: string): string {
+  return text
+    .replace(/\btalk(?!\s+(?:me|you|us|him|her|them|to|about|through|with|it)\b)\b/gi, (m) => (m[0] === 'T' ? 'Torque' : 'torque'))
+    .replace(/\bF\s?1\s?([1-4]50)\b/g, 'F-$1')
+    .replace(/\bdtc\s?([pbcu])\s?(\d[0-9a-f]{3})\b/gi, (_m, l: string, d: string) => `DTC ${l.toUpperCase()}${d.toUpperCase()}`)
+    .replace(/\b([pbcu])\s(\d{4}|\d[0-9a-f]{3})\b/gi, (_m, l: string, d: string) => `${l.toUpperCase()}${d.toUpperCase()}`);
+}
+
 export const WORKSHOP_TERMS = [
   'mechanic', 'hey mechanic', 'torque', 'torque spec', 'newton metres', 'foot pounds', 'inch pounds', 'caliper', 'brake caliper',
   'rotor', 'brake disc', 'brake pads', 'brake fluid', 'bleed the brakes', 'master cylinder', 'ABS', 'wheel bearing', 'hub nut',

@@ -37,6 +37,9 @@ type Native = {
   tone(kind: 'listen' | 'heard' | 'end' | 'tick'): void;
   setNowPlaying(title: string, subtitle: string): void;
   transcribeFile(path: string, terms: string[]): Promise<string>;
+  documentsPath(): string;
+  readFile(path: string): Promise<string>;
+  writeFile(path: string, text: string): Promise<void>;
   addListener<K extends keyof Events>(event: K, listener: Events[K]): EventSubscription;
 };
 

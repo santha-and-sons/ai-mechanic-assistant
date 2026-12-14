@@ -71,6 +71,8 @@ export default function RootLayout() {
             ),
           }} />
           <Stack.Screen name="airpods" options={{ headerShown: false, animation: 'none' }} />
+          <Stack.Screen name="voice-check" options={{ title: 'Voice check' }} />
+          <Stack.Screen name="airpods-say" options={{ headerShown: false, animation: 'none', presentation: 'transparentModal' }} />
         </Stack>
       </AirpodsProvider>
       </AppState>

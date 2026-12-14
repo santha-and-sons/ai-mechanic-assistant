@@ -23,6 +23,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${TEAM_ID:?Set TEAM_ID to the paid Apple Developer team id}"
 unset EXPO_PUBLIC_API_URL
+# CocoaPods (Ruby) fails with "Unicode Normalization not appropriate for ASCII-8BIT" without a UTF-8 locale.
+export LANG="${LANG:-en_US.UTF-8}" LC_ALL="${LC_ALL:-en_US.UTF-8}"
 
 if [[ -n "${ARCHIVE:-}" ]]; then
   ARCHIVE="${ARCHIVE%/}"; BUILD="$(basename "$(dirname "$ARCHIVE")")"; OUT="$(dirname "$ARCHIVE")"

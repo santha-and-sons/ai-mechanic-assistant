@@ -15,7 +15,7 @@ import { Platform } from 'react-native';
 
 import { native, type ListenOptions } from '../../modules/airpods-mode';
 import { api, q } from './api';
-import { Command, parseCommand, segments, vehicleTerms, wake, WORKSHOP_TERMS } from './speech';
+import { Command, fixHeard, parseCommand, segments, vehicleTerms, wake, WORKSHOP_TERMS } from './speech';
 import { Chosen, useApp } from './state';
 import type { Vehicle } from './types';
 
@@ -310,7 +310,7 @@ class Controller {
       if (this.thinking && this.on) this.say('Still checking the manual.', false).then(() => { if (this.thinking) this.ui({ phase: 'thinking' }); });
     }, SLOW_MS);
     let res: VoiceAnswer;
-    try { res = await chat.ask(question); }
+    try { res = await chat.ask(fixHeard(question)); }
     catch (e) { res = { text: '', error: (e as Error).message, sources: [] }; }
     finally { clearTimeout(slow); }
     this.thinking = false;
@@ -445,6 +445,16 @@ class Controller {
   }
 
   hasAnswer() { return !!this.answer && this.answer.chunks.length > 1; }
+
+  /** Development only (mechanic://airpods-say?text=...): act as if `text` was just heard. */
+  devHear(text: string) {
+    if (!__DEV__ || !this.on) return;
+    console.log('[airpods] dev heard', JSON.stringify(text), this.speaking ? 'while speaking' : this.expect);
+    if (this.speaking) { this.onBarge(text); return; }
+    const mode = this.expect === 'waiting' ? 'wake' : this.expect === 'question' ? 'question' : 'vehicle';
+    native?.stopListening();
+    this.onUtterance(text, mode, false);
+  }
 }
 
 type Ctx = Ui & {
@@ -455,6 +465,7 @@ type Ctx = Ui & {
   resume: () => void;
   canStep: boolean;
   registerChat: (h: ChatHandle | null) => void;
+  devHear: (text: string) => void;
 };
 
 const AirpodsCtx = createContext<Ctx | null>(null);
@@ -479,6 +490,7 @@ export function AirpodsProvider({ children }: { children: ReactNode }) {
     resume: () => ctl.current?.resume(),
     canStep: ctl.current.hasAnswer(),
     registerChat,
+    devHear: (t) => ctl.current?.devHear(t),
   };
   return <AirpodsCtx.Provider value={value}>{children}</AirpodsCtx.Provider>;
 }

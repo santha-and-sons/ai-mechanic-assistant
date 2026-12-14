@@ -69,6 +69,13 @@ public class AirpodsModeModule: Module {
       }
     }
 
+    // The accuracy check's files live in the app's Documents folder (copied in by the simulator).
+    Function("documentsPath") { () -> String in
+      FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].path
+    }
+    AsyncFunction("readFile") { (path: String) throws -> String in try String(contentsOfFile: path, encoding: .utf8) }
+    AsyncFunction("writeFile") { (path: String, text: String) throws in try text.write(toFile: path, atomically: true, encoding: .utf8) }
+
     OnDestroy { self.voice?.stop() }
   }
 }
@@ -99,6 +106,7 @@ final class VoiceSession: NSObject {
 
   // speaking
   private var speakingId: String?
+  private var speakingText = ""
   private var queued = 0
   private var written = false
 
@@ -192,7 +200,7 @@ final class VoiceSession: NSObject {
         self.emit("onInterrupt", ["state": "began"])
       } else {
         try? s.setActive(true)
-        self.restartEngine()
+        self.q.sync { self.restartEngine() }
         self.emit("onInterrupt", ["state": "ended"])
       }
     })
@@ -205,17 +213,26 @@ final class VoiceSession: NSObject {
     })
     // A new route (AirPods in or out) stops the engine and can change the microphone's format.
     observers.append(nc.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
-      self?.restartEngine()
+      guard let self else { return }
+      self.q.async { self.restartEngine() }
     })
   }
 
+  /// On `q`. The engine stopped (new route, call ended): start it again. A sentence that was being
+  /// spoken lost its queued audio, so it is said again from the start rather than left hanging.
   private func restartEngine() {
     guard running else { return }
+    let cut = speakingId.map { ($0, speakingText) }
+    speakingId = nil            // the old buffers' callbacks no longer count
+    synth.stopSpeaking(at: .immediate)
+    player.stop()
     do {
       if engine.isRunning { engine.stop() }
       try installTapAndStart()
       log("audio restarted on \(AVAudioSession.sharedInstance().currentRoute.inputs.first?.portName ?? "?")")
+      if let (id, text) = cut { startSpeaking(text, id: id) }
     } catch {
+      if let (id, _) = cut { emit("onSpoken", ["id": id, "interrupted": true]) }
       emit("onError", ["message": "Audio could not restart: \(error.localizedDescription)"])
     }
   }
@@ -327,7 +344,15 @@ final class VoiceSession: NSObject {
     q.async { [self] in
       guard running else { return }
       if speakingId != nil { interruptSpeech() }
+      startSpeaking(text, id: id)
+    }
+  }
+
+  /// On `q`. Writes the voice into the player; onSpoken follows when the last buffer has played.
+  private func startSpeaking(_ text: String, id: String) {
+    do {
       speakingId = id
+      speakingText = text
       queued = 0
       written = false
       let u = AVSpeechUtterance(string: text)

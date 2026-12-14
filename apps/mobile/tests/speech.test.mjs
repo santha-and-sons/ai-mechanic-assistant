@@ -92,3 +92,13 @@ test('vehicle words for the recogniser', () => {
   const t = vehicleTerms('2015 BMW S1000RR');
   assert.ok(t.includes('BMW S1000RR') && t.includes('S1000RR') && !t.includes('2015'));
 });
+
+test('fixHeard repairs regular mishearings only', async () => {
+  const { fixHeard } = await import('../src/lib/speech.ts');
+  assert.equal(fixHeard('Front axle talk front pinch bolt talk'), 'Front axle torque front pinch bolt torque');
+  assert.equal(fixHeard('Talk me through the timing belt'), 'Talk me through the timing belt');
+  assert.equal(fixHeard("What's the talk spec"), "What's the torque spec");
+  assert.equal(fixHeard('2016 F1 150 washer jet'), '2016 F-150 washer jet');
+  assert.equal(fixHeard('it has dtcp068a and p 2074 stored'), 'it has DTC P068A and P2074 stored');
+  assert.equal(fixHeard('C 300 brake pads'), 'C 300 brake pads');
+});
