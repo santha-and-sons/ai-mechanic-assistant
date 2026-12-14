@@ -12,6 +12,15 @@ Every embed call batch made while testing or ramping regions (see
 Vector check, 11 Dec, same 3 texts in ap-southeast-2 and us-east-1: cosine 0.9999, 0.999775
 and 1.0. Practically equal; not bit-identical.
 
+| Date | Time | Region | Calls | Texts/call | Errors | Throttles | Notes |
+|------|------|--------|-------|------------|--------|-----------|-------|
+| 2026-12-12 | 19:25:39–19:26:20 | ap-northeast-1 | 3 | 1 | 0 | 0 | **Day A test, Tokyo** (user OK'd 12 Dec). 20 s apart; 354–826 ms; 1024 dims. First embed calls here since 4 Dec. Morning check clean beforehand |
+| 2026-12-12 | 19:26:41–19:27:21 | ap-southeast-2 | 3 | 1 | 0 | 0 | Comparison batch for the Tokyo test; 142–216 ms; 1024 dims |
+
+Vector check, 12 Dec, same 3 texts in ap-northeast-1 and ap-southeast-2: cosine 1.0, 1.0, 1.0.
+Day A for ap-northeast-1 passed. Next: Day B (add ap-northeast-1 to `bulkEmbedRegions`, deploy
+with `BULK_EMBED_TPM=150000`) after a clean morning check on 13 Dec and the user's OK.
+
 ## Background from CloudWatch (not calls made by this ramp)
 
 - 4 Dec 2026 (UTC), the day before the suspension, embed invocations: ap-southeast-2 85,
