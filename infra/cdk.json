@@ -2,6 +2,9 @@
   "app": "uv run python app.py",
   "versionReporting": false,
   "context": {
-    "@aws-cdk/core:checkSecretUsage": true
+    "@aws-cdk/core:checkSecretUsage": true,
+    "regoLookup": "on",
+    "bulkEmbedRegions": "us-east-1,ap-southeast-2,ap-northeast-1",
+    "bulkEmbedTpm": 150000
   }
 }

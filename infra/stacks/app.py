@@ -180,6 +180,8 @@ class AppStack(cdk.Stack):
                 # pays for nothing twice. Background embedding is spread over two regions, each paced.
                 "VECTOR_STORE": f"s3://{bucket_name}/vectors",
                 "BULK_EMBED_REGIONS": self.node.try_get_context("bulkEmbedRegions") or f"us-east-1,{self.region}",
+                # Tokens a minute per region; quota is 300k. Half quota (150000) while a new region beds in.
+                "BULK_EMBED_TPM": str(self.node.try_get_context("bulkEmbedTpm") or 200000),
                 "AWS_EC2_METADATA_DISABLED": "true",
                 "MECHANIC_RAG_CACHE": "/tmp/mechanic-rag",
             },
