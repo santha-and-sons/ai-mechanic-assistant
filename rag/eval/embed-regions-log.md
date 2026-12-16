@@ -21,6 +21,20 @@ Vector check, 12 Dec, same 3 texts in ap-northeast-1 and ap-southeast-2: cosine 
 Day A for ap-northeast-1 passed. Next: Day B (add ap-northeast-1 to `bulkEmbedRegions`, deploy
 with `BULK_EMBED_TPM=150000`) after a clean morning check on 13 Dec and the user's OK.
 
+Day B was due 13 Dec. Delayed to 16 Dec: the user OK'd it on 14 Dec, then AWS sign-in failed until
+16 Dec (`aws login --remote` worked; the browser hand-back to 127.0.0.1 kept failing).
+
+**16 Dec, Day B for ap-northeast-1 (live, half quota).** The user OK'd it in the session. Morning
+check at about 18:30 AEDT was clean: no AWS mail, no Health events, and no embed calls, throttles or
+errors in the last 24 h in any of the three regions. Deployed at 18:35 AEDT from the
+`mechanic-vehicle-search` checkout (`vehicle-search` branch), which matches the live stack; this
+`airpods-mode` checkout would have removed KeepWarm and the plate lookup. Its `infra/cdk.json` now
+holds `regoLookup=on`, `bulkEmbedRegions=us-east-1,ap-southeast-2,ap-northeast-1` and
+`bulkEmbedTpm=150000`, and `stacks/app.py` passes `BULK_EMBED_TPM` to the UploadWorker. `cdk diff`
+beforehand showed only those two UploadWorker settings. Live afterwards:
+`BULK_EMBED_REGIONS=us-east-1,ap-southeast-2,ap-northeast-1`, `BULK_EMBED_TPM=150000`.
+First indexing job at these settings: not run yet. Its CloudWatch numbers go here.
+
 ## Background from CloudWatch (not calls made by this ramp)
 
 - 4 Dec 2026 (UTC), the day before the suspension, embed invocations: ap-southeast-2 85,
