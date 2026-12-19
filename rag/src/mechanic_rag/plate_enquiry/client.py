@@ -355,7 +355,9 @@ def lookup(
     timeout: float = 40.0,
 ) -> dict[str, Any]:
     """Convenience lookup using a module-level shared client."""
-    return _default().lookup(registration, vehicle_type, identifier_type)
+    return _default().lookup(
+        registration, vehicle_type, identifier_type, deadline=time.monotonic() + timeout
+    )
 
 
 def lookup_many(
