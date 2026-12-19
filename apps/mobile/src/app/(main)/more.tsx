@@ -1,8 +1,9 @@
-// More: who is signed in, what the library holds, sign out, and the version.
+// Settings: who is signed in, what the library holds, sign out, and the version.
 import Constants from 'expo-constants';
 import { useEffect, useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 
+import { MenuButton } from '@/components/Menu';
 import { TopBar } from '@/components/TopBar';
 import { Cell, ErrorText, Group, Header } from '@/components/ui';
 import { api, fmt, settings, signOut } from '@/lib/api';
@@ -31,9 +32,9 @@ export default function More() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.group }}>
-      <TopBar bg={c.group} />
+      <TopBar bg={c.group} left={<MenuButton />} />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }} refreshControl={pull(fresh)}>
-        <Header title="More" />
+        <Header title="Settings" />
         <Group title="Account">
           <Cell title={settings().devPassword ? 'Developer mode' : me ? me.name || me.email : ' '} sub={me?.name ? me.email : undefined} />
           <Cell title="Sign out" titleStyle={{ color: c.err }} onPress={askSignOut} />

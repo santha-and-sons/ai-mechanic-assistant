@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActionSheetIOS, ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { MenuButton } from '@/components/Menu';
 import { TopBar } from '@/components/TopBar';
 import { Btn, Cell, ErrorText, Group, Header } from '@/components/ui';
 import { api, fmt, sendToStorage } from '@/lib/api';
@@ -101,7 +102,7 @@ export default function UploadScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.group }}>
-      <TopBar bg={c.group} />
+      <TopBar bg={c.group} left={<MenuButton />} />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardDismissMode="interactive" refreshControl={pull(fresh)}>
         <Header title="Upload" sub="Add a PDF manual for a vehicle that isn't in the library." />
         <View style={{ paddingHorizontal: 16, marginTop: 8 }}>

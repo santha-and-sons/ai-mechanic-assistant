@@ -440,20 +440,21 @@ class Engine:
         return self.chat(vehicle_id, question, k=k, registered=registered)
 
     def chat(self, vehicle_id: str, question: str, history: list[dict] | None = None, k: int = TOP_K,
-             registered: str = "", max_searches: int = CHAT_MAX_SEARCHES) -> Answer:
+             registered: str = "", max_searches: int = CHAT_MAX_SEARCHES, image: dict | None = None) -> Answer:
         """Answer one turn of a conversation, searching the manual as many times as Claude needs
         (up to max_searches). history: earlier turns as [{role: user|assistant, text}], oldest
         first. registered: the user's actual vehicle when it differs from the manual's (e.g. an
         Australian registration matched to a US manual with another engine). chat_stream gives
         the same turn as live events."""
-        for ev in self.chat_stream(vehicle_id, question, history, k, registered, max_searches):
+        for ev in self.chat_stream(vehicle_id, question, history, k, registered, max_searches, image):
             if ev["type"] == "done":
                 return ev["result"]
         raise RuntimeError("chat ended without a result")
 
     def chat_stream(self, vehicle_id: str, question: str, history: list[dict] | None = None, k: int = TOP_K,
-                    registered: str = "", max_searches: int = CHAT_MAX_SEARCHES):
-        """One turn as events, for a live view of the work:
+                    registered: str = "", max_searches: int = CHAT_MAX_SEARCHES, image: dict | None = None):
+        """One turn as events, for a live view of the work (image: a photo the mechanic attached to
+        this turn, {"bytes": raw bytes, "format": "jpeg" | "png"}, shown to Claude with the question):
             {"type": "search", "i", "query"}                      a search starts
             {"type": "found", "i", "new", "pages": [{n, title, section}]}   what it added
             {"type": "skip", "query", "reason"}                   a search not run (repeat, limit, empty)
@@ -508,8 +509,15 @@ class Engine:
         # The last answer was a question for the mechanic (ask_user): this message is their reply.
         last = msgs[-1]["content"][0]["text"] if msgs else ""
         reply_to = last if last.rstrip().endswith("?") else ""
-        msgs.append({"role": "user", "content": [{"text": _turn_text(vehicle, question, registered, reply_to)}]})
-        if len(msgs) == 1:  # a first question is its own best query: search before calling Claude
+        turn = [{"text": _turn_text(vehicle, question, registered, reply_to)}]
+        if image:  # the photo goes first, then the words about it
+            turn = [{"image": {"format": image["format"], "source": {"bytes": image["bytes"]}}},
+                    {"text": turn[0]["text"] + "\nThe mechanic attached the photo above. Say what it shows "
+                             "where that helps, then search the manual for what they need."}]
+        msgs.append({"role": "user", "content": turn})
+        # A first question is its own best query: search before calling Claude. Not with a photo:
+        # "what's this?" says little until Claude has seen it.
+        if len(msgs) == 1 and not image:
             sources = yield from run_search(question)
             msgs += [{"role": "assistant", "content": [{"toolUse": {"toolUseId": "s0", "name": "search_manual",
                                                                     "input": {"query": question}}}]},

@@ -422,6 +422,25 @@ def sign_in_apple(event) -> dict:
     return respond(200, out)
 
 
+PHOTO_MAX_BYTES = 3_750_000  # base64 then ~5 MB: under the 6 MB a Lambda request can carry
+
+
+def _photo(img) -> dict:
+    """A photo attached to a question: {"data": base64, "format": "jpeg" | "png"} -> bytes for Claude."""
+    if not isinstance(img, dict) or not isinstance(img.get("data"), str):
+        raise ValueError("image must be {data, format}")
+    fmt = str(img.get("format") or "jpeg").lower().replace("jpg", "jpeg")
+    if fmt not in ("jpeg", "png"):
+        raise ValueError("photos must be JPEG or PNG")
+    try:
+        raw = base64.b64decode(img["data"], validate=True)
+    except (ValueError, TypeError):
+        raise ValueError("image data is not base64") from None
+    if not raw or len(raw) > PHOTO_MAX_BYTES:
+        raise ValueError("The photo is too large. Try again with a smaller one.")
+    return {"bytes": raw, "format": fmt}
+
+
 def route(method: str, path: str, params: dict, event: dict) -> dict:
     try:
         if path == "/api/vehicles" and method == "GET":
@@ -483,6 +502,11 @@ def route(method: str, path: str, params: dict, event: dict) -> dict:
                 return respond(400, {"error": "empty question"})
             args = dict(history=(body.get("history") if isinstance(body.get("history"), list) else [])[-20:],
                         registered=str(body.get("registered") or "")[:300])
+            if body.get("image"):
+                try:
+                    args["image"] = _photo(body["image"])
+                except ValueError as e:
+                    return respond(400, {"error": str(e)})
             if path == "/api/ask":
                 return respond(200, engine().chat(body.get("vehicle_id", ""), question, **args).to_json())
             events = engine().chat_stream(body.get("vehicle_id", ""), question, **args)

@@ -125,9 +125,9 @@ export const isAuthError = (e: unknown) => e instanceof AuthError || e instanceo
 export const q = (params: Record<string, string | number>) =>
   '?' + Object.entries(params).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&');
 
-/** POST /api/ask/stream: one JSON event per line, delivered as they arrive. */
-export async function streamAsk(body: unknown, onEvent: (ev: ChatEvent) => void): Promise<void> {
-  const res = await send(url('/api/ask/stream'), { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+/** POST /api/ask/stream: one JSON event per line, delivered as they arrive. signal: Stop (throws AbortError). */
+export async function streamAsk(body: unknown, onEvent: (ev: ChatEvent) => void, signal?: AbortSignal): Promise<void> {
+  const res = await send(url('/api/ask/stream'), { method: 'POST', headers: headers(), body: JSON.stringify(body), signal });
   await checkAuth(res as unknown as Response);
   if (!res.ok || !res.body) {
     const d = await res.json().catch(() => ({ error: res.statusText }));

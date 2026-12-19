@@ -2,16 +2,19 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { Ref, useImperativeHandle, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text } from 'react-native';
 
 import { c } from '@/lib/theme';
 
 export type MicHandle = { cancel: () => void };
 
+/** small: inside a field; big: the landing page's glove-sized button, with words under it. */
+type Size = 'small' | 'big';
+
 /** onText: what has been heard so far (replaces the text); onDone: they stopped talking.
  *  ref.cancel(): stop listening and drop anything still to come (the question was sent already). */
-export function Mic({ onText, onDone, base = '', ref }:
-  { onText: (t: string) => void; onDone?: (t: string) => void; base?: string; ref?: Ref<MicHandle> }) {
+export function Mic({ onText, onDone, base = '', ref, size = 'small', hint }:
+  { onText: (t: string) => void; onDone?: (t: string) => void; base?: string; ref?: Ref<MicHandle>; size?: Size; hint?: string }) {
   const [on, setOn] = useState(false);
   const mine = useRef(false); // several Mic buttons share the one recogniser
   const heard = useRef('');
@@ -58,6 +61,15 @@ export function Mic({ onText, onDone, base = '', ref }:
     ExpoSpeechRecognitionModule.start({ lang: 'en-AU', interimResults: true, continuous: false });
   };
 
+  if (size === 'big') return (
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel={on ? 'Stop listening' : 'Speak'} onPress={press}
+        style={({ pressed }) => [s.big, on && s.on, pressed && { transform: [{ scale: 0.96 }] }]}>
+        <MaterialIcons name={on ? 'stop' : 'mic'} size={88} color="#fff" />
+      </Pressable>
+      {hint ? <Text style={s.hint} maxFontSizeMultiplier={1.4}>{on ? 'Listening… tap to stop' : hint}</Text> : null}
+    </>
+  );
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={on ? 'Stop listening' : 'Speak'} onPress={press} hitSlop={4} style={[s.mic, on && s.on]}>
       <MaterialIcons name="mic" size={22} color={on ? '#fff' : c.muted} />
@@ -68,4 +80,7 @@ export function Mic({ onText, onDone, base = '', ref }:
 const s = StyleSheet.create({
   mic: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   on: { backgroundColor: c.err },
+  big: { width: 184, height: 184, borderRadius: 92, backgroundColor: c.blue, alignItems: 'center', justifyContent: 'center',
+         shadowColor: c.blue, shadowOpacity: 0.35, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } },
+  hint: { fontSize: 17, color: c.text2, textAlign: 'center', marginTop: 18, marginHorizontal: 32, lineHeight: 23 },
 });

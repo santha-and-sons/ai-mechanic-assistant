@@ -94,6 +94,16 @@ class ChatTest(unittest.TestCase):
         self.assertEqual(a.searches, [{"query": "front caliper torque", "new": 2}])
         self.assertEqual(a.usage["calls"], 1)
 
+    def test_a_photo_goes_to_claude_first_and_skips_the_early_search(self):
+        eng = self.engine(tool("front caliper torque"), say("That is the front caliper. Torque is 107 N·m [1]."))
+        a = eng.chat(V, "What is this?", image={"bytes": b"\xff\xd8jpeg", "format": "jpeg"})
+        first = eng._bedrock.calls[0]["messages"]
+        self.assertEqual(len(first), 1)  # no search before Claude has seen the photo
+        content = first[0]["content"]
+        self.assertEqual(content[0], {"image": {"format": "jpeg", "source": {"bytes": b"\xff\xd8jpeg"}}})
+        self.assertIn("attached the photo", content[1]["text"])
+        self.assertEqual(a.cited, [1])
+
     def test_searches_again_and_numbers_sources_together(self):
         q2 = "front brake caliper bracket bolt torque specification"
         eng = self.engine(tool(q2), say("Bracket bolts 107 N·m [3]."))

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import unittest
 from unittest import mock
 
+from mechanic_rag import ask
 from mechanic_rag.app import handler as h
 
 V = "aaaaaaaaaaaaaaaa"
@@ -163,6 +165,23 @@ class HandlerTest(unittest.TestCase):
             # a wrong password never starts a stream
             self.assertEqual(h.stream_handler(event("POST", "/api/ask/stream", body={"vehicle_id": V, "question": "q"},
                                                     password="nope"))["statusCode"], 401)
+
+    def test_a_photo_is_checked_and_passed_on(self):
+        class Photo(FakeEngine):
+            def chat_stream(self, vid, q, history=None, registered="", image=None):
+                self.image = image
+                yield {"type": "done", "result": ask.Answer(q, {"label": "x"}, "ok", [], [])}
+
+        eng = Photo()
+        data = base64.b64encode(b"\xff\xd8photo").decode()
+        with mock.patch.object(h, "engine", return_value=eng):
+            res = h.stream_handler(event("POST", "/api/ask/stream", body={"vehicle_id": V, "question": "what is this?",
+                                                                          "image": {"data": data, "format": "jpg"}}))
+            list(res["stream"])
+            self.assertEqual(eng.image, {"bytes": b"\xff\xd8photo", "format": "jpeg"})
+            for bad in ({"data": "%%%"}, {"data": data, "format": "gif"}, "x"):
+                r = h.handler(event("POST", "/api/ask/stream", body={"vehicle_id": V, "question": "q", "image": bad}))
+                self.assertEqual(r["statusCode"], 400)
 
     def test_ask_stream_error_part_way_is_the_last_event(self):
         class Breaks(FakeEngine):

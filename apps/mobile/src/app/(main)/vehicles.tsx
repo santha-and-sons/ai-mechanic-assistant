@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
 import { Mic } from '@/components/Mic';
+import { MenuButton } from '@/components/Menu';
 import { TopBar } from '@/components/TopBar';
 import { VehicleResults } from '@/components/VehicleResults';
 import { Cell, ErrorText, Group, Header, Loading, SearchField } from '@/components/ui';
@@ -33,7 +34,7 @@ export default function Vehicles() {
   const pick = (v: Chosen) => { choose(v); router.navigate('/'); };
   return (
     <View style={{ flex: 1, backgroundColor: c.group }}>
-      <TopBar bg={c.group} />
+      <TopBar bg={c.group} left={<MenuButton />} />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled"
                   keyboardDismissMode="interactive" refreshControl={pull(fresh)}>
         <Header title="Vehicles" />

@@ -12,8 +12,8 @@
       "bundleIdentifier": "com.pradeepsanbuilds.mechanic",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSPhotoLibraryUsageDescription": "Mechanic Assistant only opens your photos if you choose a file to upload.",
-        "NSCameraUsageDescription": "Mechanic Assistant only uses the camera if you choose to take a photo to upload.",
+        "NSPhotoLibraryUsageDescription": "Mechanic Assistant only opens your photos if you choose one to ask about or upload.",
+        "NSCameraUsageDescription": "Mechanic Assistant uses the camera when you take a photo to ask about, or to upload.",
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         }
@@ -44,7 +44,15 @@
         }
       ],
       "expo-font",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Mechanic Assistant uses the camera when you take a photo to ask about, or to upload.",
+          "photosPermission": "Mechanic Assistant only opens your photos if you choose one to ask about or upload.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "extra": {
       "apiUrl": "https://uuh7l2ygtlpatgzao4jqhcnswq0rmamw.lambda-url.ap-southeast-2.on.aws"

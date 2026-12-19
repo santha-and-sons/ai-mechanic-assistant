@@ -56,7 +56,7 @@ export type Step =
   | { kind: 'skip'; query: string; reason: string };
 
 export type Message =
-  | { role: 'user'; text: string }
+  | { role: 'user'; text: string; photo?: string }  // photo: the picture sent with it (a file on the phone)
   | { role: 'note'; text: string }
   | {
       role: 'bot';
@@ -71,6 +71,7 @@ export type Message =
       ask?: Answer['ask'];
       secs?: number;
       error?: string;
+      stopped?: boolean;  // Stop was pressed while it was answering
       // thumbs up / down (components/Vote.tsx); fid names the vote on the server
       fid?: string;
       vote?: 'up' | 'down';
