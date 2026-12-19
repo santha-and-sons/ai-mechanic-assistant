@@ -278,7 +278,9 @@ class IndexVehicleTest(unittest.TestCase):
         self.assertIn("html_s_b_only", self.search(B, spark))
         self.assertNotIn("html_s_b_only", self.search(A, spark))   # A never sees B's pages
         self.assertIn("html_s_shared", self.search(A, "Front pad minimum thickness"))  # A still has its own
-        hits = ask.Engine(self.db).search(B, "How long to replace the spark plugs?", k=3, rerank=False)
+        labour_q = "How long to replace the spark plugs?"
+        with mock.patch.object(ask, "embed_query", return_value=fake_vector(labour_q)):  # no Bedrock call
+            hits = ask.Engine(self.db).search(B, labour_q, k=3, rerank=False)
         self.assertEqual(hits[0].page_key, "html_labor_b")
         # done twice: no change
         self.assertEqual(catalogue.add_to_index(self.db, {"vehicle_id": B, "pages": []}, [], {}), {"new": 0, "shared": 0, "no_vector": 0})
