@@ -43,8 +43,9 @@ SecureString parameter named by APP_PASSWORD_PARAM (the web page). Environment:
     APP_PASSWORD_PARAM   /mechanic/app-password
     SESSION_SECRET_PARAM, ALLOWED_USERS_PARAM, APPLE_AUDIENCES   Sign in with Apple (see auth.py)
     CHAT_MODEL_ID, EMBED_MODEL_ID   Bedrock model ids (see ask.py, embed.py)
-    REGO_LOOKUP          "on" to allow paid plate lookups (see rego.py)
-    REGO_PROVIDER, PLATEAPI_KEY_PARAM, REGCHECK_USERNAME_PARAM   which lookup service, and its key
+    REGO_LOOKUP          "on" to allow registration lookups (see rego.py)
+    REGO_PROVIDER        plateapi | regcheck | enquiry (enquiry needs no key)
+    PLATEAPI_KEY_PARAM, REGCHECK_USERNAME_PARAM   the key for the chosen paid provider
     UPLOAD_BUCKET, UPLOAD_QUEUE_URL   manual uploads (off when the queue is not set)
 """
 

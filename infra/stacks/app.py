@@ -60,10 +60,11 @@ class AppStack(cdk.Stack):
         # Local testing without it: cdk deploy MechanicApp -c appPassword=off
         require_password = (self.node.try_get_context("appPassword") or "on") == "on"
         # Off by default: each plate lookup uses PlateAPI's monthly quota (20 free) or costs money.
-        # Turn on with -c regoLookup=on; -c regoProvider=regcheck uses RegCheck (AUD 0.30, gives the VIN).
+        # Turn on with -c regoLookup=on; -c regoProvider=regcheck uses RegCheck (AUD 0.30, gives the VIN);
+        # -c regoProvider=enquiry uses the public state registry enquiry page (no key, no per-lookup cost).
         rego_lookup = self.node.try_get_context("regoLookup") == "on"
         rego_provider = self.node.try_get_context("regoProvider") or "plateapi"
-        rego_param = PLATEAPI_PARAM if rego_provider == "plateapi" else REGCHECK_PARAM
+        rego_param = {"plateapi": PLATEAPI_PARAM, "regcheck": REGCHECK_PARAM}.get(rego_provider)
         # Search results re-ordered by Cohere Rerank 3.5. Not offered in Sydney: the question and
         # ~30 manual passages per search go to rerankRegion (Tokyo). -c rerank=off keeps all in AU.
         rerank = (self.node.try_get_context("rerank") or "on") == "on"
@@ -102,7 +103,7 @@ class AppStack(cdk.Stack):
                 "REGO_LOOKUP": "on" if rego_lookup else "off",
                 "REGO_PROVIDER": rego_provider,
                 "PLATEAPI_KEY_PARAM": PLATEAPI_PARAM if rego_lookup and rego_provider == "plateapi" else "",
-                "REGCHECK_USERNAME_PARAM": REGCHECK_PARAM if rego_lookup and rego_provider != "plateapi" else "",
+                "REGCHECK_USERNAME_PARAM": REGCHECK_PARAM if rego_lookup and rego_provider == "regcheck" else "",
                 # LanceDB's Rust S3 client otherwise probes EC2 instance metadata (absent in
                 # Lambda) before using the function's credentials: ~45 s on cold start.
                 "AWS_EC2_METADATA_DISABLED": "true",
@@ -133,7 +134,7 @@ class AppStack(cdk.Stack):
             ]))
         fn.add_to_role_policy(iam.PolicyStatement(
             actions=["ssm:GetParameter"],
-            resources=[f"arn:aws:ssm:{self.region}:{self.account}:parameter{p}" for p in (PASSWORD_PARAM, SESSION_SECRET_PARAM, ALLOWED_USERS_PARAM, *([rego_param] if rego_lookup else []))]))
+            resources=[f"arn:aws:ssm:{self.region}:{self.account}:parameter{p}" for p in (PASSWORD_PARAM, SESSION_SECRET_PARAM, ALLOWED_USERS_PARAM, *([rego_param] if rego_lookup and rego_param else []))]))
 
         if uploads:
             self._uploads(fn, bucket_name=bucket_name, index_name=index_name, db_uri=db_uri, image_dir=image_dir,
