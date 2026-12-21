@@ -35,6 +35,29 @@ beforehand showed only those two UploadWorker settings. Live afterwards:
 `BULK_EMBED_REGIONS=us-east-1,ap-southeast-2,ap-northeast-1`, `BULK_EMBED_TPM=150000`.
 First indexing job at these settings: not run yet. Its CloudWatch numbers go here.
 
+| Date | Time | Region | Calls | Texts/call | Errors | Throttles | Notes |
+|------|------|--------|-------|------------|--------|-----------|-------|
+| 2026-12-17 | 13:00–13:21 | us-east-1 | 73 | ~35 avg | 0 | 0 | **Day B live job**: 2024 Toyota Crown Limited (job fd0dd87062a3d440), status ready. 23,507 chunks, 15,615 reused, 7,892 embedded |
+| 2026-12-17 | 13:00–13:21 | ap-southeast-2 | 75 | ~35 avg | 0 | 0 | Same job |
+| 2026-12-17 | 13:00–13:21 | ap-northeast-1 | 77 | ~35 avg | 0 | 0 | Same job. First live embed load in Tokyo since 4 Dec |
+
+Calls are CloudWatch daily sums from the 16 Dec 18:30 AEDT bucket. No other jobs ran in that bucket, so they're taken
+to be this job's. Texts per call is 7,892 ÷ 225, an estimate. Read on 18 Dec in the morning check. Day B for
+ap-northeast-1 passed: no throttles, client errors or server errors in any region. Next: Day C (`BULK_EMBED_TPM` back to
+200000), with the user's OK.
+
+**18 Dec morning check (17:45 AEDT), clean.** No AWS mail in the last 2 days, no Health events in the last 3 days, and no
+throttles or errors in the last 24 h. The only embed calls were 3 in ap-southeast-2. No jobs were updated in the last day.
+Live: `BULK_EMBED_REGIONS=us-east-1,ap-southeast-2,ap-northeast-1`, `BULK_EMBED_TPM=150000`. Day C awaits the user's OK.
+
+**18 Dec, Day C for ap-northeast-1 (full pacing).** The user OK'd it in the session. Deployed at 18:05 AEDT, again from
+the `mechanic-vehicle-search` checkout: `infra/cdk.json` `bulkEmbedTpm` went from 150000 to 200000. Before the deploy,
+`cdk diff` on MechanicApp showed only `BULK_EMBED_TPM` 150000 → 200000 on the UploadWorker. The diff also listed a new
+stack with an EC2 instance (Box) that has never been deployed. It was left alone: `cdk deploy MechanicApp --exclusively`.
+Live afterwards: `BULK_EMBED_REGIONS=us-east-1,ap-southeast-2,ap-northeast-1`, `BULK_EMBED_TPM=200000`. No embed calls
+were made. Next: Day A for us-west-2 (3-call test), after a clean morning check and the user's OK. Under the plan that
+could also be today, but it wasn't started.
+
 ## Background from CloudWatch (not calls made by this ramp)
 
 - 4 Dec 2026 (UTC), the day before the suspension, embed invocations: ap-southeast-2 85,

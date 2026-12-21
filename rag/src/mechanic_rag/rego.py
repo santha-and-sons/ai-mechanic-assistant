@@ -1,6 +1,6 @@
 """Australian registration (plate + state) -> vehicle details -> manuals in the index.
 
-Two lookup providers, picked by REGO_PROVIDER:
+Three lookup providers, picked by REGO_PROVIDER:
 - "plateapi" (default): PlateAPI (plateapi.com.au). Free plan 20 lookups a month, paid from about
   AUD 0.12-0.145 each. Gives make, model, a year range (not the exact year), body, engine size and,
   with detailed=true, a description with engine and chassis codes. No VIN on our plan. Key from
@@ -8,6 +8,11 @@ Two lookup providers, picked by REGO_PROVIDER:
   The sandbox plate TEST123 (any state) is free and returns a fixed 2015-2020 HiLux: test with it.
 - "regcheck": CarRegistrationAPI / RegCheck (Infinite Loop), AUD 0.30 per call, gives the VIN and
   the registration year. Username from REGCHECK_USERNAME or REGCHECK_USERNAME_PARAM.
+- "enquiry": the state registry's public vehicle enquiry page (mechanic_rag.plate_enquiry). No key
+  and no per-lookup cost. Gives year, make, body, colour, VIN/chassis and engine number; the model
+  and engine size are not recorded, so manuals are offered by make and year only. Covers the one
+  state that runs the enquiry page; other states answer "not available". The endpoint can be
+  overridden with PLATE_ENQUIRY_BASE_URL.
 
 Switched off unless REGO_LOOKUP=on: every lookup costs money (or free quota), so the server refuses
 /api/rego and the page hides the plate form until it is turned on (cdk deploy MechanicApp -c regoLookup=on).
@@ -206,7 +211,12 @@ def lookup(plate: str, state: str, *, timeout: int = 20) -> dict:
             raise hit[1]
         return hit[1]
     try:
-        vehicle = (_plateapi(plate, state, timeout) if provider() == "plateapi" else _regcheck(plate, state, timeout))
+        if provider() == "plateapi":
+            vehicle = _plateapi(plate, state, timeout)
+        elif provider() == "enquiry":
+            vehicle = _enquiry(plate, state, timeout)
+        else:
+            vehicle = _regcheck(plate, state, timeout)
     except _NotFound as e:
         _remember(key, RegoError(str(e)))
         raise
@@ -243,6 +253,54 @@ def _regcheck(plate: str, state: str, timeout: int) -> dict:
     if not isinstance(raw, dict) or raw.get("Error"):
         raise RegoError(str((raw or {}).get("Error") or f"No vehicle found for {plate} in {state}."))
     return parse(raw) | {"match": "exact", "alternatives": []}
+
+
+def _enquiry_client():
+    """Lazy, process-wide enquiry client (its rate gate and cache are shared)."""
+    global _ENQUIRY_CLIENT
+    if _ENQUIRY_CLIENT is None:
+        from .plate_enquiry import Client
+
+        _ENQUIRY_CLIENT = Client()
+    return _ENQUIRY_CLIENT
+
+
+_ENQUIRY_CLIENT = None
+_ENQUIRY_STATE = "VIC"  # the enquiry page covers one state only
+
+
+def _enquiry(plate: str, state: str, timeout: int) -> dict:
+    """One lookup through the state registry's public vehicle enquiry page."""
+    if state != _ENQUIRY_STATE:
+        raise _NotFound(f"No vehicle found for {plate} in {state}.")
+    try:
+        result = _enquiry_client().lookup(
+            plate, "car", "registration", deadline=time.monotonic() + max(1, timeout)
+        )
+    except Exception as e:  # noqa: BLE001 - client errors are made user-facing
+        raise RegoError("Registration lookup is unavailable right now. Try again shortly.") from e
+    if not result.get("found"):
+        raise _NotFound(result.get("error") or f"No vehicle found for {plate} in {state}.")
+    v = result.get("vehicle") or {}
+    reg = result.get("registration") or {}
+    vin = (v.get("vin_chassis") or "").strip().upper()
+    year = (v.get("year") or "").strip()[:4]
+    return {
+        "make": (v.get("make") or "").strip().upper(),
+        "model": "",
+        "year": year if re.fullmatch(r"\d{4}", year) else "",
+        "years": [year] if re.fullmatch(r"\d{4}", year) else [],
+        "description": " ".join(x for x in (v.get("year"), v.get("make"), v.get("body_type")) if x),
+        "body": (v.get("body_type") or "").strip(),
+        "engine": (v.get("engine_number") or "").strip(),
+        "engine_litres": "",
+        "vin": vin if re.fullmatch(r"[A-HJ-NPR-Z0-9]{17}", vin) else "",
+        "nvic": "",
+        "colour": (v.get("colour") or "").strip(),
+        "status": (reg.get("status") or "").strip(),
+        "match": "exact",
+        "alternatives": [],
+    }
 
 
 def _norm(s: str) -> str:
@@ -289,23 +347,28 @@ def match(vehicle: dict, catalogue: list[dict]) -> list[dict]:
 def _match_one(vehicle: dict, catalogue: list[dict]) -> list[dict]:
     make, model = _norm(vehicle.get("make")), _norm(vehicle.get("model"))
     years = set(vehicle.get("years") or ([vehicle["year"]] if vehicle.get("year") else []))
-    if not (make and model and years):
+    # A source without a model (the enquiry page records only the make) still matches on make and year.
+    if not (make and years):
         return []
     makes = set(MAKE_ALIASES.get(make, [make])) | {make}
-    models = set(MODEL_ALIASES.get((make, model), [])) | {model}
+    models = (set(MODEL_ALIASES.get((make, model), [])) | {model}) if model else set()
     litres = vehicle.get("engine_litres") or ""
     out = []
     for row in catalogue:
         if _norm(row.get("make")) not in makes:
             continue
         row_model = _norm(row.get("model"))
-        if row_model not in models and not any(row_model.startswith(m) for m in models):
+        if models and row_model not in models and not any(row_model.startswith(m) for m in models):
             continue
         if not years & {str(y) for y in (row.get("years") or [])}:
             continue
         m = re.search(r"(\d\.\d)\s*L\b", str(row.get("label") or ""))
         row_litres = m.group(1) if m else ""
-        if not (litres and row_litres):
+        if not model:
+            fit = "engine-unknown"
+            note = ("Same make and year. The registration record doesn't give the model, so check the "
+                    "manual covers your model" + (f" (engine {litres}L)." if litres else "."))
+        elif not (litres and row_litres):
             fit, note = "engine-unknown", ("Same make, model and year. The engine size couldn't be compared; "
                                            "check the manual's engine matches yours.")
         elif litres == row_litres:

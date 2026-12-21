@@ -505,7 +505,10 @@ class Engine:
                                                      usage, searches, [] if ask else followups, ask)}
 
         msgs = _history_messages(history or [])
-        msgs.append({"role": "user", "content": [{"text": _turn_text(vehicle, question, registered)}]})
+        # The last answer was a question for the mechanic (ask_user): this message is their reply.
+        last = msgs[-1]["content"][0]["text"] if msgs else ""
+        reply_to = last if last.rstrip().endswith("?") else ""
+        msgs.append({"role": "user", "content": [{"text": _turn_text(vehicle, question, registered, reply_to)}]})
         if len(msgs) == 1:  # a first question is its own best query: search before calling Claude
             sources = yield from run_search(question)
             msgs += [{"role": "assistant", "content": [{"toolUse": {"toolUseId": "s0", "name": "search_manual",
@@ -655,7 +658,7 @@ def _check_id(vehicle_id: str) -> None:
         raise ValueError("bad vehicle id")
 
 
-def _turn_text(vehicle: dict, question: str, registered: str = "") -> str:
+def _turn_text(vehicle: dict, question: str, registered: str = "", reply_to: str = "") -> str:
     parts = [f"Vehicle: {vehicle['label']}"]
     if not registered and not re.search(r"\d\.\d\s*L\b", vehicle["label"]):
         # Trim names don't say the engine (a 2017 CR-V EX is a 1.5L, not the 2.4L the manual also covers).
@@ -666,7 +669,16 @@ def _turn_text(vehicle: dict, question: str, registered: str = "") -> str:
         parts.append(f"The user's actual vehicle: {registered}. The sources are the manual for the vehicle above. "
                      "Where an answer depends on the engine and the engines differ, say plainly that the "
                      "figure is for the manual's engine and may not apply to theirs.")
-    parts.append(f"Question: {question}")
+    if reply_to:
+        # Without this a bare "1ZZ-FE" reads as a new question and Claude asks the same thing again.
+        q = reply_to.strip().splitlines()[-1].strip()[:200]
+        parts.append(f'You last asked the mechanic: "{q}". If the message below answers it, take that as '
+                     "given (it counts as the mechanic saying which engine, trim etc.) and answer their "
+                     "earlier question, searching again if needed; do not ask the same thing again. "
+                     "Otherwise treat it as a new question.")
+        parts.append(f"Mechanic: {question}")
+    else:
+        parts.append(f"Question: {question}")
     return "\n".join(parts)
 
 

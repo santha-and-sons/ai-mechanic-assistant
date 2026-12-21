@@ -251,6 +251,13 @@ class ChatTest(unittest.TestCase):
 
 
 class TurnTextTest(unittest.TestCase):
+    def test_a_reply_to_a_question_is_framed_as_the_answer(self):
+        car = {"label": "2005 Toyota Corolla CE, Standard"}
+        text = ask._turn_text(car, "1ZZ-FE", reply_to="Which engine does this 2005 Corolla CE have?")
+        self.assertIn('You last asked the mechanic: "Which engine does this 2005 Corolla CE have?"', text)
+        self.assertTrue(text.endswith("Mechanic: 1ZZ-FE"))
+        self.assertTrue(ask._turn_text(car, "oil capacity").endswith("Question: oil capacity"))
+
     def test_engine_note_only_when_the_label_names_no_engine(self):
         note = "don't say the engine"
         self.assertIn(note, ask._turn_text({"label": "2017 Honda CR-V EX, AWD"}, "oil capacity"))
