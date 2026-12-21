@@ -65,7 +65,7 @@ export function Mic({ onText, onDone, base = '', ref, size = 'small', hint }:
     <>
       <Pressable accessibilityRole="button" accessibilityLabel={on ? 'Stop listening' : 'Speak'} onPress={press}
         style={({ pressed }) => [s.big, on && s.on, pressed && { transform: [{ scale: 0.96 }] }]}>
-        <MaterialIcons name={on ? 'stop' : 'mic'} size={72} color="#fff" />
+        <MaterialIcons name={on ? 'stop' : 'mic'} size={56} color="#fff" />
         <Text style={s.bigLabel} maxFontSizeMultiplier={1.3}>{on ? 'Stop' : 'Speak'}</Text>
       </Pressable>
       {hint ? <Text style={s.hint} maxFontSizeMultiplier={1.4}>{on ? 'Listening… tap to stop' : hint}</Text> : null}
@@ -81,9 +81,9 @@ export function Mic({ onText, onDone, base = '', ref, size = 'small', hint }:
 const s = StyleSheet.create({
   mic: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   on: { backgroundColor: c.err },
-  big: { alignSelf: 'stretch', height: 168, borderRadius: 22, backgroundColor: c.blue, flexDirection: 'row', alignItems: 'center',
+  big: { alignSelf: 'stretch', height: 113, borderRadius: 12, backgroundColor: c.blue, flexDirection: 'row', alignItems: 'center',
          justifyContent: 'center', gap: 14,
          shadowColor: c.blue, shadowOpacity: 0.35, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } },
-  bigLabel: { fontSize: 30, fontWeight: '600', color: '#fff' },
+  bigLabel: { fontSize: 28, fontWeight: '600', color: '#fff' },
   hint: { fontSize: 17, color: c.text2, textAlign: 'center', marginTop: 18, marginHorizontal: 32, lineHeight: 23 },
 });
