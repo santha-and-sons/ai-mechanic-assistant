@@ -369,8 +369,10 @@ def _selector(plate: str, state: str, timeout: int) -> dict:
     except ValueError as e:
         raise RegoError("Enter a valid Australian registration.") from e
     except Exception as e:  # noqa: BLE001 - client errors are made user-facing
+        print(f"rego selector failed: {type(e).__name__}: {e}", flush=True)
         raise RegoError("Registration lookup is unavailable right now. Try again shortly.") from e
     if result.get("blocked"):
+        print(f"rego selector blocked: {result.get('error') or ''}", flush=True)
         raise RegoError("Registration lookup is unavailable right now. Try again shortly.")
     if result.get("found"):
         return _selector_vehicle(result.get("vehicle") or {}) | {"match": "exact", "alternatives": []}
