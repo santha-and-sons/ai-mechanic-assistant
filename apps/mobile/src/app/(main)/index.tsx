@@ -35,8 +35,7 @@ export default function Ask() {
     <View style={{ flex: 1, backgroundColor: chatting ? c.canvas : c.group }}>
       <TopBar bg={chatting ? c.canvas : c.group} line={chatting} title={chatting ? vehicle?.label : 'New chat'}
         left={<MenuButton />}
-        right={chatting ? <BarIcon name="edit-square" label="New chat" onPress={newChat} />
-                        : <BarIcon name="history" label="Chats" onPress={() => router.push('/history')} />} />
+        right={chatting ? <BarIcon name="edit-square" label="New chat" onPress={newChat} /> : null} />
       {chatting ? <Chat key={chatId} /> : <Landing />}
     </View>
   );
