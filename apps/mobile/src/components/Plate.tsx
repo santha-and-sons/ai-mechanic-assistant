@@ -83,7 +83,6 @@ export function PlateLookup({ onPick, onFound }: { onPick: (v: Chosen) => void; 
   return (
     <View>
       <View style={s.wrap}>
-        <Text style={s.label}>NUMBER PLATE</Text>
         <View style={s.card}>
           <Pressable onPress={() => input.current?.focus()} style={s.plate} accessibilityLabel="Number plate">
             <Pressable accessibilityRole="button" accessibilityLabel={`State: ${state}. Change state`} onPress={pickState} hitSlop={8} style={s.stateBtn}>
@@ -162,8 +161,7 @@ export function PlateLookup({ onPick, onFound }: { onPick: (v: Chosen) => void; 
 }
 
 const s = StyleSheet.create({
-  wrap: { marginHorizontal: 16, marginTop: 22 },
-  label: { fontSize: 13, color: c.muted, marginLeft: 16, marginBottom: 6, letterSpacing: 0.2 },
+  wrap: { marginHorizontal: 16, marginTop: 16 },
   card: { backgroundColor: '#fff', borderRadius: 12, padding: 16 },
   plate: { alignSelf: 'center', width: '100%', maxWidth: 340, borderWidth: 3, borderColor: c.chrome, borderRadius: 10,
            backgroundColor: '#fff', paddingTop: 4, paddingBottom: 8, alignItems: 'center' },
