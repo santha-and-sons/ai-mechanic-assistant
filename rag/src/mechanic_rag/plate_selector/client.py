@@ -329,6 +329,10 @@ class Client:
             tor_result = self._lookup_plate_via_tor(plate, state, deadline)
             if tor_result is not None:
                 return tor_result
+            if self.jina_fallback:
+                # No Tor lane available and this IP is already known to be
+                # soft-blocked: skip the direct request that would come back empty.
+                return self._lookup_via_reader(worker, plate, state, deadline)
         prepaid = False
         if self._should_spill_to_tor():
             # The direct IP's credit window is spent: waiting for its reset
@@ -771,11 +775,15 @@ class Client:
         """Fetch the plate lookup through the r.jina.ai reader (different egress IP)."""
         path = f"{LOOKUP_PATH}?country={state_query(state)}&rego={plate}"
         self._jina_gate.acquire(1.0)
+        timeout = max(self.timeout, 60.0)
+        if deadline is not None:
+            # Stay inside the caller's deadline (the Lambda has a 60 s timeout).
+            timeout = min(timeout, max(1.0, deadline - time.monotonic()))
         session = requests.Session(impersonate="chrome")
         try:
             resp = session.get(
                 JINA_READER + BASE_URL + path,
-                timeout=max(self.timeout, 60.0),
+                timeout=timeout,
                 headers={"X-Return-Format": "text"},
             )
             body = parse_jina_body(resp.text) if resp.status_code == 200 else ""

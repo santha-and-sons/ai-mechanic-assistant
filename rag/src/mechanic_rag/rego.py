@@ -17,8 +17,9 @@ Four lookup providers, picked by REGO_PROVIDER:
   cost, covers every Australian state and New Zealand, and gives make, model, a year range, body,
   engine code and engine size (litres). The direct route soft-blocks the IP (HTTP 200 with an empty
   body), so the client falls back to Tor exit lanes (a local SOCKS5 daemon on 127.0.0.1:9150, see
-  plate_selector.torpool) when one is available. The endpoint can be overridden with
-  PLATE_SELECTOR_BASE_URL.
+  plate_selector.torpool) when one is available, and otherwise to an egress reader
+  (r.jina.ai). The Lambda image has no Tor daemon, so it uses the reader. The endpoint can be
+  overridden with PLATE_SELECTOR_BASE_URL.
 
 Switched off unless REGO_LOOKUP=on: every lookup costs money (or free quota), so the server refuses
 /api/rego and the page hides the plate form until it is turned on (cdk deploy MechanicApp -c regoLookup=on).
@@ -317,7 +318,9 @@ def _selector_client():
     if _SELECTOR_CLIENT is None:
         from .plate_selector import Client
 
-        _SELECTOR_CLIENT = Client()
+        # The direct route can be soft-blocked (HTTP 200, empty body). There is no
+        # Tor daemon in the Lambda image, so fall back to an egress reader when blocked.
+        _SELECTOR_CLIENT = Client(jina_fallback=True)
     return _SELECTOR_CLIENT
 
 
