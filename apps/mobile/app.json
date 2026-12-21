@@ -50,7 +50,7 @@
         {
           "cameraPermission": "Mechanic Assistant uses the camera when you take a photo to ask about, or to upload.",
           "photosPermission": "Mechanic Assistant only opens your photos if you choose one to ask about or upload.",
-          "microphonePermission": false
+          "microphonePermission": "Mechanic Assistant uses the microphone so you can speak your question."
         }
       ]
     ],
