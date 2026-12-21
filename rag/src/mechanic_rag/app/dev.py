@@ -5,7 +5,7 @@
 
 No password (APP_PASSWORD_PARAM unset). Serves on 127.0.0.1 only. Registration lookup is off
 unless REGO_LOOKUP=on; its key then comes from PLATEAPI_KEY (or REGCHECK_USERNAME with
-REGO_PROVIDER=regcheck), or else the repo's .env. REGO_PROVIDER=enquiry needs no key.
+REGO_PROVIDER=regcheck), or else the repo's .env. REGO_PROVIDER=enquiry or selector needs no key.
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 """Australian registration (plate + state) -> vehicle details -> manuals in the index.
 
-Three lookup providers, picked by REGO_PROVIDER:
+Four lookup providers, picked by REGO_PROVIDER:
 - "plateapi" (default): PlateAPI (plateapi.com.au). Free plan 20 lookups a month, paid from about
   AUD 0.12-0.145 each. Gives make, model, a year range (not the exact year), body, engine size and,
   with detailed=true, a description with engine and chassis codes. No VIN on our plan. Key from
@@ -13,6 +13,12 @@ Three lookup providers, picked by REGO_PROVIDER:
   and engine size are not recorded, so manuals are offered by make and year only. Covers the one
   state that runs the enquiry page; other states answer "not available". The endpoint can be
   overridden with PLATE_ENQUIRY_BASE_URL.
+- "selector": the selector site's JSON API (mechanic_rag.plate_selector). No key and no per-lookup
+  cost, covers every Australian state and New Zealand, and gives make, model, a year range, body,
+  engine code and engine size (litres). The direct route soft-blocks the IP (HTTP 200 with an empty
+  body), so the client falls back to Tor exit lanes (a local SOCKS5 daemon on 127.0.0.1:9150, see
+  plate_selector.torpool) when one is available. The endpoint can be overridden with
+  PLATE_SELECTOR_BASE_URL.
 
 Switched off unless REGO_LOOKUP=on: every lookup costs money (or free quota), so the server refuses
 /api/rego and the page hides the plate form until it is turned on (cdk deploy MechanicApp -c regoLookup=on).
@@ -215,6 +221,8 @@ def lookup(plate: str, state: str, *, timeout: int = 20) -> dict:
             vehicle = _plateapi(plate, state, timeout)
         elif provider() == "enquiry":
             vehicle = _enquiry(plate, state, timeout)
+        elif provider() == "selector":
+            vehicle = _selector(plate, state, timeout)
         else:
             vehicle = _regcheck(plate, state, timeout)
     except _NotFound as e:
@@ -301,6 +309,73 @@ def _enquiry(plate: str, state: str, timeout: int) -> dict:
         "match": "exact",
         "alternatives": [],
     }
+
+
+def _selector_client():
+    """Lazy, process-wide selector client (its rate gate, lane pool and cache are shared)."""
+    global _SELECTOR_CLIENT
+    if _SELECTOR_CLIENT is None:
+        from .plate_selector import Client
+
+        _SELECTOR_CLIENT = Client()
+    return _SELECTOR_CLIENT
+
+
+_SELECTOR_CLIENT = None
+
+
+def _selector_lookup(plate: str, state: str, timeout: int) -> dict:
+    """Use the warm daemon when one is running (sub-second), else the in-process client."""
+    from .plate_selector import warm
+
+    if warm.daemon_running():
+        try:
+            return warm.request_lookup(plate, state, "registration", timeout=max(1, timeout))
+        except Exception:  # noqa: BLE001 - a dead daemon falls back to the direct client
+            pass
+    return _selector_client().lookup(plate, state, "registration", timeout=max(1, timeout))
+
+
+def _selector_vehicle(v: dict) -> dict:
+    """One selector vehicle record -> the fields the app uses."""
+    years = [str(y) for y in (v.get("years") or [])]
+    engine = (v.get("engine") or "").strip()
+    lo, hi = v.get("year"), v.get("year_max")
+    return {
+        "make": (v.get("make") or "").strip().upper(),
+        "model": (v.get("model") or "").strip(),
+        "year": years[0] if len(years) == 1 else "",
+        "years": years,
+        "year_range": f"{lo}-{hi}" if lo and hi else (str(lo) if lo else ""),
+        "description": " ".join(x for x in (
+            str(lo or ""), (v.get("make") or ""), (v.get("model") or ""), (v.get("submodel") or ""),
+            (v.get("series") or ""), engine, (v.get("fuel") or "")) if x),
+        "body": (v.get("body") or "").strip(),
+        "engine": engine,
+        "engine_litres": (v.get("engine_litres") or "").strip(),
+        "vin": "",
+        "nvic": "",
+        "colour": "",
+    }
+
+
+def _selector(plate: str, state: str, timeout: int) -> dict:
+    """One lookup through the selector site's JSON API (keyless; Tor fallback under a soft block)."""
+    try:
+        result = _selector_lookup(plate, state, timeout)
+    except ValueError as e:
+        raise RegoError("Enter a valid Australian registration.") from e
+    except Exception as e:  # noqa: BLE001 - client errors are made user-facing
+        raise RegoError("Registration lookup is unavailable right now. Try again shortly.") from e
+    if result.get("blocked"):
+        raise RegoError("Registration lookup is unavailable right now. Try again shortly.")
+    if result.get("found"):
+        return _selector_vehicle(result.get("vehicle") or {}) | {"match": "exact", "alternatives": []}
+    candidates = result.get("candidates") or []
+    if candidates:
+        mapped = [_selector_vehicle(c) for c in candidates]
+        return mapped[0] | {"match": "ambiguous", "alternatives": mapped[1:]}
+    raise _NotFound(result.get("error") or f"No vehicle found for {plate} in {state}.")
 
 
 def _norm(s: str) -> str:

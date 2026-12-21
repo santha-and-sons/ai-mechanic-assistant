@@ -61,7 +61,8 @@ class AppStack(cdk.Stack):
         require_password = (self.node.try_get_context("appPassword") or "on") == "on"
         # Off by default: each plate lookup uses PlateAPI's monthly quota (20 free) or costs money.
         # Turn on with -c regoLookup=on; -c regoProvider=regcheck uses RegCheck (AUD 0.30, gives the VIN);
-        # -c regoProvider=enquiry uses the public state registry enquiry page (no key, no per-lookup cost).
+        # -c regoProvider=enquiry uses the public state registry enquiry page (no key, no per-lookup cost);
+        # -c regoProvider=selector uses the selector site's JSON API (no key, covers all states).
         rego_lookup = self.node.try_get_context("regoLookup") == "on"
         rego_provider = self.node.try_get_context("regoProvider") or "plateapi"
         rego_param = {"plateapi": PLATEAPI_PARAM, "regcheck": REGCHECK_PARAM}.get(rego_provider)
