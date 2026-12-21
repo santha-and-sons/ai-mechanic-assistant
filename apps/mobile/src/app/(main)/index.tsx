@@ -288,7 +288,7 @@ function BotMsg({ m, latest, onCite, onSay, onRetry }: {
 }
 
 const s = StyleSheet.create({
-  micArea: { alignItems: 'center', paddingTop: 36, paddingBottom: 32 },
+  micArea: { alignItems: 'center', paddingHorizontal: 16, paddingTop: 32, paddingBottom: 28 },
   stopped: { ...t.small, fontSize: 14, marginTop: 4 },
   userPhoto: { width: 180, height: 180, borderRadius: 14, marginBottom: 6, backgroundColor: c.fill },
   empty: { ...t.small, fontSize: 15, textAlign: 'center', marginTop: 32, marginHorizontal: 32 },
