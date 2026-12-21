@@ -45,6 +45,10 @@ plist=ios/MechanicAssistant/Info.plist
 version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$plist")
 echo "== version $version, build $BUILD, team $TEAM_ID"
 
+# Metro's transform cache keeps EXPO_PUBLIC_API_URL inlined from earlier local builds (a simulator
+# build against a laptop server once shipped to TestFlight that way): start the bundle from scratch.
+rm -rf "${TMPDIR:-/tmp}"/metro-* "${TMPDIR:-/tmp}"/haste-map-* node_modules/.cache .expo/web/cache
+
 echo "== archive"
 xcodebuild archive \
   -workspace ios/MechanicAssistant.xcworkspace -scheme MechanicAssistant -configuration Release \
@@ -53,6 +57,10 @@ xcodebuild archive \
   DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$BUILD" \
   | tee "$OUT/archive.log" | grep -E "error:|warning: .*sign|ARCHIVE (SUCCEEDED|FAILED)" || true
 [[ -d "$OUT/MechanicAssistant.xcarchive" ]] || { echo "Archive failed: see $OUT/archive.log"; exit 1; }
+fi
+bundle="$OUT/MechanicAssistant.xcarchive/Products/Applications/MechanicAssistant.app/main.jsbundle"
+if strings "$bundle" | grep -Eq 'https?://(localhost|127\.0\.0\.1):80(0[0-9]|1[0-9])'; then
+  echo "The bundle points at a local dev server, not the live one: not uploading. Clear the Metro cache and build again."; exit 1
 fi
 version=$(/usr/libexec/PlistBuddy -c "Print :ApplicationProperties:CFBundleShortVersionString" "$OUT/MechanicAssistant.xcarchive/Info.plist")
 
