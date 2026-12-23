@@ -181,6 +181,49 @@ class SelectorMissCacheTests(unittest.TestCase):
         self.assertEqual(len(calls), 2)
 
 
+class SelectorTransportTests(unittest.TestCase):
+    def test_falls_back_to_stdlib_when_curl_cffi_is_missing(self):
+        from mechanic_rag.plate_selector import client
+
+        with mock.patch.object(client, "_curl_requests", None):
+            session = client._session()
+        self.assertIsInstance(session, client._StdSession)
+
+    def test_falls_back_to_stdlib_when_curl_cffi_session_raises(self):
+        from mechanic_rag.plate_selector import client
+
+        class _Broken:
+            @staticmethod
+            def Session(**kwargs):
+                raise OSError("libcurl.so.4: cannot open shared object file")
+
+        with mock.patch.object(client, "_curl_requests", _Broken):
+            session = client._session()
+        self.assertIsInstance(session, client._StdSession)
+
+    def test_stdlib_transport_returns_status_and_body(self):
+        from mechanic_rag.plate_selector import client
+
+        class _Resp:
+            status = 200
+            headers = {"content-type": "text/plain"}
+
+            def read(self):
+                return b"52911"
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+        session = client._StdSession()
+        with mock.patch.object(session._opener, "open", return_value=_Resp()):
+            resp = session.get("https://example.test/x", timeout=5)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.text, "52911")
+
+
 class SelectorWarmDaemonTests(unittest.TestCase):
     class _StubClient(Client):
         def __init__(self):

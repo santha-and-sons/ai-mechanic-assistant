@@ -28,8 +28,13 @@ import time
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Iterable
+from urllib.error import HTTPError
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
-from curl_cffi import requests
+try:
+    from curl_cffi import requests as _curl_requests
+except Exception:  # noqa: BLE001 - the native wheel can be unloadable in a slim image
+    _curl_requests = None
 
 from .core import (
     BASE_URL,
@@ -68,16 +73,74 @@ _HEADERS = {
 
 _RETRYABLE_HTTP = frozenset({429, 500, 502, 503, 504})
 
+_BROWSER_UA = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
+
+
+class _Response:
+    """What the client needs from a response, for either transport."""
+
+    def __init__(self, status_code: int, headers, body: bytes) -> None:
+        self.status_code = status_code
+        self.headers = headers
+        self._body = body
+
+    @property
+    def text(self) -> str:
+        return self._body.decode("utf-8", "replace")
+
+    def close(self) -> None:
+        pass
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+class _StdSession:
+    """Plain urllib transport for when curl_cffi's native module is unavailable."""
+
+    def __init__(self, proxy: str | None = None) -> None:
+        handlers = [_NoRedirect()]
+        if proxy and not proxy.startswith("socks"):
+            handlers.append(ProxyHandler({"http": proxy, "https": proxy}))
+        self._opener = build_opener(*handlers)
+        self.headers = dict(_HEADERS)
+
+    def get(self, url: str, *, timeout: float, headers: dict | None = None, allow_redirects: bool = True):
+        hdrs = {**self.headers, "User-Agent": _BROWSER_UA, **(headers or {})}
+        try:
+            with self._opener.open(Request(url, headers=hdrs), timeout=timeout) as r:
+                return _Response(r.status, r.headers, r.read())
+        except HTTPError as e:
+            body = e.read() if e.fp else b""
+            return _Response(e.code, e.headers, body)
+
+    def close(self) -> None:
+        pass
+
+
+def _session(proxy: str | None = None) -> "_curl_requests.Session | _StdSession":
+    if _curl_requests is not None:
+        try:
+            kwargs = {"impersonate": "chrome"}
+            if proxy:
+                kwargs["proxy"] = proxy
+            return _curl_requests.Session(**kwargs)
+        except Exception:  # noqa: BLE001 - a native libcurl that will not start falls back
+            pass
+    return _StdSession(proxy)
+
 
 class _Worker:
     """One browser-impersonating keep-alive session."""
 
     def __init__(self, proxy: str | None = None) -> None:
-        kwargs = {"impersonate": "chrome"}
-        if proxy:
-            kwargs["proxy"] = proxy
         self.proxy = proxy
-        self.session = requests.Session(**kwargs)
+        self.session = _session(proxy)
         self.session.headers.update(_HEADERS)
 
     def get(self, path: str, *, timeout: float):
@@ -779,7 +842,7 @@ class Client:
         if deadline is not None:
             # Stay inside the caller's deadline (the Lambda has a 60 s timeout).
             timeout = min(timeout, max(1.0, deadline - time.monotonic()))
-        session = requests.Session(impersonate="chrome")
+        session = _session()
         try:
             resp = session.get(
                 JINA_READER + BASE_URL + path,
